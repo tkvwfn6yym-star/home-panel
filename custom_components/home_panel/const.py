@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -21,6 +21,10 @@ PANELS = (
 STORAGE_KEY = f"{DOMAIN}.config"      # Datei in .storage (Teil jedes HA-Backups)
 STORAGE_VERSION = 1
 SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
+
+# Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
+# ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
+LEVEL = 1                             # 1 = Kamera
 
 # Startwerte. Es werden nur Abweichungen von Home Assistant gespeichert:
 # Raeume, Etagen und Geraete selbst kommen immer live aus HA.
@@ -44,10 +48,11 @@ DEFAULT_CONFIG = {
     # und cards zaehlt auch die Reihenfolge. Die Namen stehen in frontend/settings.js.
     "tile_show": ["picture", "temp", "motion", "lights", "covers", "openings", "climate",
                   "sensors", "b_light", "b_clean"],
-    "detail_show": ["picture", "light", "clean", "cover", "climate", "motion",
+    "detail_show": ["picture", "camera", "light", "clean", "cover", "climate", "motion",
                     "binary_sensor", "sensor", "scene", "media_player", "lock", "vacuum",
                     "switch"],
-    "cards": ["light", "cover", "climate", "motion", "binary_sensor", "vacuum", "events",
+    "cards": ["light", "cover", "climate", "motion", "binary_sensor", "camera",
+              "vacuum", "events",
               "todo"],
     "rooms": {},                      # eigene Auswahl je Raum: {area_id: {"tile": [...]}}
     "sensors": {},                    # zusaetzliche Werte: {entity_id: "raum" | "kachel"}
@@ -64,6 +69,8 @@ DEFAULT_CONFIG = {
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_floors": [],               # Etagen im Haus, leer = alle ausser Aussenbereich
+    "cam_refresh": 10,                # Kameras: neues Bild alle x Sekunden, 0 = auf Antippen
+    "cam_battery": False,             # auch Akku-Kameras automatisch laden
     "clean_motion": "raum",           # Bewegung bei Reinigung ignorieren: aus | raum | etage
     "clean_motion_min": 2,            # Nachlauf in Minuten
     "clean_motion_before": True,      # wer vor dem Roboter da war, zaehlt weiter

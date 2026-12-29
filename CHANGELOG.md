@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.8.0 (29.12.2026)
+- Neu: Kamerabilder in der Raumansicht, als Statuskarte „Kameras“ und auf Wunsch auf der Raumkachel. Antippen zeigt das Bild groß, „Live“ öffnet den Dialog von Home Assistant.
+- Neu: Einstellungen > Kameras: Abstand der Bilder, Schutz für Akku-Kameras (laden nur auf Antippen).
+- Neu: Hinweis auf erkannte Person, Haustier, Fahrzeug, Besucher oder Paket, wenn die Kamera das meldet.
+- Intern: neue Datei `kamera.js`.
+
 ## 0.7.0 (29.12.2026)
 - Neu: Ansicht je Person mit Foto, Ort, Karte, Akku, Verbindung, Entfernung nach Hause, Alter der Daten und geplanter Abwesenheit. Fehlt der Standort, nennt sie den Grund.
 - Neu: Farbschema für das ganze Panel: Akzentfarbe (auch eigene) und Hintergrund. Vorgabe sind die bisherigen Farben.

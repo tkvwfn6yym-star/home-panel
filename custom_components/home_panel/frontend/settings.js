@@ -6,12 +6,12 @@
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
 export const TILE_INFO = { picture: "Raumbild", temp: "Temperatur", humidity: "Luftfeuchte", motion: "Bewegung und Präsenz", lights: "Licht",
-  covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte" };
+  covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte", camera: "Kamerabild statt Raumbild" };
 export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Raum saugen", b_cover: "Beschattung öffnen und schließen" };
-export const DETAIL = { picture: "Raumbild", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
+export const DETAIL = { picture: "Raumbild", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
   binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
-  vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
+  camera: "Kameras", vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
 
 export function makeSettings(H) {
   const { esc, ico, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION } = H;
@@ -50,7 +50,7 @@ export function makeSettings(H) {
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"], ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`]]],
     ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["grundriss", "mdi:home-floor-g", "Haus und Grundriss"], ["kacheln", "mdi:view-grid-outline", "Raumkacheln", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
-      ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
+      ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"], ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
     ["System", [["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
@@ -120,6 +120,12 @@ export function makeSettings(H) {
           (c.clean_motion === "aus" ? "" : select("Nachlauf", "Nachdem der Roboter den Raum verlassen hat", "f-cmm", [[0, "Keiner"], ...[1, 2, 5, 10].map((n) => [n, `${n} min`])], c.clean_motion_min, cfg("clean_motion_min")) +
           `<div class="sr">${text("Wer schon da war, zählt weiter", "Bewegung, die vor dem Roboter begann, gilt weiter als belegt")}<button class="sw${c.clean_motion_before ? " on" : ""}" role="switch" aria-checked="${c.clean_motion_before}" aria-label="Wer schon da war, zählt weiter" data-act="sbool" data-k="clean_motion_before"><i></i></button></div>`), "Gilt für die Anzeige im Panel. Deine Automationen in Home Assistant bekommen weiter jede Bewegung mit.") +
         grp("Nicht starten, solange ein Skript läuft", bots.map((v) => select(name(a, v), "", "cs-" + v, [["", "Kein Skript"], ...scripts], c.clean_scripts[v], `data-act="cscript" data-e="${esc(v)}"`)).join(""), "Verhindert, dass sich Panel und eigene Reinigungsskripte in die Quere kommen.")]; },
+
+    kameras: (a) => { const rs = a._m.visible.filter((r) => r.of("camera").length);
+      return ["Kameras", "Das Panel zeigt Kameras in dem Raum, dem sie in Home Assistant zugeordnet sind.",
+        grp("", select("Neues Bild", "Nur solange die Kamera zu sehen ist", "f-cam", [[0, "Nur auf Antippen"], [2, "alle 2 s"], [5, "alle 5 s"], [10, "alle 10 s"], [30, "alle 30 s"], [60, "jede Minute"]], a._cfg.cam_refresh, cfg("cam_refresh")) +
+          `<div class="sr">${text("Akku-Kameras automatisch laden", "Jedes Bild weckt die Kamera auf und kostet Akku")}<button class="sw${a._cfg.cam_battery ? " on" : ""}" role="switch" aria-checked="${a._cfg.cam_battery}" aria-label="Akku-Kameras automatisch laden" data-act="sbool" data-k="cam_battery"><i></i></button></div>`, "Auf Kacheln erneuert sich das Bild höchstens einmal pro Minute. Ob dort Kamerabilder erscheinen, stellst du unter „Raumkacheln“ oder beim Raum ein.") +
+        (rs.length ? grp("Gefundene Kameras", rs.flatMap((r) => r.of("camera").map((i) => `<button class="sr go2" data-act="spage" data-id="raeume/${esc(r.area_id)}"><span class="ic">${ico("mdi:cctv")}</span>${text(name(a, i), r.name)}<span class="val">${DEAD.includes(a._hass.states[i].state) ? "Nicht erreichbar" : "Bereit"}</span>${ico("mdi:chevron-right")}</button>`)).join("")) : grp("", "", "Keine Kamera in deinen Räumen gefunden."))]; },
 
     kalender: (a) => { const l = ids(a, "calendar"); return ["Kalender", "Termine der nächsten 14 Tage aus den gewählten Kalendern.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), l.length ? "" : "In Home Assistant ist noch kein Kalender eingerichtet.") + `<button class="wide" data-act="hago" data-id="/config/integrations/dashboard">Integrationen in Home Assistant öffnen</button>`]; },
     listen: (a) => { const l = ids(a, "todo"); return ["Listen", "Zum Beispiel deine Einkaufsliste. Einträge lassen sich im Panel abhaken und hinzufügen.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), l.length ? "" : "In Home Assistant gibt es noch keine Liste.")]; },

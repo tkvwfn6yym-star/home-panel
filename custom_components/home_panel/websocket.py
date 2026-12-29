@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import DEFAULT_CONFIG, DOMAIN, SIGNAL_CONFIG
+from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -99,6 +99,8 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("start"): vol.In(["raeume", "haus"]),
         vol.Optional("start_floor"): str,
         vol.Optional("house_floors"): _IDS,
+        vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
+        vol.Optional("cam_battery"): bool,
         vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),
         vol.Optional("clean_motion_min"): vol.All(int, vol.Range(min=0, max=30)),
         vol.Optional("clean_motion_before"): bool,
@@ -155,7 +157,7 @@ async def ws_save(
 ) -> None:
     """Geaenderte Felder uebernehmen, speichern und an alle Bildschirme melden."""
     data = hass.data[DOMAIN]
-    data["config"] = {**data["config"], **msg["config"]}
+    data["config"] = {**data["config"], **msg["config"], "level": LEVEL}
     await data["store"].async_save(data["config"])
     async_dispatcher_send(hass, SIGNAL_CONFIG)
     connection.send_result(msg["id"])

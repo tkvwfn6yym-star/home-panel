@@ -84,3 +84,4 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |
 | `frontend/person.js` | Ansicht einer Person mit Karte |
 | `frontend/farben.js` | Farbschema |
+| `frontend/kamera.js` | Kamerabilder |

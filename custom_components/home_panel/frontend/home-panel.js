@@ -9,11 +9,12 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.7.0";
-import * as R from "./raum.js?v=0.7.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.7.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.7.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.7.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.8.0";
+import * as R from "./raum.js?v=0.8.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.8.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.8.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.8.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.8.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -29,19 +30,20 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   area_order: [], hidden_areas: [], hidden_entities: [], locked_entities: [],
   calendars: [], todo_lists: [], saver_minutes: 5, saver_color: "#16302b", saver_show: ["clock", "date", "weather", "events", "todo"],
   // Kacheln und Raumansicht: was erscheint (bei detail_show und cards auch in welcher Reihenfolge)
-  tile_show: [...Object.keys(TILE_INFO).filter((k) => k !== "humidity"), "b_light", "b_clean"], detail_show: Object.keys(DETAIL), cards: Object.keys(CARDS),
+  tile_show: [...Object.keys(TILE_INFO).filter((k) => k !== "humidity" && k !== "camera"), "b_light", "b_clean"], detail_show: Object.keys(DETAIL), cards: Object.keys(CARDS),
   rooms: {}, sensors: {}, quiet_entities: [], openings: {}, inner_doors: false, hidden_persons: [], absences: [],
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
   // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
+  cam_refresh: 10, cam_battery: false,     // Kameras: neues Bild alle x Sekunden (0 = nur auf Antippen)
   clean_motion: "raum", clean_motion_min: 2, clean_motion_before: true,
   quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
 const KINDS = {
   light: "Licht", cover: "Beschattung", climate: "Heizung", scene: "Szenen",
-  media_player: "Medien", vacuum: "Saugroboter", lock: "Schloss",
+  media_player: "Medien", vacuum: "Saugroboter", lock: "Schloss", camera: "Kamera",
   motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen", switch: "Schalter und Steckdosen",
 };
 const OPENINGS = ["door", "window", "opening", "garage_door"];
@@ -178,6 +180,7 @@ function label(hass, id, area) {
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
 const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, ACCENTS, TONES, palette });
+const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
 const HOUSE = "__haus";                // Auswahl "Haus" neben den Etagen
 
@@ -188,7 +191,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
@@ -242,7 +245,7 @@ class HomePanelApp extends HTMLElement {
   disconnectedCallback() {
     this._ro?.disconnect(); clearTimeout(this._clock); clearTimeout(this._idle); clearTimeout(this._saverT);
     for (const e of ["pointerdown", "keydown", "wheel"]) window.removeEventListener(e, this._poke, { capture: true });
-    this._setSaver(false); this._closeFeeds(); this._feedKey = null;
+    this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
     this._unsub?.then?.((u) => u()).catch(() => {}); this._unsub = null;
   }
   _changed(a, b) {
@@ -315,7 +318,7 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver");
     el.classList.toggle("on", this._saver);
     try { on ? el.showPopover() : el.hidePopover(); } catch { /* aeltere Browser: normale Ebene genuegt */ }
-    if (on) { this._view = null; this._confirm = null; this._goHome(); }
+    if (on) { this._camBig = null; this._view = null; this._confirm = null; this._goHome(); }
     this._queue();
   }
   _saverView() {
@@ -343,7 +346,7 @@ class HomePanelApp extends HTMLElement {
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
       if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
-      this._view = null; this._confirm = null; this._goHome(); this._queue();
+      this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
     }, late ? 300000 : this._cfg.idle_minutes * 60000);
   }
   _goHome() {                            // Startbildschirm: Haus oder eine Etage
@@ -364,7 +367,7 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
     this._m = buildModel(h, this._cfg);
-    this._trackRobots();
+    this._trackRobots(); CAMERA.begin(this);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
@@ -375,9 +378,10 @@ class HomePanelApp extends HTMLElement {
     next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
     next.setAttribute("style", schemeStyle(this._cfg.accent, this._cfg.tone, this._dark()));
-    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + this._dialog() +
+    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + this._dialog() +
       `<div class="toast${this._toast ? " on" : ""}" role="status">${esc(this._toast)}</div>`;
     morph(this.shadowRoot.getElementById("app"), next);
+    CAMERA.pump(this);
   }
 
   /* ---------- 4 Bausteine ---------- */
@@ -527,11 +531,12 @@ class HomePanelApp extends HTMLElement {
     if (!sub.length) sub.push(devs.length && devs.every((i) => this._dead(i)) ? "Nicht erreichbar"
       : has("motion") && n.motion === false ? "Frei" : n.lamp && has("lights") ? "Licht aus" : !devs.length ? "Keine Geräte" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
     const clim = [has("temp") && r.temp != null && `${num(r.temp)}°`, has("humidity") && r.hum != null && `<small>${num(r.hum, 0)} %</small>`].filter(Boolean);
+    const cams = has("camera") ? r.loud("camera") : [], cam = cams.length ? CAMERA.tile(this, cams[0]) : "";
     const vals = has("sensors") ? Object.keys(this._cfg.sensors).filter((i) => this._cfg.sensors[i] === "kachel" && this._hass.states[i] && this._areaOf(i) === r.area_id).map((i) => this._value(i)) : [];
     const sel = this._view?.type === "room" && this._view.id === r.area_id;
     return `<article class="tile${n.lit ? " lit" : ""}${sel ? " sel" : ""}" data-key="t-${esc(r.area_id)}">
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
-        ${has("picture") ? R.roomPicture(r.area_id, this._look(r), { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { win: null, outer: null, inner: null }) }) : ""}
+        ${has("camera") && cam ? cam : has("picture") ? R.roomPicture(r.area_id, this._look(r), { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { win: null, outer: null, inner: null }) }) : ""}
         <span class="cap"><b>${esc(r.name)}</b>${clim.length ? `<span class="temp">${clim.join(" ")}</span>` : ""}</span>
         <span class="sub">${esc(sub.join(", "))}</span>${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
       </button><div class="btns">
@@ -692,6 +697,8 @@ class HomePanelApp extends HTMLElement {
     if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wr.length === 1 ? `${wr[0].name}: ${this._openText(wx)}` : wo ? `${wo} offen` : W.some((i) => this._dead(i)) ? "Nicht alle erreichbar" : "Alles zu", "Fenster und Türen", wo, W]);
     const V = all("vacuum"), va = V.filter((i) => S[i].state === "cleaning").length;
     if (V.length) g.push(["vacuum", "mdi:robot-vacuum", va ? `${va} reinigt` : V.every((i) => S[i].state === "docked") ? "In der Station" : "Nicht in der Station", V.length > 1 ? `${V.length} Saugroboter` : "Saugroboter", va, V]);
+    const K = all("camera"), ko = K.filter((i) => this._dead(i)).length;
+    if (K.length) g.push(["camera", "mdi:cctv", K.length === 1 ? "1 Kamera" : `${K.length} Kameras`, ko ? `${ko} nicht erreichbar` : "Aktuelle Bilder", 0, K]);
     if (this._cfg.calendars.length) {
       const e = this._agenda()[0], d = e && this._dayName(e.from);
       g.push(["events", "mdi:calendar", e ? e.title : "Nichts geplant", e ? `${d}${e.all ? "" : `, ${HM(e.from)}`}` : "Termine", d === "Heute" ? 1 : 0, []]);
@@ -737,6 +744,7 @@ class HomePanelApp extends HTMLElement {
       if (k === "media_player") ids = ids.filter((i) => ["playing", "paused"].includes(S[i].state));
       if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"
       if (!ids.length) continue;
+      if (k === "camera") { secs.push(`<section data-key="k-camera"><h3>${ids.length > 1 ? "Kameras" : "Kamera"}</h3>${ids.map((i) => CAMERA.card(this, i, r)).join("")}</section>`); continue; }
       const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : "";
       const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${ico("mdi:palette-outline")}${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids);
       secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${body}</section>`);
@@ -749,6 +757,7 @@ class HomePanelApp extends HTMLElement {
     if (!g) return "";
     if (k === "events") return this._eventsView();
     if (k === "todo") return this._todoView();
+    if (k === "camera") return this._side("Kameras", "", g[5].map((i) => CAMERA.card(this, i, this._roomOf(i), true)).join(""), "group-camera");
     const ids = [...g[5]].sort((a, b) => ["light", "binary_sensor", "motion"].includes(k) ? (k === "motion" ? this._moves(b) - this._moves(a) : this._isOn(b) - this._isOn(a)) : 0);
     const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
       : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
@@ -816,6 +825,7 @@ class HomePanelApp extends HTMLElement {
   }
   _back() {
     if (this._confirm) this._confirm = null;
+    else if (this._camBig) this._camBig = null;
     else if (this._view?.type === "person" && this._persons().length > 1) this._view = { type: "group", id: "persons" };   // zurueck zur Liste
     else this._view = null;
     this._queue();
@@ -834,7 +844,7 @@ class HomePanelApp extends HTMLElement {
       const a = s.attributes, st = a.target_temp_step || .5;
       this._call("climate", "set_temperature", e, { temperature: Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, a.temperature + d * st)) });
     };
-    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset)) return;
+    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset)) return;
     switch (act) {
       case "room": return this._show("room", id);
       case "group": return this._show("group", id);
@@ -902,7 +912,7 @@ class HomePanelApp extends HTMLElement {
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
     if (SETTINGS.change(this, act, t.dataset, t.value)) return;
-    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min"].includes(id) ? v : t.value.trim() });
+    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min", "cam_refresh"].includes(id) ? v : t.value.trim() });
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
       return this._save({ clean_scripts: m });

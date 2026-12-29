@@ -17,6 +17,7 @@ from .cleaning import CleaningManager
 from .const import (
     DEFAULT_CONFIG,
     DOMAIN,
+    LEVEL,
     PANELS,
     STORAGE_KEY,
     STORAGE_VERSION,
@@ -37,6 +38,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Bis 0.3.0 gab es fuer die Saug-Taste einen eigenen Schalter
     if saved.pop("clean_tiles", True) is False and "tile_show" not in saved:
         saved["tile_show"] = [k for k in DEFAULT_CONFIG["tile_show"] if k != "b_clean"]
+    # Neu in 0.8.0: Kameras einmalig in eigene Listen aufnehmen
+    if saved.get("level", 0) < LEVEL:
+        lists = [saved.get("detail_show"), saved.get("cards")]
+        lists += [room.get("detail") for room in saved.get("rooms", {}).values()]
+        for keys in lists:
+            if keys is not None and "camera" not in keys:
+                keys.append("camera")
     hass.data[DOMAIN] = {
         "store": store,
         "config": saved,
