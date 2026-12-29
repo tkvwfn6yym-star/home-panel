@@ -1,5 +1,8 @@
 # Verlaufsprotokoll
 
+## 0.9.1 (29.12.2026)
+- Behoben: In der dunklen Ansicht waren Wand- und Bodenfarben so stark abgedunkelt, dass sie nicht mehr zur Einstellung passten (Weiß erschien graugrün).
+
 ## 0.9.0 (29.12.2026)
 - Neu: Raumformen Rechteck, L, T, U und Z, drehbar, Ausschnitt per Anfasser oder in Schritten einstellbar. Räume dürfen im Grundriss ineinandergreifen.
 - Neu: Fenster und Türen in beliebiger Zahl an jeder Wand platzieren, mit Art, Breite, Sensor (auch aus dem Nachbarraum) und Rollladen.

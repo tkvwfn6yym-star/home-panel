@@ -9,12 +9,12 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.9.0";
-import * as R from "./raum.js?v=0.9.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.9.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.9.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.9.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.9.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.9.1";
+import * as R from "./raum.js?v=0.9.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.9.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.9.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.9.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.9.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -941,9 +941,9 @@ const CSS = `
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
 #app.dark{--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
- --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#66726c;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
- --f-white-1:#c9cec9;--f-white-2:#a4aaa5;--f-white-3:#868d88;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#a08059;--fl-dunkel:#5e402a;--fl-fliese:#6b746f;--fl-anthrazit:#3c4246;--fl-teppich:#4f5c62;--fl-rasen:#4f6d45;
- --wl-weiss:#5f6a65;--wl-grau:#4a504d;--wl-salbei:#495a4b;--wl-himmel:#40566a;--wl-rose:#624b45;--wl-ocker:#5f5236;--sh:0 1px 2px #0005,0 8px 24px #0004}
+ --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
+ --f-white-1:#c9cec9;--f-white-2:#a4aaa5;--f-white-3:#868d88;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
+ --wl-creme:#bdb29a;--wl-weiss:#d2d2cd;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;flex:none;width:22px;height:22px}small{font-size:14px;color:var(--mut);display:block}
