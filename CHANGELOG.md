@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.5.0 (29.12.2026)
+- Neu: Fenster, Außentüren und Zimmertüren werden unterschieden (automatisch erkannt, änderbar unter Einstellungen > Fenster und Türen).
+- Geändert: Zimmertüren melden auf Kacheln und in der Statuskarte nicht mehr „offen“. Abschaltbar mit „Als offen melden“.
+- Neu: Kachel und Statuskarte nennen, was offen ist, z. B. „Schlafzimmer: Fenster offen“.
+- Neu: Fenster und Türen erscheinen offen oder geschlossen im Raumbild.
+- Neu: Liste der Kontakte ohne Raum, die deshalb nicht im Panel stehen.
+- Behoben: „seit …“ zeigte nach einem Neustart von Home Assistant die Startzeit statt der echten Zeit. Unsichere Zeiten bleiben jetzt weg.
+
 ## 0.4.0 (29.12.2026)
 - Neu: Einstellungen als ganze Seite, nach Themen gruppiert, mit Unterseiten und „Rückgängig“.
 - Neu: Personen und Anwesenheit: Personen ein- und ausblenden, Geräte zur Erkennung zuordnen (gilt für ganz Home Assistant), geplante Abwesenheiten eintragen.

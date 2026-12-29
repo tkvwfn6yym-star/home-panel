@@ -106,6 +106,21 @@ async def test_view_settings_and_migration(hass, hass_ws_client, hass_storage):
         assert not (await ws.receive_json())["success"]
 
 
+async def test_openings(hass, hass_ws_client):
+    """Art der Fenster- und Tuerkontakte; Startzeit wird mitgeliefert."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "home_panel/config/subscribe"})
+    await ws.receive_json()
+    event = (await ws.receive_json())["event"]
+    assert event["openings"] == {} and event["inner_doors"] is False and event["started"]
+    await ws.send_json({"id": 2, "type": "home_panel/config/save", "config": {"openings": {"binary_sensor.a": "zimmertuer"}, "inner_doors": True}})
+    got = [await ws.receive_json(), await ws.receive_json()]
+    assert any(m.get("event", {}).get("openings") == {"binary_sensor.a": "zimmertuer"} for m in got)
+    await ws.send_json({"id": 3, "type": "home_panel/config/save", "config": {"openings": {"binary_sensor.a": "tor"}}})
+    assert not (await ws.receive_json())["success"]
+
+
 async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):
     """Normale Benutzer duerfen nichts verstellen."""
     await _setup(hass)

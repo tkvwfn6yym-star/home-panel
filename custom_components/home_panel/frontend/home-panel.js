@@ -9,7 +9,7 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.4.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.5.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -26,7 +26,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   calendars: [], todo_lists: [], saver_minutes: 5, saver_color: "#16302b", saver_show: ["clock", "date", "weather", "events", "todo"],
   // Kacheln und Raumansicht: was erscheint (bei detail_show und cards auch in welcher Reihenfolge)
   tile_show: [...Object.keys(TILE_INFO).filter((k) => k !== "humidity"), "b_light", "b_clean"], detail_show: Object.keys(DETAIL), cards: Object.keys(CARDS),
-  rooms: {}, sensors: {}, quiet_entities: [], hidden_persons: [], absences: [],
+  rooms: {}, sensors: {}, quiet_entities: [], openings: {}, inner_doors: false, hidden_persons: [], absences: [],
   quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
@@ -36,6 +36,14 @@ const KINDS = {
   motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen", switch: "Schalter und Steckdosen",
 };
 const OPENINGS = ["door", "window", "opening", "garage_door"];
+// Drei Arten von Kontakten. Zimmertueren zaehlen nicht als "offen" (ausser inner_doors ist an).
+const OPEN_KINDS = { fenster: "Fenster", aussentuer: "Außentür", zimmertuer: "Zimmertür" };
+const openKind = (hass, own, id) => {      // eigene Wahl geht vor, sonst nach Geraeteklasse und Name
+  if (own[id]) return own[id];
+  const a = hass.states[id]?.attributes || {}, n = `${a.friendly_name || ""} ${id}`.toLowerCase();
+  if (a.device_class === "window" || (a.device_class === "opening" && /fenster/.test(n))) return "fenster";
+  return /(zimmer|innen)t(ü|ue)r/.test(n) ? "zimmertuer" : "aussentuer";
+};
 const MOTION = ["motion", "occupancy", "presence"];
 // Art eines Geraets im Panel. Binaersensoren sind je nach Klasse Oeffnung oder Bewegung.
 const kindOf = (hass, id) => {
@@ -120,7 +128,8 @@ function buildModel(hass, cfg) {
     const all = (byArea[a.area_id] || []).sort((x, y) => label(hass, x, a).localeCompare(label(hass, y, a), "de"));
     const of = (k) => all.filter((id) => kindOf(hass, id) === k && shown(id));
     // loud = zaehlt auch auf Kacheln und Statuskarten (nicht "Nur in der Raumansicht")
-    const loud = (k) => of(k).filter((id) => !cfg.quiet_entities.includes(id));
+    const loud = (k) => of(k).filter((id) => !cfg.quiet_entities.includes(id) &&
+      (k !== "binary_sensor" || cfg.inner_doors || openKind(hass, cfg.openings, id) !== "zimmertuer"));
     const climate = of("climate");
     // Temperatur: zuerst der in HA beim Bereich hinterlegte Sensor, sonst das Thermostat.
     const sensor = hass.states[a.temperature_entity_id];
@@ -142,10 +151,15 @@ function buildModel(hass, cfg) {
   return { rooms, floors: floors.filter((f) => f.rooms.length), allFloors: floors, visible };
 }
 
-// Anzeigename ohne vorangestellten Raumnamen: "Büro Entspannen" -> "Entspannen"
+// Anzeigename ohne Raumnamen: "Büro Entspannen" -> "Entspannen",
+// "Fenstersensor Büro" -> "Fenster", "Türsensor Küche Balkontür" -> "Balkontür"
 function label(hass, id, area) {
   let n = hass.states[id]?.attributes.friendly_name || id;
-  const room = area?.name;
+  const room = area?.name, contact = kindOf(hass, id) === "binary_sensor" && /^(fenster|tür|tuer)(sensor|kontakt)\s+/i.exec(n);
+  if (contact) {
+    n = n.slice(contact[0].length);
+    if (n.toLowerCase() === room?.toLowerCase()) return /^f/i.test(contact[1]) ? "Fenster" : "Tür";
+  }
   if (room) {
     if (n.toLowerCase().startsWith(room.toLowerCase() + " ")) n = n.slice(room.length + 1);
     else if (n.toLowerCase().endsWith(" " + room.toLowerCase())) n = n.slice(0, -room.length - 1);
@@ -207,10 +221,20 @@ function roomPicture(room, info) {
     s += poly([P(0, 0), P(10, 0), P(10, 0, H), P(0, 0, H)], "var(--wall-2)");
     s += poly([P(-.35, -.35, H), P(10, -.35, H), P(10, 0, H), P(0, 0, H), P(0, 10, H), P(-.35, 10, H)], "var(--wall-top)");
   }
-  // Fenster nur, wenn es einen Rollladen gibt; der Behang zeigt die echte Position.
-  if (info.cover != null && !out) {
-    const x1 = 3.4, x2 = 8.2, lo = 2.5, hi = 4.7, b = hi - (hi - lo) * (1 - info.cover / 100);
+  // Fenster oder Tuer in der Wand: left = linke Wand, sonst rechte. Offen = Fluegel steht in den Raum.
+  const opening = (left, a, b, lo, hi, col, open) => {
+    const at = (t, d, z) => left ? P(d, t, z) : P(t, d, z), w = b - a;
+    s += poly([at(a, 0, lo), at(b, 0, lo), at(b, 0, hi), at(a, 0, hi)], open ? "var(--gap)" : col, ' class="frame"');
+    if (open) s += poly([at(a, 0, lo), at(a + w * .15, w * .85, lo), at(a + w * .15, w * .85, hi), at(a, 0, hi)], col, ' class="frame ajar"');
+  };
+  const D = out ? null : info.outer, french = D?.glass && info.win == null;    // Balkontuer statt Fenster
+  if (!out && info.inner != null) opening(false, .5, 2.6, 0, 4.2, "var(--f-white-2)", info.inner);
+  if (D && !french) opening(info.win != null || info.cover != null, ...(info.win != null || info.cover != null ? [3.2, 5.8] : [3.4, 5.8]), 0, 4.4, D.glass ? "var(--glass)" : "var(--f-wood-1)", D.open);
+  // Fenster nur, wenn es einen Kontakt oder Rollladen gibt; der Behang zeigt die echte Position.
+  if (!out && (info.cover != null || info.win != null || french)) {
+    const x1 = 3.1, x2 = french ? 6.7 : 7.1, lo = french ? 0 : 2.5, hi = 4.7, b = hi - (hi - lo) * (1 - (info.cover ?? 100) / 100);
     s += poly([P(x1, 0, lo), P(x2, 0, lo), P(x2, 0, hi), P(x1, 0, hi)], "var(--glass)", ' class="frame"');
+    if (french ? D.open : info.win) opening(false, x1, x2 - (x2 - x1) / 2, lo, hi, "var(--glass)", true);
     if (b < hi) s += poly([P(x1, 0, b), P(x2, 0, b), P(x2, 0, hi), P(x1, 0, hi)], "var(--blind)");
   }
   // Heizkoerper nur, wenn es ein Thermostat gibt; orange = heizt gerade.
@@ -237,7 +261,7 @@ function roomPicture(room, info) {
   return `<svg viewBox="-86 ${out ? -20 : -54} 172 ${out ? 120 : 154}" aria-hidden="true">${s}</svg>`;
 }
 
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS });
 
 /* ---------- Panel ---------------------------------------------------------- */
 class HomePanelApp extends HTMLElement {
@@ -420,6 +444,7 @@ class HomePanelApp extends HTMLElement {
   /* ---------- 4 Bausteine ---------- */
   _isOn(id) { return this._hass.states[id]?.state === "on"; }
   _dead(id) { return DEAD.includes(this._hass.states[id]?.state) && domainOf(id) !== "scene"; }
+  _openKind(id) { return openKind(this._hass, this._cfg.openings, id); }
   _roomOf(id) { return this._m.rooms.find((r) => r.all.includes(id)); }
   _areaOf(id) { const r = this._hass.entities?.[id]; return r?.area_id || this._hass.devices?.[r?.device_id]?.area_id; }
   _value(id) {                       // Messwert so, wie HA ihn formatiert
@@ -428,6 +453,8 @@ class HomePanelApp extends HTMLElement {
     return this._hass.formatEntityState?.(s) ?? `${isNaN(s.state) ? s.state : num(s.state)}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`;
   }
   _since(iso) {                      // "seit 12 min", "seit 08:15", "seit 3. Dezember"
+    // Kurz nach dem Start setzt HA alle Zeiten neu. Dann lieber nichts sagen als etwas Falsches.
+    if (this._cfg.started && new Date(iso) < new Date(this._cfg.started).getTime() + 3e5) return "";
     const d = new Date(iso), m = Math.round((Date.now() - d) / 60000);
     return isNaN(d) ? "" : m < 1 ? "gerade eben" : m < 60 ? `seit ${m} min` : dayStart(d) >= dayStart(new Date()) ? `seit ${HM(d)}` : `seit ${d.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}`;
   }
@@ -444,7 +471,7 @@ class HomePanelApp extends HTMLElement {
     return this._side("Personen", "", `<ul class="rows wrap">${this._persons().map((id) => {
       const s = this._hass.states[id], home = s.state === "home", x = this._absence(id), pic = s.attributes.entity_picture, e = esc(id);
       const plan = x ? `${x.text || "Abwesend"} ${x.from <= t ? "" : `ab ${dayText(x.from)} `}bis ${dayText(x.to)}` : "";
-      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="more" data-e="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`, plan].filter(Boolean).join(", "))}</small></span></button></li>`;
+      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="more" data-e="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`.trim(), plan].filter(Boolean).join(", "))}</small></span></button></li>`;
     }).join("")}</ul>`, "group-persons");
   }
   async _setTrackers(id, list, old, isUndo) {   // aendert die Person in Home Assistant
@@ -469,7 +496,11 @@ class HomePanelApp extends HTMLElement {
     const covers = room.loud("cover").filter((i) => !this._dead(i)).map((i) => this._pos(i));
     const mo = room.loud("motion").filter((i) => !this._dead(i));
     const heat = room.loud("climate").filter((i) => !this._dead(i));
-    return { motion: mo.length ? mo.some((i) => this._isOn(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
+    // Kontakte je Art; nicht erreichbare gelten als unbekannt und werden nie als offen gezeigt
+    const con = (k) => room.of("binary_sensor").filter((i) => openKind(this._hass, this._cfg.openings, i) === k);
+    const win = con("fenster"), doors = con("aussentuer"), inner = con("zimmertuer"), any = (l) => l.length ? l.some((i) => this._isOn(i)) : null;
+    return { win: any(win), inner: any(inner), outer: doors.length ? { open: any(doors), glass: covers.length > 0 || doors.some((i) => /balkon|terras|schiebe/i.test(S[i].attributes.friendly_name || i)) } : null,
+      motion: mo.length ? mo.some((i) => this._isOn(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
       cover: covers.length ? covers.reduce((a, b) => a + b, 0) / covers.length : null,
@@ -478,12 +509,20 @@ class HomePanelApp extends HTMLElement {
   _pos(id) { const s = this._hass.states[id]; return s.attributes.current_position ?? (s.state === "closed" ? 0 : 100); }
   _open(id) { const s = this._hass.states[id]; return this._dead(id) ? false : s.state !== "closed"; }
 
+  // Was ist offen? Eins oder zwei beim Namen, gleiche zusammengefasst: "Fenster offen", "2 Fenster offen"
+  _openText(ids) {
+    const c = {};
+    for (const i of ids) { const n = label(this._hass, i, this._roomOf(i)); c[n] = (c[n] || 0) + 1; }
+    const l = Object.entries(c).map(([n, x]) => x > 1 ? `${x} ${n}` : n);
+    return !l.length ? "" : l.length <= 2 ? `${l.join(" und ")} offen` : `${ids.length} offen`;
+  }
+
   _tile(r) {
     const n = this._info(r), sub = [], T = this._tileShow(r.area_id), has = (k) => T.includes(k), e = esc(r.area_id);
-    const open = r.loud("binary_sensor").filter((i) => this._isOn(i)).length;
+    const open = r.loud("binary_sensor").filter((i) => this._isOn(i));
+    if (has("openings") && open.length) sub.push(this._openText(open));
     if (has("lights") && n.on.length) sub.push(n.on.length === 1 ? "1 Licht an" : `${n.on.length} Lichter an`);
     if (has("covers") && n.cover != null && n.cover < 100) sub.push(n.cover <= 0 ? "Beschattung zu" : `Beschattung ${Math.round(n.cover)} %`);
-    if (has("openings") && open) sub.push(`${open} offen`);
     if (has("climate") && n.heat) sub.push("Heizt");
     if (has("motion") && n.motion) sub.unshift("Belegt");
     // Ruhezustand ehrlich benennen: Licht aus / nicht erreichbar / nur Geraeteanzahl
@@ -497,7 +536,7 @@ class HomePanelApp extends HTMLElement {
     const sel = this._view?.type === "room" && this._view.id === r.area_id;
     return `<article class="tile${n.lit ? " lit" : ""}${sel ? " sel" : ""}" data-key="t-${esc(r.area_id)}">
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
-        ${has("picture") ? roomPicture(r, { ...n, motion: has("motion") && n.motion }) : ""}
+        ${has("picture") ? roomPicture(r, { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { win: null, outer: null, inner: null }) }) : ""}
         <span class="cap"><b>${esc(r.name)}</b>${clim.length ? `<span class="temp">${clim.join(" ")}</span>` : ""}</span>
         <span class="sub">${esc(sub.join(", "))}</span>${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
       </button><div class="btns">
@@ -546,14 +585,14 @@ class HomePanelApp extends HTMLElement {
       if (on) ctl = btn("lock", "mdi:lock", "abschließen");
     } else if (k === "motion") {
       on = s.state === "on"; icon ||= a.device_class === "motion" ? "mdi:motion-sensor" : on ? "mdi:account" : "mdi:account-off-outline";
-      text = `${on ? (a.device_class === "motion" ? "Bewegung" : "Belegt") : "Frei"} ${this._since(s.last_changed)}`;
+      text = `${on ? (a.device_class === "motion" ? "Bewegung" : "Belegt") : "Frei"} ${this._since(s.last_changed)}`.trim();
     } else if (k === "sensor") {
       icon ||= { temperature: "mdi:thermometer", humidity: "mdi:water-percent", carbon_dioxide: "mdi:molecule-co2", power: "mdi:flash", energy: "mdi:lightning-bolt", illuminance: "mdi:brightness-5", battery: "mdi:battery" }[a.device_class] || "mdi:gauge";
       ctl = `<b class="set">${esc(this._value(id))}</b>`; text = "";
     } else if (k === "binary_sensor") {
-      on = s.state === "on"; const w = a.device_class === "window";
+      on = s.state === "on"; const w = openKind(this._hass, this._cfg.openings, id) === "fenster";
       icon ||= w ? (on ? "mdi:window-open" : "mdi:window-closed") : on ? "mdi:door-open" : "mdi:door-closed";
-      text = on ? "Offen" : "Geschlossen";
+      text = `${on ? "Offen" : "Geschlossen"} ${on ? this._since(s.last_changed) : ""}`.trim();
     } else if (k === "switch") {
       on = this._isOn(id); icon ||= "mdi:power-socket-de"; text = on ? "An" : "Aus"; ctl = sw("switch");
     }
@@ -653,8 +692,8 @@ class HomePanelApp extends HTMLElement {
     if (T.length) g.push(["climate", "mdi:radiator", th === 1 ? "1 Raum heizt" : th ? `${th} Räume heizen` : "Keine Heizung aktiv", "Heizung", th, T]);
     const M = all("motion"), mr = this._m.visible.filter((r) => r.loud("motion").some((i) => this._isOn(i)));
     if (M.length) g.push(["motion", mr.length ? "mdi:motion-sensor" : "mdi:motion-sensor-off", mr.length === 1 ? `${mr[0].name} belegt` : mr.length ? `${mr.length} Räume belegt` : "Keine Bewegung", "Bewegung und Präsenz", mr.length, M]);
-    const W = all("binary_sensor"), wo = W.filter((i) => this._isOn(i)).length;
-    if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wo ? `${wo} offen` : "Alles zu", "Fenster und Türen", wo, W]);
+    const W = all("binary_sensor"), wx = W.filter((i) => this._isOn(i)), wo = wx.length, wr = this._m.visible.filter((r) => r.loud("binary_sensor").some((i) => this._isOn(i)));
+    if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wr.length === 1 ? `${wr[0].name}: ${this._openText(wx)}` : wo ? `${wo} offen` : W.some((i) => this._dead(i)) ? "Nicht alle erreichbar" : "Alles zu", "Fenster und Türen", wo, W]);
     const V = all("vacuum"), va = V.filter((i) => S[i].state === "cleaning").length;
     if (V.length) g.push(["vacuum", "mdi:robot-vacuum", va ? `${va} reinigt` : V.every((i) => S[i].state === "docked") ? "In der Station" : "Nicht in der Station", V.length > 1 ? `${V.length} Saugroboter` : "Saugroboter", va, V]);
     if (this._cfg.calendars.length) {
@@ -877,14 +916,14 @@ const CSS = `
 :host{display:block;height:100vh;height:100dvh;overflow:hidden}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 #app{--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;--warnc:#9a4a12;
- --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--edge-1:#a98a67;--edge-2:#8d7152;--glass:#a9d3dd;--blind:#8d958f;--heat:#ec7a3c;
+ --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--edge-1:#a98a67;--edge-2:#8d7152;--glass:#a9d3dd;--blind:#8d958f;--gap:#eef7f8;--heat:#ec7a3c;
  --f-wood-1:#c98f58;--f-wood-2:#a8713f;--f-wood-3:#8d5c31;--f-white-1:#fff;--f-white-2:#e4e2da;--f-white-3:#cbc9bf;--f-dark-1:#4a4f55;--f-dark-2:#33383d;--f-dark-3:#24282c;
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
  --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
 #app.dark{--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
- --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#66726c;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;
+ --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#66726c;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
  --f-white-1:#c9cec9;--f-white-2:#a4aaa5;--f-white-3:#868d88;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -905,7 +944,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .n1,.tablet .n2,.tablet .n3,.tablet .n4{grid-template-columns:repeat(2,minmax(0,1fr))}.tablet .n5,.tablet .n6{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

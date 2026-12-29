@@ -38,11 +38,15 @@ export function makeSettings(H) {
   const flags = (all, cur, scope) => Object.entries(all).map(([k, t]) => toggle(t, "", cur.includes(k), `data-act="sset" data-k="${esc(scope)}" data-id="${k}"`)).join("");
   const TILE_NOTE = "Angezeigt wird nur, was es im jeweiligen Raum gibt.";
 
+  // Alle Fenster- und Tuerkontakte in sichtbaren Raeumen
+  const contacts = (a) => a._m.visible.flatMap((r) => r.of("binary_sensor"));
+
   /* ---- Navigation ---- */
   const NAV = [
     ["Anzeige", [["allgemein", "mdi:tune-variant", "Allgemein", (a) => a._cfg.title], ["aussehen", "mdi:theme-light-dark", "Farben", (a) => ({ auto: "Nach Sonnenstand", hell: "Hell", dunkel: "Dunkel" }[a._cfg.theme])],
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"], ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`]]],
     ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["kacheln", "mdi:view-grid-outline", "Raumkacheln"], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
+      ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
     ["System", [["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
@@ -76,6 +80,14 @@ export function makeSettings(H) {
     kacheln: (a) => ["Raumkacheln", `Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show"))],
 
+    fenster: (a) => {
+      const S = a._hass.states, state = (i) => DEAD.includes(S[i].state) ? "Nicht erreichbar" : a._isOn(i) ? "Offen" : "Geschlossen";
+      const rooms = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)).filter((r) => r.all.some((i) => kindOf(a._hass, i) === "binary_sensor"));
+      const placed = new Set(rooms.flatMap((r) => r.all)), rest = Object.keys(S).filter((i) => kindOf(a._hass, i) === "binary_sensor" && !placed.has(i) && a._hass.entities[i] && !a._hass.entities[i].hidden);
+      return ["Fenster und Türen", "Die Kontakte kommen aus dem jeweiligen Raum in Home Assistant. Hier legst du fest, was sie überwachen.",
+        (rooms.map((r) => grp(r.name, r.all.filter((i) => kindOf(a._hass, i) === "binary_sensor").map((i) => select(label(a._hass, i, r), [state(i), a._cfg.hidden_entities.includes(i) ? "ausgeblendet" : ""].filter(Boolean).join(", "), "ok-" + i, Object.entries(H.OPEN_KINDS), a._openKind(i), `data-act="okind" data-e="${esc(i)}"`)).join(""))).join("") || grp("", "", "Kein Fenster- oder Türkontakt in deinen Räumen gefunden."))
+          + grp("Zimmertüren", `<div class="sr">${text("Als offen melden", "Auf Kacheln und in der Statuskarte")}<button class="sw${a._cfg.inner_doors ? " on" : ""}" role="switch" aria-checked="${a._cfg.inner_doors}" aria-label="Zimmertüren als offen melden" data-act="sbool" data-k="inner_doors"><i></i></button></div>`, "Aus: Zimmertüren erscheinen nur im Raumbild und in der Raumansicht.") +
+          (rest.length ? grp("Ohne Raum", rest.map((i) => `<div class="sr">${text(name(a, i), i)}<span class="val">${state(i)}</span></div>`).join(""), "Diese Kontakte erscheinen nicht im Panel. Ordne ihnen in Home Assistant einen Raum mit Etage zu, falls sie zu einem Raum gehören. Zusammenfassungen brauchen keinen Raum.") : "")]; },
     personen: (a) => { const S = a._hass.states, P = ids(a, "person"), today = H.isoDay(new Date()), abs = a._cfg.absences;
       return ["Personen und Anwesenheit", "Wer im Panel erscheint und welche Geräte die Anwesenheit erkennen.",
         grp("Personen", P.map((p) => link("mdi:account", name(a, p), (S[p].attributes.device_trackers || []).map((t) => name(a, t)).join(", ") || "Kein Gerät zugeordnet", a._cfg.hidden_persons.includes(p) ? "Ausgeblendet" : a._presence(p), "personen/" + p)).join("") || "", P.length ? "" : "In Home Assistant ist noch keine Person angelegt.") +
@@ -108,7 +120,7 @@ export function makeSettings(H) {
         select("Temperatur", r.temp == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.temp)}°`, "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
         select("Luftfeuchte", r.hum == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.hum, 0)} %`, "ah-" + id, by("humidity"), r.humidity_entity_id, admin + ' data-k="humidity_entity_id"'), "Die Sensoren für Temperatur und Luftfeuchte werden beim Bereich in Home Assistant gespeichert.") +
       view("tile", "Kachel", { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", "Raumansicht", DETAIL) +
-      (r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, praktisch zum Beispiel für Zimmertüren.") : "") +
+      (r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt.") : "") +
       (extra.length ? grp("Zusätzliche Werte", filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), a._value(i), "s-" + i, [["", "Nicht anzeigen"], ["raum", "In der Raumansicht"], ["kachel", "Raumansicht und Kachel"]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join("")) : "")];
   }
 
@@ -150,6 +162,7 @@ export function makeSettings(H) {
         const o = a._m.rooms.map((r) => r.area_id), i = o.indexOf(id), j = o.indexOf(other.area_id); [o[i], o[j]] = [o[j], o[i]]; a._save({ area_order: o }); return true; }
       case "track": { const p = a._hass.states[e], old = [...(p.attributes.device_trackers || [])]; a._setTrackers(e, old.includes(id) ? old.filter((t) => t !== id) : [...old, id], old); return true; }
       case "absdel": a._save({ absences: a._cfg.absences.filter((_, i) => i !== Number(id)) }); return true;
+      case "sbool": a._save({ [k]: !a._cfg[k] }); return true;
       case "undo": a._undoLast(); return true;
       case "sreset": a._ask("Alle Einstellungen des Panels zurücksetzen?", "Zurücksetzen", () => { const { clean, ...all } = H.DEFAULTS; a._save(all); }); return true;
       case "hago": history.pushState(null, "", id); a.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true, detail: { replace: false } })); return true;
@@ -158,6 +171,11 @@ export function makeSettings(H) {
   }
   function change(a, act, d, value) {
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
+    if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
+      const o = { ...a._cfg.openings };
+      if (value === H.openKind(a._hass, {}, d.e)) delete o[d.e]; else o[d.e] = value;
+      a._save({ openings: o }); return true;
+    }
     if (act === "aset") { a._setArea(d.id, d.k, value || null); return true; }
     return false;
   }
@@ -174,7 +192,7 @@ export function makeSettings(H) {
 
 export const SETTINGS_CSS = `
 .sets{grid-column:1/-1;height:100%;min-height:0;display:flex;flex-direction:column}.shead{display:flex;align-items:center;gap:14px;padding:22px 26px 14px}.shead h1{flex:1;font-size:32px}.sbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr)}
-.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
+.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.tablet .spage{display:block;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
 .sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
 .sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
 .sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}

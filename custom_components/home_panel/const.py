@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -50,6 +50,9 @@ DEFAULT_CONFIG = {
     "rooms": {},                      # eigene Auswahl je Raum: {area_id: {"tile": [...]}}
     "sensors": {},                    # zusaetzliche Werte: {entity_id: "raum" | "kachel"}
     "quiet_entities": [],             # nur in der Raumansicht (z. B. Zimmertueren)
+    "openings": {},                   # Art eines Kontakts, falls falsch erkannt:
+                                      # {entity_id: "fenster" | "aussentuer" | "zimmertuer"}
+    "inner_doors": False,             # Zimmertueren auch als "offen" melden
     "hidden_persons": [],             # im Panel ausgeblendete Personen
     "absences": [],                   # geplante Abwesenheiten (nur Anzeige)
     "quick_fan": "max_plus",          # Saugstufe fuer "Raum saugen", leer = unveraendert

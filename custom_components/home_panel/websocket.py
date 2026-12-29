@@ -51,6 +51,8 @@ CONFIG_SCHEMA = vol.Schema(
         },
         vol.Optional("sensors"): {str: vol.In(["raum", "kachel"])},
         vol.Optional("quiet_entities"): _IDS,
+        vol.Optional("openings"): {str: vol.In(["fenster", "aussentuer", "zimmertuer"])},
+        vol.Optional("inner_doors"): bool,
         vol.Optional("hidden_persons"): _IDS,
         vol.Optional("absences"): vol.All(
             [
@@ -91,6 +93,7 @@ def ws_subscribe(
     def forward() -> None:
         config = {**DEFAULT_CONFIG, **hass.data[DOMAIN]["config"]}
         config["clean"] = hass.data[DOMAIN]["cleaning"].describe()   # nur Anzeige
+        config["started"] = hass.data[DOMAIN]["started"]   # Zeiten davor sind unzuverlaessig
         connection.send_message(websocket_api.event_message(msg["id"], config))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(

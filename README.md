@@ -28,6 +28,17 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Lautsprecher und Fernseher erscheinen nur, solange etwas läuft oder pausiert ist.
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
+## Fenster und Türen
+Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öffnung oder Garagentor). Das Panel unterscheidet:
+
+| Art | Erkennung | Zählt als „offen“ |
+|---|---|---|
+| Fenster | Geräteklasse Fenster | ja |
+| Außentür | alle übrigen Türen, z. B. Balkontür | ja |
+| Zimmertür | Name enthält „Zimmertür“ oder „Innentür“ | nein, einschaltbar |
+
+Ändern unter Einstellungen > Fenster und Türen.
+
 ## Was außerhalb des Panels geändert wird
 Zwei Einstellungen speichert Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:
 - Geräte zur Anwesenheitserkennung (an der Person)
