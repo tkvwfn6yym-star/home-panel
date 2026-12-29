@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -27,6 +27,8 @@ SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 DEFAULT_CONFIG = {
     "title": "Zuhause",
     "theme": "auto",                  # auto (Sonnenstand) | hell | dunkel
+    "accent": "#0f7a5e",              # Akzentfarbe des Panels, siehe frontend/farben.js
+    "tone": "leinen",                 # Hintergrund: leinen | nebel | neutral | getoent
     "weather": "",                    # leer = erste Wetter-Entitaet
     "idle_minutes": 2,                # Tablet: Rueckkehr zur Uebersicht, 0 = aus
     "area_order": [],                 # Reihenfolge der Raeume (area_id)
@@ -62,6 +64,9 @@ DEFAULT_CONFIG = {
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_floors": [],               # Etagen im Haus, leer = alle ausser Aussenbereich
+    "clean_motion": "raum",           # Bewegung bei Reinigung ignorieren: aus | raum | etage
+    "clean_motion_min": 2,            # Nachlauf in Minuten
+    "clean_motion_before": True,      # wer vor dem Roboter da war, zaehlt weiter
     "quick_fan": "max_plus",          # Saugstufe fuer "Raum saugen", leer = unveraendert
     "quick_passes": 1,                # Durchgaenge fuer "Raum saugen"
     "clean_scripts": {},              # je Roboter ein eigenes Skript: laeuft es, startet

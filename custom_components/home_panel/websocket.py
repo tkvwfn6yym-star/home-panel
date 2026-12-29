@@ -55,6 +55,8 @@ CONFIG_SCHEMA = vol.Schema(
     {
         vol.Optional("title"): vol.All(str, vol.Length(max=60)),
         vol.Optional("theme"): vol.In(["auto", "hell", "dunkel"]),
+        vol.Optional("accent"): vol.Match(r"^#[0-9a-fA-F]{6}$"),
+        vol.Optional("tone"): vol.In(["leinen", "nebel", "neutral", "getoent"]),
         vol.Optional("weather"): str,
         vol.Optional("idle_minutes"): vol.All(int, vol.Range(min=0, max=60)),
         vol.Optional("area_order"): _IDS,
@@ -97,6 +99,9 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("start"): vol.In(["raeume", "haus"]),
         vol.Optional("start_floor"): str,
         vol.Optional("house_floors"): _IDS,
+        vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),
+        vol.Optional("clean_motion_min"): vol.All(int, vol.Range(min=0, max=30)),
+        vol.Optional("clean_motion_before"): bool,
         vol.Optional("quick_fan"): vol.All(str, vol.Length(max=40)),
         vol.Optional("quick_passes"): vol.All(int, vol.Range(min=1, max=3)),
         vol.Optional("clean_scripts"): {str: str},

@@ -9,9 +9,11 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.6.0";
-import * as R from "./raum.js?v=0.6.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.6.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.7.0";
+import * as R from "./raum.js?v=0.7.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.7.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.7.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.7.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -29,8 +31,11 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   // Kacheln und Raumansicht: was erscheint (bei detail_show und cards auch in welcher Reihenfolge)
   tile_show: [...Object.keys(TILE_INFO).filter((k) => k !== "humidity"), "b_light", "b_clean"], detail_show: Object.keys(DETAIL), cards: Object.keys(CARDS),
   rooms: {}, sensors: {}, quiet_entities: [], openings: {}, inner_doors: false, hidden_persons: [], absences: [],
+  accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
+  clean_motion: "raum", clean_motion_min: 2, clean_motion_before: true,
   quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
@@ -172,7 +177,8 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, ACCENTS, TONES, palette });
+const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
 const HOUSE = "__haus";                // Auswahl "Haus" neben den Etagen
 
 const CSS_ESC = (s) => globalThis.CSS?.escape ? globalThis.CSS.escape(s) : s;
@@ -182,7 +188,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
@@ -358,14 +364,17 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
     this._m = buildModel(h, this._cfg);
+    this._trackRobots();
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
-      ...this._m.rooms.map((r) => r.humidity_entity_id), ...Object.keys(this._cfg.sensors)].filter(Boolean));
+      ...this._m.rooms.map((r) => r.humidity_entity_id), ...Object.keys(this._cfg.sensors),
+      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : [])].filter(Boolean));
     if (this._floor !== HOUSE && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     const next = document.createElement("div");
     next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
+    next.setAttribute("style", schemeStyle(this._cfg.accent, this._cfg.tone, this._dark()));
     next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + this._dialog() +
       `<div class="toast${this._toast ? " on" : ""}" role="status">${esc(this._toast)}</div>`;
     morph(this.shadowRoot.getElementById("app"), next);
@@ -374,6 +383,29 @@ class HomePanelApp extends HTMLElement {
   /* ---------- 4 Bausteine ---------- */
   _isOn(id) { return this._hass.states[id]?.state === "on"; }
   _dead(id) { return DEAD.includes(this._hass.states[id]?.state) && domainOf(id) !== "scene"; }
+  /* Bewegungsfilter: Ein Melder zaehlt nicht, solange dort ein Saugroboter faehrt (plus Nachlauf).
+     Wer schon vor dem Roboter im Raum war, zaehlt auf Wunsch weiter. */
+  _trackRobots() {                   // bei jedem Zeichnen merken, wo gerade gereinigt wird
+    const now = Date.now(), T = this._seen ??= {};
+    for (const area of new Set(this._robots().flatMap((v) => this._cfg.clean[v].areas))) {
+      if (!this._cleaningHere(area)) continue;
+      if (!T[area] || now - T[area].at > 90000) {              // gerade hineingefahren
+        const v = this._robots().find((x) => this._cfg.clean[x].areas.includes(area) && this._botBusy(x)), s = v && (this._sib(v, "room") || this._hass.states[v]);
+        T[area] = { from: Math.min(now, s ? new Date(s.last_changed).getTime() || now : now) };
+      }
+      T[area].at = now;
+    }
+  }
+  _robotMotion(id) {                 // true = Bewegung stammt vermutlich vom Saugroboter
+    const c = this._cfg, area = this._areaOf(id), floor = (a) => this._hass.areas[a]?.floor_id;
+    if (c.clean_motion === "aus" || !area) return false;
+    const hit = Object.entries(this._seen || {}).find(([a, t]) => (a === area || (c.clean_motion === "etage" && floor(a) && floor(a) === floor(area))) &&
+      Date.now() - t.at <= Math.max(c.clean_motion_min * 60000, 1000));
+    if (!hit) return false;
+    const on = new Date(this._hass.states[id].last_changed).getTime(), sure = !c.started || on > new Date(c.started).getTime() + 3e5;
+    return !(c.clean_motion_before && sure && on < hit[1].from - 30000);      // 30 s: Melder sieht den Roboter schon in der Tuer
+  }
+  _moves(id) { return this._isOn(id) && !this._robotMotion(id); }
   _openKind(id) { return openKind(this._hass, this._cfg.openings, id); }
   _roomOf(id) { return this._m.rooms.find((r) => r.all.includes(id)); }
   _areaOf(id) { const r = this._hass.entities?.[id]; return r?.area_id || this._hass.devices?.[r?.device_id]?.area_id; }
@@ -401,7 +433,7 @@ class HomePanelApp extends HTMLElement {
     return this._side("Personen", "", `<ul class="rows wrap">${this._persons().map((id) => {
       const s = this._hass.states[id], home = s.state === "home", x = this._absence(id), pic = s.attributes.entity_picture, e = esc(id);
       const plan = x ? `${x.text || "Abwesend"} ${x.from <= t ? "" : `ab ${dayText(x.from)} `}bis ${dayText(x.to)}` : "";
-      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="more" data-e="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`.trim(), plan].filter(Boolean).join(", "))}</small></span></button></li>`;
+      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="person" data-id="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`.trim(), plan].filter(Boolean).join(", "))}</small></span>${ico("mdi:chevron-right")}</button></li>`;
     }).join("")}</ul>`, "group-persons");
   }
   async _setTrackers(id, list, old, isUndo) {   // aendert die Person in Home Assistant
@@ -430,7 +462,7 @@ class HomePanelApp extends HTMLElement {
     const con = (k) => room.of("binary_sensor").filter((i) => openKind(this._hass, this._cfg.openings, i) === k);
     const win = con("fenster"), doors = con("aussentuer"), inner = con("zimmertuer"), any = (l) => l.length ? l.some((i) => this._isOn(i)) : null;
     return { win: any(win), inner: any(inner), outer: doors.length ? { open: any(doors), glass: covers.length > 0 || doors.some((i) => /balkon|terras|schiebe/i.test(S[i].attributes.friendly_name || i)) } : null,
-      motion: mo.length ? mo.some((i) => this._isOn(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
+      motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
       cover: covers.length ? covers.reduce((a, b) => a + b, 0) / covers.length : null,
@@ -547,8 +579,9 @@ class HomePanelApp extends HTMLElement {
       on = s.state !== "locked"; icon ||= on ? "mdi:lock-open-variant" : "mdi:lock"; text = STATE_DE[s.state] || s.state;
       if (on) ctl = btn("lock", "mdi:lock", "abschließen");
     } else if (k === "motion") {
-      on = s.state === "on"; icon ||= a.device_class === "motion" ? "mdi:motion-sensor" : on ? "mdi:account" : "mdi:account-off-outline";
-      text = `${on ? (a.device_class === "motion" ? "Bewegung" : "Belegt") : "Frei"} ${this._since(s.last_changed)}`.trim();
+      const bot = this._isOn(id) && this._robotMotion(id);
+      on = s.state === "on" && !bot; icon ||= a.device_class === "motion" ? "mdi:motion-sensor" : on ? "mdi:account" : "mdi:account-off-outline";
+      text = bot ? "Vermutlich der Saugroboter" : `${on ? (a.device_class === "motion" ? "Bewegung" : "Belegt") : "Frei"} ${this._since(s.last_changed)}`.trim();
     } else if (k === "sensor") {
       icon ||= { temperature: "mdi:thermometer", humidity: "mdi:water-percent", carbon_dioxide: "mdi:molecule-co2", power: "mdi:flash", energy: "mdi:lightning-bolt", illuminance: "mdi:brightness-5", battery: "mdi:battery" }[a.device_class] || "mdi:gauge";
       ctl = `<b class="set">${esc(this._value(id))}</b>`; text = "";
@@ -653,7 +686,7 @@ class HomePanelApp extends HTMLElement {
     if (C.length) g.push(["cover", "mdi:window-shutter", `${co} von ${C.length} offen`, "Beschattung", 0, C]);
     const T = all("climate"), th = T.filter((i) => S[i].attributes.hvac_action === "heating").length;
     if (T.length) g.push(["climate", "mdi:radiator", th === 1 ? "1 Raum heizt" : th ? `${th} Räume heizen` : "Keine Heizung aktiv", "Heizung", th, T]);
-    const M = all("motion"), mr = this._m.visible.filter((r) => r.loud("motion").some((i) => this._isOn(i)));
+    const M = all("motion"), mr = this._m.visible.filter((r) => r.loud("motion").some((i) => this._moves(i)));
     if (M.length) g.push(["motion", mr.length ? "mdi:motion-sensor" : "mdi:motion-sensor-off", mr.length === 1 ? `${mr[0].name} belegt` : mr.length ? `${mr.length} Räume belegt` : "Keine Bewegung", "Bewegung und Präsenz", mr.length, M]);
     const W = all("binary_sensor"), wx = W.filter((i) => this._isOn(i)), wo = wx.length, wr = this._m.visible.filter((r) => r.loud("binary_sensor").some((i) => this._isOn(i)));
     if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wr.length === 1 ? `${wr[0].name}: ${this._openText(wx)}` : wo ? `${wo} offen` : W.some((i) => this._dead(i)) ? "Nicht alle erreichbar" : "Alles zu", "Fenster und Türen", wo, W]);
@@ -680,12 +713,13 @@ class HomePanelApp extends HTMLElement {
     const w = S[wid], P = this._persons(), home = P.map((i) => S[i]).filter((s) => s.state === "home").map((s) => (s.attributes.friendly_name || "").split(" ")[0]);
     // "Niemand da" nur, wenn HA das von allen sicher weiss
     const unsure = P.some((i) => DEAD.includes(S[i].state));
+    const away = P.filter((i) => S[i].state !== "home" && !DEAD.includes(S[i].state)).length;
     return `<header class="head">
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
       <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
-        ${P.length ? `<button class="chip${home.length ? " on" : ""}" data-act="group" data-id="persons">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? "Anwesenheit unklar" : "Niemand da"))}</button>` : ""}
+        ${P.length ? `<button class="chip${home.length ? " on" : ""}" data-act="group" data-id="persons">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? [away && `${away} unterwegs`, `${P.length - away} unbekannt`].filter(Boolean).join(", ") : "Niemand da"))}</button>` : ""}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
   }
@@ -715,7 +749,7 @@ class HomePanelApp extends HTMLElement {
     if (!g) return "";
     if (k === "events") return this._eventsView();
     if (k === "todo") return this._todoView();
-    const ids = [...g[5]].sort((a, b) => ["light", "binary_sensor", "motion"].includes(k) ? this._isOn(b) - this._isOn(a) : 0);
+    const ids = [...g[5]].sort((a, b) => ["light", "binary_sensor", "motion"].includes(k) ? (k === "motion" ? this._moves(b) - this._moves(a) : this._isOn(b) - this._isOn(a)) : 0);
     const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
       : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
     return this._side(k === "vacuum" ? "Reinigung" : g[3], "", k === "vacuum" ? ids.map((v) => this._robots().includes(v) ? this._cleanBox(v) : this._list([v], true)).join("") : act + this._list(ids, true), "group-" + k);
@@ -742,6 +776,7 @@ class HomePanelApp extends HTMLElement {
   _detail() {
     const v = this._view;
     if (v?.type === "room") { const r = this._m.rooms.find((x) => x.area_id === v.id); return r ? this._roomView(r) : ""; }
+    if (v?.type === "person") return PERSON.view(this, v.id);
     if (v?.type === "group") return this._groupView(v.id);
     return "";
   }
@@ -779,7 +814,12 @@ class HomePanelApp extends HTMLElement {
     try { await this._hass.callWS({ type: "home_panel/config/save", config: part }); }
     catch (e) { this._cfg = { ...this._cfg, ...old }; if (!isUndo) this._undo.pop(); this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
   }
-  _back() { if (this._confirm) this._confirm = null; else this._view = null; this._queue(); }
+  _back() {
+    if (this._confirm) this._confirm = null;
+    else if (this._view?.type === "person" && this._persons().length > 1) this._view = { type: "group", id: "persons" };   // zurueck zur Liste
+    else this._view = null;
+    this._queue();
+  }
   _show(type, id) { this._view = { type, id }; this._queue();
     requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".side .body, .phone .sbody, .tablet .spage"); if (b) b.scrollTop = 0; })); }
   _click(ev) {
@@ -794,7 +834,7 @@ class HomePanelApp extends HTMLElement {
       const a = s.attributes, st = a.target_temp_step || .5;
       this._call("climate", "set_temperature", e, { temperature: Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, a.temperature + d * st)) });
     };
-    if (SETTINGS.click(this, act, b.dataset)) return;
+    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset)) return;
     switch (act) {
       case "room": return this._show("room", id);
       case "group": return this._show("group", id);
@@ -862,7 +902,7 @@ class HomePanelApp extends HTMLElement {
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
     if (SETTINGS.change(this, act, t.dataset, t.value)) return;
-    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone"].includes(id) ? v : t.value.trim() });
+    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min"].includes(id) ? v : t.value.trim() });
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
       return this._save({ clean_scripts: m });
@@ -918,7 +958,7 @@ svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
 .btns{position:absolute;top:10px;right:10px;display:grid;gap:8px}.phone .btns{gap:2px}.lamp{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);color:var(--mut)}.lamp.on{background:#f7c04f;color:#3a2900}
-.lamp.run{background:var(--acc);color:var(--card)}.bot{animation:bot 5s ease-in-out infinite alternate}@keyframes bot{to{transform:translate(-26px,15px)}}
+.lamp.run{background:var(--acc);color:var(--card)}.bot{animation:bot 5s ease-in-out infinite alternate}@keyframes bot{to{transform:translate(var(--bx,-26px),var(--by,15px))}}
 /* Reinigung */
 .clean{display:grid;gap:10px;padding:4px 0 12px}.clean+.clean{border-top:1px solid var(--line);padding-top:14px}.clean .wide{margin:0}.wide.go{background:var(--acc);color:var(--card)}.wide.go:disabled{background:var(--line);color:var(--mut);opacity:1}
 .seg{display:flex;flex-wrap:wrap;gap:8px}h4{flex-basis:100%;margin:4px 0 0;font-size:14px;font-weight:600;color:var(--mut)}.opt{min-height:44px;padding:0 15px;border-radius:22px;background:var(--bg2);font-weight:600}.opt.on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}

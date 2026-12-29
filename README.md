@@ -35,6 +35,12 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
+## Personen und Karte
+Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person zugeordnet sind. Die Karte kommt von OpenStreetMap über den Server von Home Assistant (ab 2026.12). Mit älteren Versionen fehlt nur die Karte.
+
+## Mitwirkende
+Idee und Konzept: Thomas. Programmierung: Claude.
+
 ## Fenster und Türen
 Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öffnung oder Garagentor). Das Panel unterscheidet:
 
@@ -76,3 +82,5 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/settings.js` | Einstellungsseite |
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |
+| `frontend/person.js` | Ansicht einer Person mit Karte |
+| `frontend/farben.js` | Farbschema |

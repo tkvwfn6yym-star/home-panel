@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.7.0 (29.12.2026)
+- Neu: Ansicht je Person mit Foto, Ort, Karte, Akku, Verbindung, Entfernung nach Hause, Alter der Daten und geplanter Abwesenheit. Fehlt der Standort, nennt sie den Grund.
+- Neu: Farbschema für das ganze Panel: Akzentfarbe (auch eigene) und Hintergrund. Vorgabe sind die bisherigen Farben.
+- Neu: Bewegungsfilter. Bewegung zählt nicht, solange ein Saugroboter im Raum oder auf der Etage reinigt, mit einstellbarem Nachlauf (Einstellungen > Reinigung).
+- Neu: „Mitwirkende“ unter „Über Home-Panel“.
+- Geändert: Oben steht statt „Anwesenheit unklar“ jetzt z. B. „1 unterwegs, 1 unbekannt“.
+- Behoben: Der Saugroboter fuhr im Raumbild über die Kante hinaus und war im Haus von Wänden verdeckt.
+- Intern: neue Dateien `person.js` und `farben.js`.
+
 ## 0.6.0 (29.12.2026)
 - Neu: Raum einrichten. Möbel antippen, ziehen, drehen, umfärben, kopieren und entfernen; Raumgröße, Boden, Wände sowie Lage von Fenstern und Türen einstellen.
 - Neu: Hausansicht mit allen Räumen als 3D-Bild, Licht, offenen Fenstern, Bewegung und Saugroboter.

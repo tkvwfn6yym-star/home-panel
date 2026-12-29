@@ -225,12 +225,14 @@ function shapes(look, info, o) {
     s += `<line x1="${lx.toFixed(1)}" y1="${(ly - 13).toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" class="cord"/><path d="M${(lx - 8).toFixed(1)} ${(ly + 6).toFixed(1)}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
   }
   if (info.motion && !o.edit) {        // Person, wenn Bewegung oder Praesenz erkannt ist
-    const [px, py] = P(w * .83, d * .56).map((n) => +n.toFixed(1));
+    const [px, py] = (o.low ? P(Math.max(1.2, w - 3.4), d * .36) : P(w * .83, d * .56)).map((n) => +n.toFixed(1));
     s += `<g class="man"><ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/></g>`;
   }
   if (info.robot && !o.edit) {         // Saugroboter faehrt gerade in diesem Raum
-    const [rx, ry] = P(w - 2.6, d - 2.6, .1).map((n) => +n.toFixed(1));
-    s += `<g class="bot"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`;
+    // Der Weg bleibt im Raum; im Haus auch frei von den Waenden der Nachbarraeume davor
+    const rim = o.low ? 3.2 : 1.7, x0 = Math.max(1.4, w - (o.low ? 3.4 : 2.6)), y1 = Math.max(1.4, d - rim), way = Math.max(0, Math.min(3.4, y1 - 1.4));
+    const [rx, ry] = P(x0, y1 - way, .1).map((n) => +n.toFixed(1));
+    s += `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`;
   }
   return s;
 }
