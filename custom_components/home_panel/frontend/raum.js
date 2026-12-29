@@ -55,6 +55,9 @@ export const ITEMS = {
   server: ["Netzwerkschrank", 3.05, 3, "dark", [[0, 0, 0, 3, 3, 4.2, "*"], [3, .4, .8, .05, 2.2, .3, "blue"], [3, .4, 1.8, .05, 2.2, .3, "blue"]]],
   fuse: ["Sicherungskasten", .5, 2.4, "white", [[0, 0, 1.2, .5, 2.4, 3, "*"]]],
   crate: ["Kiste", 2.8, 1.4, "wood", [[0, 0, 0, 2.8, 1.4, 2.4, "*"]]],
+  part: ["Trennwand", .35, 4, "white", [[0, 0, 0, .35, 4, 5.2, "*"]]],          // Laenge einstellbar (l)
+  half: ["Halbhohe Wand", .35, 4, "white", [[0, 0, 0, .35, 4, 1.6, "*"]]],
+  pillar: ["Säule", 1, 1, "white", [[0, 0, 0, 1, 1, 5.2, "*"]]],
   leaf: ["Türblatt", .3, 3.2, "wood", [[0, 0, 0, .3, 3.2, 4, "*"]]],
   gtable: ["Gartentisch", 2.8, 2.6, "wood", [[0, 0, 0, 2.8, 2.6, 1.3, "*"]]],
   gchair: ["Gartensessel", 1.4, 1.6, "soft", [[0, 0, 0, 1.4, 1.6, 1, "*"]]],
@@ -64,7 +67,9 @@ export const ITEMS = {
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
+export const LONG = ["part", "half"];      // Moebel mit einstellbarer Laenge
 export const ITEM_GROUPS = {
+  "Wände im Raum": ["part", "half", "pillar"],
   Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "low", "shelf", "bricks", "piano", "xmas"],
   Schlafen: ["bed", "single", "night", "wardrobe", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "ochair", "server"],
@@ -78,7 +83,10 @@ export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Zie
 // Boden: Name, Muster (1 = Dielen, 2 = Fliesen, 0 = glatt). Farben stehen im CSS (--fl-...).
 export const FLOORS = { holz: ["Holz", 1], hell: ["Helles Holz", 1], dunkel: ["Dunkles Holz", 1], fliese: ["Helle Fliesen", 2], anthrazit: ["Dunkle Fliesen", 2], teppich: ["Teppichboden", 0], deck: ["Terrassendielen", 1], rasen: ["Rasen", 0] };
 export const WALLS = { creme: "Creme", weiss: "Weiß", grau: "Grau", salbei: "Salbei", himmel: "Himmelblau", rose: "Rosé", ocker: "Ocker", keine: "Keine Wände (im Freien)" };
-export const OPS = { win: "Fenster", outer: "Außentür", inner: "Zimmertür" };
+// Oeffnungen in der Wand: Name, Breite, unten, oben, Art der Fuellung
+export const OPS = { win: ["Fenster", 4, 2.5, 4.7, "glass"], french: ["Balkontür", 3.6, 0, 4.7, "glass"], exit: ["Haustür", 2.5, 0, 4.4, "wood"], door: ["Zimmertür", 2.1, 0, 4.2, "white"], gap: ["Durchgang", 3, 0, 4.4, "none"] };
+export const SHAPES = { "": "Rechteck", l: "L-Form", t: "T-Form", u: "U-Form", z: "Z-Form" };
+export const HEIGHTS = { hoch: "Hoch", niedrig: "Niedrig", keine: "Offen" };
 
 /* ---------- Vorlagen: passen sich nach Name oder Symbol des Raums an ------- */
 const I = (t, x, y, r = 0, c) => ({ t, x, y, r, ...(c ? { c } : {}) });
@@ -117,14 +125,74 @@ export function lookOf(room, own) {
   const l = { ...templateLook(test(room.name) || test(room.icon) || "plain"), ...own };
   return { ...l, items: l.items.filter((i) => ITEMS[i.t]) };
 }
-export const sizeOf = (i) => { const [, w, d] = ITEMS[i.t]; return i.r % 2 ? [d, w] : [w, d]; };
-export const clampItem = (i, l) => { const [w, d] = sizeOf(i); return { ...i, x: Math.max(0, Math.min(i.x, l.w - w)), y: Math.max(0, Math.min(i.y, l.d - d)) }; };
+const dimsOf = (i) => [ITEMS[i.t][1], LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2]];
+export const sizeOf = (i) => { const [w, d] = dimsOf(i); return i.r % 2 ? [d, w] : [w, d]; };
+
+/* ---------- Raumform --------------------------------------------------------
+ * Ein Raum ist ein Rechteck w x d, aus dem Ecken oder Buchten ausgeschnitten sind.
+ * shape = { k: Form, cw/cd: Groesse des Ausschnitts, r: Drehung 0 bis 3 }            */
+const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v * 2) / 2));
+export function shapeOf(l) {           // Masse des Ausschnitts auf den Raum begrenzen
+  const { k, r = 0 } = l.shape || {}; if (!k || !SHAPES[k]) return null;
+  const turned = r % 2 && (k === "t" || k === "u"), along = turned ? l.d : l.w, into = turned ? l.w : l.d;
+  const maxW = k === "l" ? along - 1.5 : k === "u" ? along - 3 : (along - 1.5) / 2;
+  return { k, r, cw: lim(l.shape.cw ?? along * .5, 1, Math.max(1, maxW)), cd: lim(l.shape.cd ?? into * .5, 1, Math.max(1, into - 1.5)) };
+}
+export function cutsOf(l) {
+  const q = shapeOf(l), { w: W, d: D } = l; if (!q) return [];
+  const { k, r, cw, cd } = q, corner = (i, a, b) => [[W - a, D - b, a, b], [0, D - b, a, b], [0, 0, a, b], [W - a, 0, a, b]][i % 4];
+  if (k === "l") return [corner(r, cw, cd)];
+  if (k === "z") return [corner(r + 1, cw, cd), corner(r + 3, cw, cd)];
+  // T und U: Seite 0 = vorn links (y gross), 1 = hinten links (x = 0), 2 = hinten rechts (y = 0), 3 = vorn rechts
+  const side = (a) => [[a, D - cd, cw, cd], [0, a, cd, cw], [a, 0, cw, cd], [W - cd, a, cd, cw]][r], full = r % 2 ? D : W;
+  return k === "u" ? [side((full - cw) / 2)] : [side(0), side(full - cw)];
+}
+// Zerlegung in Rechtecke, Waende und groesste Flaeche; Ergebnis wird gemerkt
+const GEO = new Map();
+export function geometry(l) {
+  const key = JSON.stringify([l.w, l.d, shapeOf(l)]); if (GEO.has(key)) return GEO.get(key);
+  const cuts = cutsOf(l), uniq = (v) => [...new Set(v)].sort((a, b) => a - b);
+  const xs = uniq([0, l.w, ...cuts.flatMap((c) => [c[0], c[0] + c[2]])]), ys = uniq([0, l.d, ...cuts.flatMap((c) => [c[1], c[1] + c[3]])]);
+  const inside = (i, j) => { if (i < 0 || j < 0 || i >= xs.length - 1 || j >= ys.length - 1) return false; const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; return !cuts.some((c) => x > c[0] && x < c[0] + c[2] && y > c[1] && y < c[1] + c[3]); };
+  const rects = [];                    // Streifen in y-Richtung, gleiche Nachbarn verbinden
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+    if (!inside(i, j)) continue; let e = j; while (inside(i, e + 1)) e++;
+    const same = rects.find((r) => r.x + r.w === xs[i] && r.y === ys[j] && r.y + r.d === ys[e + 1]);
+    if (same) same.w = xs[i + 1] - same.x; else rects.push({ x: xs[i], y: ys[j], w: xs[i + 1] - xs[i], d: ys[e + 1] - ys[j] });
+    j = e;
+  }
+  const walls = [];                    // ax "x": Wand bei x = c entlang y, "y": bei y = c entlang x; back = Innenseite zum Betrachter
+  const scan = (ax, L, M, at) => { for (let i = 0; i < L.length; i++) { let cur = null; for (let j = 0; j < M.length - 1; j++) {
+    const p = at(i - 1, j), n = at(i, j), t = p === n ? null : n;
+    if (t !== null && cur && cur.back === t) cur.b = M[j + 1]; else cur = t === null ? null : (walls.push({ ax, c: L[i], a: M[j], b: M[j + 1], back: t }), walls[walls.length - 1]); } } };
+  scan("x", xs, ys, (i, j) => inside(i, j)); scan("y", ys, xs, (i, j) => inside(j, i));
+  // Innere Waende, hinter denen noch Raum liegt, sind von allein niedrig
+  for (const q of walls) q.std = !q.back ? "keine" : rects.some((r) => q.ax === "x" ? r.x < q.c - .1 && r.y < q.b - .1 : r.y < q.c - .1 && r.x < q.b - .1) ? "niedrig" : "hoch";
+  const big = [...rects].sort((a, b) => b.w * b.d - a.w * a.d)[0], out = { cuts, rects, walls, big };
+  if (GEO.size > 300) GEO.clear(); GEO.set(key, out); return out;
+}
+export const wallPoint = (q, t = (q.a + q.b) / 2) => q.ax === "x" ? { x: q.c, y: t } : { x: t, y: q.c };
+const wallDist = (q, p) => { const t = q.ax === "x" ? p.y : p.x, u = q.ax === "x" ? p.x : p.y; return Math.hypot(u - q.c, t < q.a ? q.a - t : t > q.b ? t - q.b : 0); };
+// Eigene Angaben zu einer Wand haengen an einem Punkt auf ihr
+export function wallStyle(l, q) {
+  const own = (l.walls || []).find((w) => wallDist(q, w) < .3 && (q.ax === "x" ? w.y > q.a && w.y < q.b : w.x > q.a && w.x < q.b));
+  return { h: HEIGHTS[own?.h] ? own.h : q.std, c: WALLS[own?.c] && own.c !== "keine" ? own.c : l.wall, own };
+}
+export const clampItem = (i, l) => {   // im Raum halten und aus Ausschnitten herausschieben
+  const [w, d] = sizeOf(i), put = (x, y) => ({ x: Math.max(0, Math.min(x, l.w - w)), y: Math.max(0, Math.min(y, l.d - d)) });
+  let p = put(i.x, i.y);
+  for (let n = 0; n < 3; n++) for (const [cx, cy, cw, cd] of geometry(l).cuts) {
+    if (p.x + w <= cx || p.x >= cx + cw || p.y + d <= cy || p.y >= cy + cd) continue;
+    const ways = [[cx - w, p.y], [cx + cw, p.y], [p.x, cy - d], [p.x, cy + cd]].filter(([x, y]) => x >= 0 && y >= 0 && x + w <= l.w && y + d <= l.d).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
+    if (ways.length) p = { x: ways[0][0], y: ways[0][1] };
+  }
+  return { ...i, ...p };
+};
 
 /* ---------- Zeichnen ------------------------------------------------------- */
 const projector = (ox = 0, oy = 0) => (x, y, z = 0) => [(x + ox - y - oy) * .866 * S, (x + ox + y + oy) * .5 * S - z * S];
 // Bildschirm -> Boden: aus einer Bewegung in SVG-Punkten wird eine Bewegung im Raum
 export const unproject = (dx, dy) => { const a = dx / (.866 * S), b = dy / (.5 * S); return [(a + b) / 2, (b - a) / 2]; };
-export const alongWall = (side, dx) => (side === "l" ? -1 : 1) * dx / (.866 * S);
 const pts = (l) => l.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 const poly = (l, fill, extra = "") => `<polygon points="${pts(l)}" style="fill:${fill}"${extra}/>`;
 const boxSvg = (P, [x, y, z, w, d, h, c]) =>
@@ -142,133 +210,220 @@ export function backToFront(list) {
   }
   return out;
 }
-function itemBoxes(it) {
-  const [, W, D, std, boxes] = ITEMS[it.t], main = COLORS[it.c] ? it.c : std;
+function itemBoxes(it, cap = 99) {        // cap = groesste Hoehe von Waenden (Hausansicht)
+  const [, , , std, boxes] = ITEMS[it.t], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = LONG.includes(it.t) || it.t === "pillar";
   return boxes.map(([x, y, z, w, d, h, c]) => {
+    if (LONG.includes(it.t)) d = D;
+    if (wall) h = Math.min(h, cap);
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
     return { x: b[0] + it.x, y: b[1] + it.y, z, w: b[2], d: b[3], h, c: c === "*" ? main : c };
   }).sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2 + a.z * 1.2) - (b.x + b.w / 2 + b.y + b.d / 2 + b.z * 1.2));
 }
-const itemSvg = (P, it) => itemBoxes(it).map((b) => boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])).join("");
+const itemSvg = (P, it, cap) => itemBoxes(it, cap).map((b) => boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])).join("");
 
 export function itemPreview(t) {       // kleines Bild fuer die Auswahlliste
   const [, w, d, , boxes] = ITEMS[t], h = Math.max(...boxes.map((b) => b[2] + b[5]));
   return `<svg viewBox="${(-d * .866 * S - 2).toFixed(1)} ${(-h * S - 2).toFixed(1)} ${((w + d) * .866 * S + 4).toFixed(1)} ${((w + d) * .5 * S + h * S + 4).toFixed(1)}" aria-hidden="true">${itemSvg(projector(), I(t, 0, 0))}</svg>`;
 }
 
-// Wo Fenster und Tueren sitzen: [Wand, Anfang, Breite, unten, oben] oder null
-export function openingPlaces(look, info) {
-  const french = info.outer?.glass && info.win == null && !look.win, hasWin = info.win != null || info.cover != null || look.win;
-  const std = { win: ["r", 3.5], inner: ["r", .9], outer: french ? ["r", 3.5] : hasWin ? ["l", 3.2] : ["r", 3.5] };
-  const shape = { win: [4, 2.5, 4.7], inner: [2.1, 0, 4.2], outer: french ? [3.6, 0, 4.7] : [2.5, 0, 4.4] };
-  const there = { win: hasWin && !(french && info.win == null), inner: info.inner != null || look.inner, outer: info.outer || look.outer }, out = {};
-  if (look.wall === "keine") return out;
-  for (const k of Object.keys(OPS)) {
-    const [side, at] = look[k] || std[k], [w, lo, hi] = shape[k];
-    if (there[k] && side !== "-") out[k] = { side, at: Math.max(.2, Math.min(at, (side === "l" ? look.d : look.w) - w - .2)), w, lo, hi, french: k === "outer" && french };
-  }
-  return out;
+/* ---------- Fenster und Tueren ----------------------------------------------
+ * op = { t: Art, x, y: Punkt auf der Wand, w: Breite, e: Kontakt, b: Rollladen }
+ * Der Punkt wird immer auf die naechste Wand gezogen, auch wenn sich die Form aendert. */
+export function placeOp(op, l) {
+  const G = geometry(l), want = op.w || OPS[op.t][1], fit = G.walls.filter((q) => q.b - q.a >= Math.min(want, 1.2)), q = [...(fit.length ? fit : G.walls)].sort((a, b) => wallDist(a, op) - wallDist(b, op))[0];
+  const w = Math.min(want, q.b - q.a - .2), t = Math.max(q.a + .1 + w / 2, Math.min(q.b - .1 - w / 2, q.ax === "x" ? op.y : op.x));
+  return { q, w, t, a: t - w / 2, b: t + w / 2 };
 }
-
-/* Ein Raum. o: { ox, oy, H = Wandhoehe, id, low = Hausansicht, edit, sel } */
-function shapes(look, info, o) {
-  const P = projector(o.ox, o.oy), { w, d } = look, out = look.wall === "keine", H = o.H ?? WALL, k = (w + d) / 20;
-  const wall = WALLS[look.wall] && !out ? look.wall : "creme", floor = FLOORS[look.floor] ? look.floor : "holz", pat = FLOORS[floor][1];
-  const seg = (n) => Math.max(2, Math.round(n / 1.7));
-  let s = poly([P(0, d), P(w, d), P(w, d, -.7), P(0, d, -.7)], "var(--edge-1)") + poly([P(w, 0), P(w, d), P(w, d, -.7), P(w, 0, -.7)], "var(--edge-2)");
-  s += poly([P(0, 0), P(w, 0), P(w, d), P(0, d)], `var(--fl-${floor})`);
-  if (pat) for (let i = 1; i < seg(w); i++) s += `<polyline points="${pts([P(i * w / seg(w), 0), P(i * w / seg(w), d)])}" class="plank"/>`;
-  if (pat === 2) for (let i = 1; i < seg(d); i++) s += `<polyline points="${pts([P(0, i * d / seg(d)), P(w, i * d / seg(d))])}" class="plank"/>`;
-  if (o.low && info.lit) s += poly([P(0, 0), P(w, 0), P(w, d), P(0, d)], `rgb(${info.color.join(",")})`, ` opacity="${(.3 + .4 * info.level).toFixed(2)}"`);
-  if (!out) {
-    s += poly([P(0, 0), P(0, d), P(0, d, H), P(0, 0, H)], `var(--wl-${wall})`);
-    s += poly([P(0, 0), P(w, 0), P(w, 0, H), P(0, 0, H)], `var(--wl-${wall})`) + poly([P(0, 0), P(w, 0), P(w, 0, H), P(0, 0, H)], "#5a4a2818");
-    s += poly([P(-.35, -.35, H), P(w, -.35, H), P(w, 0, H), P(0, 0, H), P(0, d, H), P(-.35, d, H)], "var(--wall-top)");
-  }
-  if (!o.low) {
-    const pl = openingPlaces(look, info);
-    for (const kind of ["inner", "outer", "win"]) {
-      const q = pl[kind]; if (!q) continue;
-      const at = (t, z, dep = 0) => q.side === "l" ? P(dep, t, z) : P(t, dep, z), a = q.at, b = a + q.w;
-      const open = kind === "outer" ? info.outer?.open : info[kind], glass = kind === "win" || q.french || (kind === "outer" && info.outer?.glass);
-      const col = glass ? "var(--glass)" : kind === "inner" ? "var(--f-white-2)" : "var(--f-wood-1)", mid = glass && !(kind === "outer" && !q.french) ? (a + b) / 2 : a;
-      let g = poly([at(a, q.lo), at(b, q.lo), at(b, q.hi), at(a, q.hi)], open && mid === a ? "var(--gap)" : col, ' class="frame"');
-      if (open) {                      // Fluegel steht in den Raum, die Oeffnung dahinter ist hell
-        const W = b - mid, h0 = b, tip = b - W * .15;
-        if (mid !== a) g += poly([at(mid, q.lo), at(b, q.lo), at(b, q.hi), at(mid, q.hi)], "var(--gap)", ' class="frame"');
-        g += poly([at(h0, q.lo), at(tip, q.lo, W * .85), at(tip, q.hi, W * .85), at(h0, q.hi)], col, ' class="frame ajar"');
-      }
-      // Behang (Rollladen) in der echten Position, am Fenster oder an der Balkontuer
-      if (info.cover != null && info.cover < 100 && (kind === "win" || q.french)) { const z = q.hi - (q.hi - q.lo) * (1 - info.cover / 100); g += poly([at(a, z), at(b, z), at(b, q.hi), at(a, q.hi)], "var(--blind)"); }
-      if (o.edit) g += poly([at(a, q.lo), at(b, q.lo), at(b, q.hi), at(a, q.hi)], "transparent", o.sel === kind ? ' class="picked"' : "");
-      s += o.edit ? `<g class="mv" data-drag="op" data-id="${kind}">${g}</g>` : g;
-    }
-    // Heizkoerper nur, wenn es ein Thermostat gibt; orange = heizt gerade
-    if (info.heat != null && !out) s += poly([P(0, d - 2, .6), P(0, d - .4, .6), P(0, d - .4, 2.2), P(0, d - 2, 2.2)], info.heat ? "var(--heat)" : "var(--f-white-3)");
-    if (info.lit) {                    // Lichtschein in der echten Lampenfarbe
-      const c = info.color.join(","), [cx, cy] = P(w / 2, d / 2);
-      s = `<defs><radialGradient id="${o.id}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(${c})" stop-opacity=".4"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient></defs>` + s +
-        `<ellipse cx="${cx.toFixed(1)}" cy="${(cy - (out ? 0 : 9)).toFixed(1)}" rx="${(74 * k).toFixed(1)}" ry="${((out ? 40 : 58) * k).toFixed(1)}" fill="url(#${o.id})" opacity="${(.35 + .6 * info.level).toFixed(2)}" class="glow"/>`;
-    }
-  }
-  // Moebel: flache Teppiche zuerst, dann von hinten nach vorn
-  const all = look.items.map((it, n) => { const c = clampItem(it, look), [iw, id] = sizeOf(c); return { ...c, w: iw, d: id, n, flat: ITEMS[it.t][4].every((b) => b[2] + b[5] <= .1) }; });
-  const group = (it) => {
-    const g = itemSvg(P, it); if (!o.edit) return g;
-    const { x, y, w: a, d: b } = it, foot = [P(x, y, 0), P(x + a, y, 0), P(x + a, y + b, 0), P(x, y + b, 0)];
-    return `<g class="mv" data-drag="item" data-id="${it.n}">${g}${poly(foot, "transparent", o.sel === it.n ? ' class="picked"' : "")}</g>`;
+/* Ohne eigene Anordnung: ein Platz je Kontakt an den hinteren Waenden.
+ * info.contacts = [{ id, kind: fenster|aussentuer|zimmertuer, glass }] */
+export function autoOps(l, info) {
+  const C = info.contacts || [], of = (k) => C.filter((c) => c.kind === k), out = [], G = geometry(l), back = G.walls.filter((q) => q.back && q.std === "hoch");
+  if (l.wall === "keine") return out;
+  const wins = of("fenster"), outer = of("aussentuer");
+  const add = (t, e, side, at, w = OPS[t][1]) => {
+    const legacy = l[{ win: "win", french: "outer", exit: "outer", door: "inner" }[t]];         // Angaben aus 0.6 bis 0.8
+    if (legacy && !out.some((o) => o.old === t)) { if (legacy[0] === "-") return; [side, at] = legacy; }
+    const free = (q, m) => m - w / 2 >= q.a && m + w / 2 <= q.b && !out.some((o) => o.q === q && Math.abs(o.m - m) < (o.w + w) / 2 + .2);
+    const pick = (q, m) => { const p = wallPoint(q, m); out.push({ t, ...p, w, e, q, m, old: legacy ? t : 0 }); };
+    const first = back.find((q) => q.ax === (side === "l" ? "x" : "y")); if (first && (legacy || free(first, at + w / 2))) return pick(first, at + w / 2);
+    for (const q of [...back].sort((a, b) => (b.ax === "y") - (a.ax === "y"))) for (let m = q.a + w / 2 + .3; m <= q.b - w / 2; m += .5) if (free(q, m)) return pick(q, m);
+    if (back[0]) pick(back[0], (back[0].a + back[0].b) / 2);
   };
-  s += all.filter((i) => i.flat).map(group).join("") + backToFront(all.filter((i) => !i.flat)).map(group).join("");
-  if (info.lamp && !out && !o.low && !o.edit) {
-    const [lx, ly] = P(w * .54, d * .54, 6.2);
-    s += `<line x1="${lx.toFixed(1)}" y1="${(ly - 13).toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" class="cord"/><path d="M${(lx - 8).toFixed(1)} ${(ly + 6).toFixed(1)}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
+  of("zimmertuer").forEach((c) => add("door", c.id, "r", .9));
+  wins.forEach((c) => add("win", c.id, "r", 3.5));
+  if (!wins.length && !outer.some((c) => c.glass) && (info.cover != null || l.win)) add("win", "", "r", 3.5);
+  outer.forEach((c) => add(c.glass ? "french" : "exit", c.id, wins.length ? "l" : "r", wins.length ? 3.2 : 3.5, c.glass && wins.length ? 2.6 : undefined));
+  if (l.inner && !of("zimmertuer").length) add("door", "", "r", .9);
+  return out.map(({ t, x, y, w, e }) => ({ t, x, y, w, ...(e ? { e } : {}) }));
+}
+export const opsOf = (l, info) => (l.ops ? l.ops.filter((o) => OPS[o.t]) : autoOps(l, info));
+
+/* ---------- Ein Raum als Liste von Teilen -----------------------------------
+ * Boeden zuerst, danach Waende, Moebel, Personen und Roboter gemeinsam von hinten
+ * nach vorn. So stimmt die Reihenfolge auch bei Ecken und verschachtelten Raeumen.
+ * o: { ox, oy, low = Hausansicht, edit, sel }                                      */
+const SHADE = "#5a4a2818";
+function roomParts(l, info, o) {
+  const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
+  const seg = (n) => Math.max(2, Math.round(n / 1.7)), H = low ? 2.2 : WALL, ox = o.ox || 0, oy = o.oy || 0;
+  const line = (q, t, z, dep = 0) => q.ax === "x" ? P(q.c + dep, t, z) : P(t, q.c + dep, z);       // Punkt an der Wand; dep = in den Raum hinein
+  let edge = "", ground = "";
+  for (const q of G.walls) if (!q.back) edge += poly([line(q, q.a, 0), line(q, q.b, 0), line(q, q.b, -.7), line(q, q.a, -.7)], `var(--edge-${q.ax === "x" ? 2 : 1})`);
+  for (const r of G.rects) {
+    ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `var(--fl-${floor})`, ` stroke="var(--fl-${floor})" stroke-width=".5"`);
+    if (pat) for (let i = 1; i < seg(w); i++) { const x = i * w / seg(w); if (x > r.x && x < r.x + r.w) ground += `<polyline points="${pts([P(x, r.y), P(x, r.y + r.d)])}" class="plank"/>`; }
+    if (pat === 2) for (let i = 1; i < seg(d); i++) { const y = i * d / seg(d); if (y > r.y && y < r.y + r.d) ground += `<polyline points="${pts([P(r.x, y), P(r.x + r.w, y)])}" class="plank"/>`; }
+    if (low && info.lit) ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `rgb(${info.color.join(",")})`, ` opacity="${(.3 + .4 * info.level).toFixed(2)}"`);
   }
+  const parts = [], part = (x, y, pw, pd, svg) => parts.push({ x: x + ox, y: y + oy, w: pw, d: pd, svg });
+
+  /* Waende mit ihren Fenstern und Tueren */
+  const ops = out ? [] : opsOf(l, info).map((op, n) => ({ op, n, ...placeOp(op, l) }));
+  const opening = ({ op, n, q, a, b }) => {
+    const [, , lo0, hi0, fill] = OPS[op.t], open = !!(op.e && info.isOpen?.(op.e)), inn = q.back ? 1 : -1, W = b - a;
+    const lo = low ? (op.t === "win" ? .9 : 0) : lo0, hi = low ? (op.t === "win" ? 1.95 : 2.2) : hi0, at = (t, z, dep = 0) => line(q, t, z, dep * inn);
+    const quad = (t1, t2, z1, z2, c, x = ' class="frame"') => poly([at(t1, z1), at(t2, z1), at(t2, z2), at(t1, z2)], c, x);
+    const col = { glass: "var(--glass)", wood: "var(--f-wood-1)", white: "var(--f-white-2)", none: "var(--gap)" }[fill], half = fill === "glass" && W > 2.8 ? (a + b) / 2 : a;
+    let g = quad(a, b, lo, hi, open && half === a ? "var(--gap)" : col, open && low ? ' class="frame ajar"' : ' class="frame"');
+    if (open && !low) {                // Fluegel steht in den Raum, die Oeffnung dahinter ist hell
+      const L = b - half; if (half !== a) g += quad(half, b, lo, hi, "var(--gap)");
+      g += poly([at(b, lo), at(b - L * .15, lo, L * .85), at(b - L * .15, hi, L * .85), at(b, hi)], col, ' class="frame ajar"');
+    }
+    const cover = op.b === "-" || fill !== "glass" ? null : op.b ? info.coverOf?.(op.b) : info.cover;
+    if (cover != null && cover < 100) { const z = hi - (hi - lo) * (1 - cover / 100); g += quad(a, b, z, hi, "var(--blind)", ""); }
+    if (o.edit) g += quad(a, b, lo, hi, "transparent", o.sel === "op" + n ? ' class="picked"' : "");
+    const see = q.back ? "" : ' opacity=".5"';                                      // vordere Waende bleiben durchsichtig
+    return o.edit ? `<g class="mv" data-drag="op" data-id="${n}"${see}>${g}</g>` : see ? `<g${see}>${g}</g>` : g;
+  };
+  G.walls.forEach((q, n) => {
+    if (out) return;
+    const st = wallStyle(l, q), h = st.h === "hoch" ? H : st.h === "niedrig" ? Math.min(1.3, H * .55) : 0, face = [line(q, q.a, 0), line(q, q.b, 0), line(q, q.b, h), line(q, q.a, h)];
+    let g = "";
+    if (h) {
+      const see = !q.back && st.h === "hoch" ? ' opacity=".35"' : "", lip = -.35;
+      g = poly(face, `var(--wl-${st.c})`, see) + (q.ax === "y" ? poly(face, SHADE, see) : "") +
+        poly([line(q, q.a + (q.back ? lip : 0), h, lip), line(q, q.b, h, lip), line(q, q.b, h), line(q, q.a, h)], "var(--wall-top)", see);
+    }
+    const mine = ops.filter((x) => x.q === q).map(opening).join("");
+    if (o.edit) {
+      const base = `<polyline points="${pts([line(q, q.a, 0), line(q, q.b, 0)])}" class="edge${h ? " has" : ""}${o.sel === "wall" + n ? " pick2" : ""}"/><polyline points="${pts([line(q, q.a, 0), line(q, q.b, 0)])}" class="hit"/>`;
+      g = `<g class="tap" data-drag="wall" data-id="${n}">${g}${h && o.sel === "wall" + n ? poly(face, "transparent", ' class="picked"') : ""}${base}</g>`;
+    }
+    if (low && !q.back && !h) return;
+    if (g || mine) q.ax === "x" ? part(q.c, q.a, 0, q.b - q.a, g + mine) : part(q.a, q.c, q.b - q.a, 0, g + mine);
+  });
+  // Heizkoerper nur, wenn es ein Thermostat gibt; orange = heizt gerade
+  const hw = [...G.walls].filter((q) => q.back && q.ax === "x").sort((a, b) => b.b - a.b)[0];
+  if (info.heat != null && !out && !low && hw && wallStyle(l, hw).h === "hoch") part(hw.c, hw.b - 2, 0, 1.6, poly([P(hw.c, hw.b - 2, .6), P(hw.c, hw.b - .4, .6), P(hw.c, hw.b - .4, 2.2), P(hw.c, hw.b - 2, 2.2)], info.heat ? "var(--heat)" : "var(--f-white-3)"));
+
+  /* Moebel: flache Teppiche gehoeren zum Boden */
+  l.items.forEach((it, n) => {
+    const c = clampItem(it, l), [iw, id] = sizeOf(c); let g = itemSvg(P, c, low ? 2.2 : 99);
+    if (o.edit) g = `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y), P(c.x + iw, c.y), P(c.x + iw, c.y + id), P(c.x, c.y + id)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
+    if (ITEMS[it.t][4].every((b) => b[2] + b[5] <= .1)) ground += g; else part(c.x, c.y, iw, id, g);
+  });
+  const B = G.big;
   if (info.motion && !o.edit) {        // Person, wenn Bewegung oder Praesenz erkannt ist
-    const [px, py] = (o.low ? P(Math.max(1.2, w - 3.4), d * .36) : P(w * .83, d * .56)).map((n) => +n.toFixed(1));
-    s += `<g class="man"><ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/></g>`;
+    const mx = low ? Math.max(B.x + 1.2, B.x + B.w - 3.4) : B.x + B.w * .83, my = low ? B.y + B.d * .36 : B.y + B.d * .56, [px, py] = P(mx, my).map((n) => +n.toFixed(1));
+    part(mx - .6, my - .6, 1.2, 1.2, `<g class="man"><ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/></g>`);
   }
-  if (info.robot && !o.edit) {         // Saugroboter faehrt gerade in diesem Raum
-    // Der Weg bleibt im Raum; im Haus auch frei von den Waenden der Nachbarraeume davor
-    const rim = o.low ? 3.2 : 1.7, x0 = Math.max(1.4, w - (o.low ? 3.4 : 2.6)), y1 = Math.max(1.4, d - rim), way = Math.max(0, Math.min(3.4, y1 - 1.4));
-    const [rx, ry] = P(x0, y1 - way, .1).map((n) => +n.toFixed(1));
-    s += `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`;
+  if (info.robot && !o.edit) {         // Saugroboter: der Weg bleibt im Raum, im Haus auch frei von den Waenden davor
+    const rim = low ? 3.2 : 1.7, x0 = B.x + Math.max(1.4, B.w - (low ? 3.4 : 2.6)), y1 = Math.max(1.4, B.d - rim), way = Math.max(0, Math.min(3.4, y1 - 1.4)), y0 = B.y + y1 - way;
+    const [rx, ry] = P(x0, y0, .1).map((n) => +n.toFixed(1));
+    part(x0 - .8, y0 - .8, 1.6, way + 1.6, `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`);
   }
-  return s;
+  return { edge, ground, parts };
 }
 
-export function roomPicture(areaId, look, info, o = {}) {
-  const top = look.wall === "keine" ? (o.edit ? 40 : 20) : 54, { w, d } = look;
-  const svg = shapes(look, info, { ...o, id: "g" + String(areaId).replace(/\W/g, "_") });
-  return `<svg viewBox="${(-d * .866 * S - 8).toFixed(1)} ${-top} ${((w + d) * .866 * S + 16).toFixed(1)} ${((w + d) * .5 * S + top + 10).toFixed(1)}"${o.edit ? "" : ' aria-hidden="true"'}>${svg}</svg>`;
+// Reihenfolge merken: sie haengt nur von der Lage ab, nicht von Licht oder Bewegung
+const ORDER = new Map();
+function sorted(parts) {
+  const key = parts.map((p) => `${p.x},${p.y},${p.w},${p.d}`).join("|"); let o = ORDER.get(key);
+  if (!o) { o = backToFront(parts.map((p, i) => ({ x: p.x, y: p.y, w: p.w, d: p.d, i }))).map((p) => p.i); if (ORDER.size > 80) ORDER.clear(); ORDER.set(key, o); }
+  return o.map((i) => parts[i]);
+}
+
+export function roomPicture(areaId, l, info, o = {}) {
+  const out = l.wall === "keine", top = out ? (o.edit ? 40 : 20) : 54, { w, d } = l, P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
+  const { edge, ground, parts } = roomParts(l, info, o);
+  let glow = "", defs = "", lamp = "";
+  if (info.lit) {                      // Lichtschein in der echten Lampenfarbe
+    const c = info.color.join(","), [cx, cy] = P(B.x + B.w / 2, B.y + B.d / 2), k = (B.w + B.d) / 20;
+    defs = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(${c})" stop-opacity=".4"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient></defs>`;
+    glow = `<ellipse cx="${cx.toFixed(1)}" cy="${(cy - (out ? 0 : 9)).toFixed(1)}" rx="${(74 * k).toFixed(1)}" ry="${((out ? 40 : 58) * k).toFixed(1)}" fill="url(#${id})" opacity="${(.35 + .6 * info.level).toFixed(2)}" class="glow"/>`;
+  }
+  if (info.lamp && !out && !o.edit) {
+    const [lx, ly] = P(B.x + B.w * .54, B.y + B.d * .54, 6.2);
+    lamp = `<line x1="${lx.toFixed(1)}" y1="${(ly - 13).toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" class="cord"/><path d="M${(lx - 8).toFixed(1)} ${(ly + 6).toFixed(1)}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
+  }
+  // Der Lichtschein liegt ueber Boden und Waenden, aber unter den Moebeln
+  const list = sorted(parts), flat = list.filter((p) => !p.w || !p.d), solid = list.filter((p) => p.w && p.d), simple = !shapeOf(l) && !geometry(l).walls.some((q) => !q.back && (wallStyle(l, q).h !== "keine" || flat.length > 2));
+  const body = simple ? flat.map((p) => p.svg).join("") + glow + solid.map((p) => p.svg).join("") : glow + list.map((p) => p.svg).join("");
+  let grip = "";
+  if (o.edit && shapeOf(l)) { const [gx, gy] = P(...gripOf(l)); grip = `<g class="mv" data-drag="cut" data-id="0"><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="11" fill="transparent"/><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="4.5" class="grip"/></g>`; }
+  return `<svg viewBox="${(-d * .866 * S - 8).toFixed(1)} ${-top} ${((w + d) * .866 * S + 16).toFixed(1)} ${((w + d) * .5 * S + top + 10).toFixed(1)}"${o.edit ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${lamp}${grip}</svg>`;
+}
+// Anfasser an der inneren Ecke des Ausschnitts; dragCut rechnet eine neue Lage zurueck
+export function gripOf(l) { const [x, y, w, d] = cutsOf(l)[0]; return [x > 0 ? x : x + w, y > 0 ? y : y + d]; }
+export function dragCut(l, gx, gy) {
+  const q = shapeOf(l), { w: W, d: D } = l, turned = q.r % 2 && (q.k === "t" || q.k === "u"), [x0, y0] = cutsOf(l)[0];
+  const ex = x0 > 0 ? W - gx : gx, ey = y0 > 0 ? D - gy : gy;                      // Abstand von der aeusseren Ecke
+  if (q.k === "u") return turned ? { ...q, cd: ex, cw: 2 * Math.abs(gy - D / 2) } : { ...q, cw: 2 * Math.abs(gx - W / 2), cd: ey };
+  return turned ? { ...q, cd: ex, cw: ey } : { ...q, cw: ex, cd: ey };
+}
+/* Eine Wand verschieben: aussen aendert sich die Raumgroesse, innen der Ausschnitt.
+ * Rueckgabe: geaenderte Einrichtung und Versatz des Raums im Grundriss (hintere Waende) */
+export function dragWall(l, q, delta) {
+  const x = q.ax === "x", key = x ? "w" : "d", ax = x ? "x" : "y", full = l[key];
+  const move = (list, by, far) => list?.map((o) => ({ ...o, [ax]: far && Math.abs(o[ax] - full) < .3 ? o[ax] + by : far ? o[ax] : Math.abs(o[ax]) < .01 ? 0 : o[ax] + by }));
+  if (q.c === full || q.c === 0) {
+    const size = Math.max(4, Math.min(30, Math.round(full + (q.c ? delta : -delta)))), by = size - full, n = { ...l, [key]: size };
+    n.ops = move(l.ops, by, !!q.c); n.walls = move(l.walls, by, !!q.c);
+    n.items = (q.c ? l.items : l.items.map((i) => ({ ...i, [ax]: i[ax] + by }))).map((i) => clampItem(i, n));
+    return { look: n, shift: q.c ? [0, 0] : x ? [-by, 0] : [0, -by] };
+  }
+  const [gx, gy] = gripOf(l), g = x ? gx : gy, to = Math.abs(q.c - g) < .1 ? g + delta : g - delta;       // gespiegelte Wand bei T, U und Z
+  return { look: { ...l, shape: dragCut(l, x ? to : gx, x ? gy : to) }, shift: [0, 0] };
+}
+export function shapeIcon(k, r = 0) {  // kleine Draufsicht fuer die Auswahl
+  const l = { w: 10, d: 10, shape: k ? { k, r, cw: k === "u" ? 4 : k === "l" ? 6 : 3, cd: 5 } : null };
+  return `<svg viewBox="-96 -8 192 112" aria-hidden="true">${geometry(l).rects.map((q) => poly([[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.d], [q.x, q.y + q.d]].map(([x, y]) => projector()(x, y)), "currentColor", ' stroke="currentColor" stroke-width="1"')).join("")}</svg>`;
 }
 
 /* ---------- Haus: eine Etage aus allen Raeumen ----------------------------- */
 // Position aller Raeume. Noch nicht angeordnete kommen der Reihe nach davor.
 export function layoutFloor(rooms, looks, plan) {
-  const out = {}, todo = [];
+  const out = {}, todo = [], box = (l, x, y) => ({ x, y, w: l.w, d: l.d, rects: geometry(l).rects });
   let y = 0;
-  for (const r of rooms) { const p = plan[r.area_id], l = looks[r.area_id]; if (p) { out[r.area_id] = { x: p[0], y: p[1], w: l.w, d: l.d }; y = Math.max(y, p[1] + l.d); } else todo.push(r); }
+  for (const r of rooms) { const p = plan[r.area_id], l = looks[r.area_id]; if (p) { out[r.area_id] = box(l, p[0], p[1]); y = Math.max(y, p[1] + l.d); } else todo.push(r); }
   const cols = Math.max(1, Math.ceil(Math.sqrt(todo.length * 1.3)));
   for (let i = 0; i < todo.length; i += cols) {
     let x = 0, deep = 0;
-    for (const r of todo.slice(i, i + cols)) { const l = looks[r.area_id]; out[r.area_id] = { x, y, w: l.w, d: l.d }; x += l.w; deep = Math.max(deep, l.d); }
+    for (const r of todo.slice(i, i + cols)) { const l = looks[r.area_id]; out[r.area_id] = box(l, x, y); x += l.w; deep = Math.max(deep, l.d); }
     y += deep;
   }
   return out;
 }
-export const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+export const overlaps = (a, b) => {     // beruecksichtigt Ausschnitte: Raeume duerfen ineinander greifen
+  const parts = (r) => r.rects ? r.rects.map((q) => ({ x: r.x + q.x, y: r.y + q.y, w: q.w, d: q.d })) : [r];
+  return hits(a, b) && parts(a).some((p) => parts(b).some((q) => hits(p, q)));
+};
 
 /* rooms: [{ id, name, note, warn, look, info }], pos aus layoutFloor
  * o: { edit, sel, box, fit } - fit = Platz in Bildpunkten [b, h] fuer lesbare Namen; box haelt den Bildausschnitt waehrend des Ziehens fest */
 export function floorPicture(rooms, pos, o, esc) {
   const at = rooms.map((r) => ({ ...r, ...pos[r.id] })), m = o.edit ? 4 : 0;
   const b = o.box || at.reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
-  const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S;
+  const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
-  const P = projector();
-  const svg = backToFront(at).map((r) => `<g class="${o.edit ? "mv" : "hr"}" ${o.edit ? `data-drag="room" data-id="${esc(r.id)}"` : `data-act="room" data-id="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc([r.name, r.note].filter(Boolean).join(", "))}"`}>${shapes(r.look, r.info, { ox: r.x, oy: r.y, H: 2.2, low: true })}${o.sel === r.id || hit.has(r.id) ? poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], "transparent", ` class="picked${hit.has(r.id) ? " bad" : ""}"`) : ""}</g>`).join("");
-  const names = at.map((r) => { const [x, y] = P(r.x + r.w / 2, r.y + r.d / 2); return `<text class="lbl" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan>${esc(r.name)}</tspan>${r.note ? `<tspan class="nt${r.warn ? " wn" : ""}" x="${x.toFixed(1)}" dy="1.15em">${esc(r.note)}</tspan>` : ""}</text>`; }).join("");
+  const hook = (r, first) => o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
+  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true }) }));
+  const marks = at.filter((r) => o.sel === r.id || hit.has(r.id)).map((r) => geometry(r.look).walls.map((q) => { const p = wallPoint(q, q.a), n = wallPoint(q, q.b); return `<polyline points="${pts([P(r.x + p.x, r.y + p.y), P(r.x + n.x, r.y + n.y)])}" class="picked${hit.has(r.id) ? " bad" : ""}"/>`; }).join("")).join("");
+  const svg = built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
+    sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
+  const names = at.map((r) => { const B = geometry(r.look).big, [x, y] = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2); return `<text class="lbl" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan>${esc(r.name)}</tspan>${r.note ? `<tspan class="nt${r.warn ? " wn" : ""}" x="${x.toFixed(1)}" dy="1.15em">${esc(r.note)}</tspan>` : ""}</text>`; }).join("");
   const vw = right - left + 12, vh = low - top + 36, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
   const size = Math.max(9, Math.min(19, 13.5 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - 26).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };

@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.9.0 (29.12.2026)
+- Neu: Raumformen Rechteck, L, T, U und Z, drehbar, Ausschnitt per Anfasser oder in Schritten einstellbar. Räume dürfen im Grundriss ineinandergreifen.
+- Neu: Fenster und Türen in beliebiger Zahl an jeder Wand platzieren, mit Art, Breite, Sensor (auch aus dem Nachbarraum) und Rollladen.
+- Neu: Wände einzeln hoch, niedrig oder offen, mit eigener Farbe. Ziehen einer Außenwand ändert die Raumgröße.
+- Neu: Trennwand, halbhohe Wand und Säule zum freien Aufstellen.
+- Neu: Fenster und Türen sind auch in der Hausansicht zu sehen.
+- Geändert: Sind mehrere Kontakte einer Art im Raum, bekommt jeder seinen eigenen Platz.
+- Einstellungen aus 0.6 bis 0.8 werden übernommen.
+
 ## 0.8.0 (29.12.2026)
 - Neu: Kamerabilder in der Raumansicht, als Statuskarte „Kameras“ und auf Wunsch auf der Raumkachel. Antippen zeigt das Bild groß, „Live“ öffnet den Dialog von Home Assistant.
 - Neu: Einstellungen > Kameras: Abstand der Bilder, Schutz für Akku-Kameras (laden nur auf Antippen).

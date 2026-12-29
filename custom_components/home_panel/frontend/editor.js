@@ -13,25 +13,53 @@ export function makeEditor(H, UI) {
   const btn = (act, icon, t, extra = "") => `<button class="chip" data-act="${act}" ${extra}>${ico(icon)}${t}</button>`;
   const step = (id, k, name, v) => `<div class="sr">${text(name, "")}<button class="rb" data-act="esize" data-id="${esc(id)}" data-k="${k}" data-v="-1" aria-label="${name} kleiner"${v <= 4 ? " disabled" : ""}>${ico("mdi:minus")}</button><b class="set">${meter(v)}</b><button class="rb" data-act="esize" data-id="${esc(id)}" data-k="${k}" data-v="1" aria-label="${name} größer"${v >= 30 ? " disabled" : ""}>${ico("mdi:plus")}</button></div>`;
 
-  /* ---- Seite "Raum einrichten" ---- */
+  /* ---- Seite "Raum einrichten" ----
+   * a._sel: Zahl = Moebel, "op3" = Fenster/Tuer, "wall2" = Wand */
+  const selected = (a, kind) => typeof a._sel === "string" && a._sel.startsWith(kind) ? Number(a._sel.slice(kind.length)) : -1;
+  const opsNow = (a, id, l = look(a, id)) => R.opsOf(l, a._info(roomBy(a, id)));
+  const isContact = (a, i) => H.kindOf(a._hass, i) === "binary_sensor";
+  function contactList(a, r) {           // erst der eigene Raum, dann alle anderen
+    const S = a._hass.states, own = r.of("binary_sensor"), rest = a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("binary_sensor").map((i) => [i, `${q.name}: ${H.label(a._hass, i, q)}`]));
+    return [["", "Kein Sensor"], ...own.filter((i) => S[i]).map((i) => [i, H.label(a._hass, i, r)]), ...rest];
+  }
+  const seg = (list, cur, act, id, k = "") => `<div class="cats in">${list.map(([v, t]) => `<button class="opt${v === cur ? " on" : ""}" aria-pressed="${v === cur}" data-act="${act}" data-id="${id}" data-k="${k}" data-v="${v}">${t}</button>`).join("")}</div>`;
+  const stepper = (id, act, k, name, v, lo, hi) => `<div class="sr">${text(name, "")}<button class="rb" data-act="${act}" data-id="${id}" data-k="${k}" data-v="-1" aria-label="${name} kleiner"${v <= lo ? " disabled" : ""}>${ico("mdi:minus")}</button><b class="set">${meter(v)}</b><button class="rb" data-act="${act}" data-id="${id}" data-k="${k}" data-v="1" aria-label="${name} größer"${v >= hi ? " disabled" : ""}>${ico("mdi:plus")}</button></div>`;
   function roomPage(a, id) {
     const r = roomBy(a, id); if (!r) return null;
-    const l = look(a, id), info = a._info(r), s = a._sel, places = R.openingPlaces(l, info), e = esc(id);
-    const it = typeof s === "number" ? l.items[s] : null, op = places[s] ? s : null;
-    const tools = it ? `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", "Drehen", `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", "Kopieren", `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}
-        <div class="cols">${Object.entries(R.COLORS).map(([c, n]) => { const on = (it.c || R.ITEMS[it.t][3]) === c; return `<button class="sq${on ? " on" : ""}" aria-label="${n}" title="${n}" aria-pressed="${on}" style="background:var(--f-${c}-1)" data-act="ecol" data-id="${e}" data-v="${c}"></button>`; }).join("")}</div>`
-      : op ? `<b>${R.OPS[op]}</b>${btn("eside", "mdi:swap-horizontal", "Andere Wand", `data-id="${e}"`)}${btn("ehide", "mdi:eye-off-outline", "Nicht zeigen", `data-id="${e}"`)}`
-      : `<p class="hint">Möbel, Fenster oder Tür antippen und ziehen.</p>`;
-    const missing = l.wall === "keine" ? [] : Object.keys(R.OPS).filter((k) => !places[k]);
-    const cat = R.ITEM_GROUPS[a._cat] ? a._cat : Object.keys(R.ITEM_GROUPS)[0];
-    return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: it ? s : op })}</div><div class="tools">${tools}</div></div>` +
-      grp("Hinzufügen", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
-        <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>` +
-        (missing.length ? `<div class="cats">${missing.map((k) => `<button class="opt" data-act="eshow" data-id="${e}" data-v="${k}">${R.OPS[k]} zeigen</button>`).join("")}</div>` : "")) +
-      grp("Raum", step(id, "w", "Länge der rechten Wand", l.w) + step(id, "d", "Länge der linken Wand", l.d) +
-        select("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
-        select("Wände", "", "ew-" + id, Object.entries(R.WALLS), l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), "Die Maße gelten auch für den Grundriss in der Hausansicht.") +
-      grp("Vorlage", select("Einrichtung übernehmen", "Ersetzt Möbel, Boden und Wände", "et-" + id, [["", "Auswählen"], ...Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]])], "", `data-act="etpl" data-id="${e}"`)) +
+    const l = look(a, id), info = a._info(r), e = esc(id), G = R.geometry(l), ops = R.opsOf(l, info), none = l.wall === "keine";
+    const it = typeof a._sel === "number" ? l.items[a._sel] : null, on = none ? -1 : selected(a, "op"), op = ops[on], wn = none ? -1 : selected(a, "wall"), wall = G.walls[wn], shape = R.shapeOf(l);
+    let tools = `<p class="hint">Möbel, Fenster, Tür oder Wand antippen und ziehen.</p>`, extra = "";
+    if (it) {
+      tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", "Drehen", `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", "Kopieren", `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}
+        <div class="cols">${Object.entries(R.COLORS).map(([c, n]) => { const cur = (it.c || R.ITEMS[it.t][3]) === c; return `<button class="sq${cur ? " on" : ""}" aria-label="${n}" title="${n}" aria-pressed="${cur}" style="background:var(--f-${c}-1)" data-act="ecol" data-id="${e}" data-v="${c}"></button>`; }).join("")}</div>`;
+      if (R.LONG.includes(it.t)) extra = stepper(e, "elong", "l", "Länge", it.l || 4, 1, 29);
+    } else if (op) {
+      const p = R.placeOp(op, l), glass = R.OPS[op.t][4] === "glass", C = contactList(a, r);
+      if (op.e && !C.some(([i]) => i === op.e)) C.push([op.e, op.e]);
+      tools = `<b>${R.OPS[op.t][0]}</b>${btn("odel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}`;
+      extra = select("Art", "", "ot-" + id, Object.entries(R.OPS).map(([k, v]) => [k, v[0]]), op.t, `data-act="oset" data-id="${e}" data-k="t"`) +
+        (op.t === "gap" ? "" : select("Sensor", "Zeigt offen und geschlossen", "oe-" + id, C, op.e || "", `data-act="oset" data-id="${e}" data-k="e"`)) +
+        (glass ? select("Rollladen", "", "ob-" + id, [["", "Aus diesem Raum"], ["-", "Keiner"], ...Object.keys(a._hass.states).filter((i) => i.startsWith("cover.")).map((i) => [i, a._hass.states[i].attributes.friendly_name || i])], op.b || "", `data-act="oset" data-id="${e}" data-k="b"`) : "") +
+        stepper(e, "owide", "w", "Breite", p.w, 1, Math.min(20, p.q.b - p.q.a - .2));
+    } else if (wall) {
+      const st = R.wallStyle(l, wall);
+      tools = `<b>${wall.back ? "Wand hinten" : "Wand vorn"}</b><span class="val">${meter(wall.b - wall.a)}</span>${st.own ? btn("wreset", "mdi:undo", "Vorgabe", `data-id="${e}"`) : ""}`;
+      extra = `<div class="sr col">${text("Höhe", wall.back ? "" : "Hohe Wände vorn sind durchsichtig")}${seg(Object.entries(R.HEIGHTS), st.h, "wset", e, "h")}</div>` +
+        select("Farbe", "", "wc-" + id, [["", "Wie der Raum"], ...Object.entries(R.WALLS).filter(([k]) => k !== "keine")], st.own?.c || "", `data-act="wcol" data-id="${e}"`);
+    }
+    const cat = R.ITEM_GROUPS[a._cat] ? a._cat : "Wohnen", lost = none ? [] : r.of("binary_sensor").filter((i) => !ops.some((o) => o.e === i));
+    return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
+      grp("Form und Größe", `<div class="forms" role="radiogroup" aria-label="Raumform">${Object.entries(R.SHAPES).map(([k, n]) => { const cur = (shape?.k || "") === k; return `<button class="${cur ? "on" : ""}" role="radio" aria-checked="${cur}" data-act="shape" data-id="${e}" data-v="${k}">${R.shapeIcon(k, cur ? shape?.r : 0)}${n}</button>`; }).join("")}</div>` +
+        (shape ? `<div class="sr">${text("Ausrichtung", "Dreht den Ausschnitt")}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}Drehen</button></div>` + stepper(e, "scut", "cw", "Ausschnitt breit", shape.cw, 1, 28) + stepper(e, "scut", "cd", "Ausschnitt tief", shape.cd, 1, 28) : "") +
+        step(id, "w", "Länge der rechten Wand", l.w) + step(id, "d", "Länge der linken Wand", l.d), "Wände lassen sich auch direkt im Bild ziehen. Die Maße gelten auch für den Grundriss im Haus.") +
+      (none ? "" : grp("Fenster und Türen", `<div class="cats wrap2">${Object.entries(R.OPS).map(([k, v]) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="${k}">${ico("mdi:plus")}${v[0]}</button>`).join("")}</div>` +
+        lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), "Sensor ohne Platz im Raumbild")}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}Einfügen</button></div>`).join("") +
+        (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text("Automatisch anordnen", "Setzt alle Fenster und Türen zurück")}${ico("mdi:auto-fix")}</button>` : ""), "Ziehen verschiebt sie auch an eine andere Wand.")) +
+      grp("Möbel und Wände im Raum", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+        <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
+      grp("Boden und Wände", select("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
+        select("Wandfarbe", "", "ew-" + id, Object.entries(R.WALLS), l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : "Einzelne Wände im Bild antippen, um Höhe und Farbe zu ändern.") +
+      grp("Vorlage", select("Einrichtung übernehmen", "Ersetzt Möbel, Boden und Wandfarbe", "et-" + id, [["", "Auswählen"], ...Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]])], "", `data-act="etpl" data-id="${e}"`)) +
       (a._cfg.looks[id] ? `<button class="wide" data-act="ereset" data-id="${e}">Auf Vorgabe zurücksetzen</button>` : "")];
   }
 
@@ -42,7 +70,7 @@ export function makeEditor(H, UI) {
   function planPage(a, fid) {
     const f = a._m.floors.find((x) => x.floor_id === fid); if (!f) return null;
     const pos = layout(a, fid), s = f.rooms.some((r) => r.area_id === a._sel) ? a._sel : null, l = s && look(a, s);
-    const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: {} })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480] }, esc);
+    const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480] }, esc);
     a._box = pic.box;
     const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.overlaps(pos[r.area_id], pos[q.area_id])));
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
@@ -58,14 +86,37 @@ export function makeEditor(H, UI) {
   /* ---- Tasten ---- */
   function click(a, act, d) {
     const { id, k, v } = d;
-    if (!/^(e(rot|copy|del|col|side|hide|cat|add|show|size|reset)|preset|hfloor)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|wide|auto)|w(set|reset)|shape|sturn|scut|preset|hfloor)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "preset") { const p = { ...a._cfg.plan }; for (const r of floorRooms(a, id)) delete p[r.area_id]; a._save({ plan: p }); return true; }
     if (act === "ereset") { const x = { ...a._cfg.looks }; delete x[id]; a._sel = null; a._save({ looks: x }); return true; }
     const l = look(a, id), s = a._sel, put = (part) => a._save(withLook(a, id, part));
     const edit = (fn) => put({ items: l.items.map((it, i) => (i === s ? R.clampItem(fn(it), l) : it)) });
+    const ops = () => opsNow(a, id, l).map((o) => { const p = R.placeOp(o, l); return { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; });      // feste Plaetze statt Automatik
+    const on = selected(a, "op"), wq = R.geometry(l).walls[selected(a, "wall")];
+    const items = (n) => a._cfg.looks[id]?.items ? { items: l.items.map((i) => R.clampItem(i, n)) } : {};
     switch (act) {
+      case "shape": { a._sel = null; const n = { ...l, shape: v ? { k: v, r: 0, cw: v === "l" || v === "u" ? l.w * .4 : l.w * .3, cd: l.d * .5 } : null }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
+      case "sturn": { a._sel = null; const n = { ...l, shape: { ...l.shape, r: ((l.shape.r || 0) + 1) % 4 } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
+      case "scut": { const q = R.shapeOf(l), n = { ...l, shape: { ...q, [k]: q[k] + Number(v) } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
+      case "oadd": {
+        const list = ops(); if (list.length >= 30) { a._say("Mehr als 30 Fenster und Türen passen nicht"); break; }
+        const w = R.OPS[v][1], P = list.map((o) => R.placeOp(o, l)), walls = R.geometry(l).walls.filter((q) => R.wallStyle(l, q).h !== "keine" || q.back); let spot = null;
+        for (const q of walls) for (let i = 0; i < 80 && !spot; i++) {      // von der Mitte der Wand nach aussen suchen
+          const m = (q.a + q.b) / 2 + Math.ceil(i / 2) * .5 * (i % 2 ? 1 : -1); if (m - w / 2 < q.a + .1 || m + w / 2 > q.b - .1) continue;
+          if (!P.some((p) => p.q === q && m - w / 2 < p.b + .2 && m + w / 2 > p.a - .2)) spot = R.wallPoint(q, m);
+        }
+        spot ||= R.wallPoint(walls[0]); put({ ops: [...list, { t: v, ...spot, w, ...(d.e ? { e: d.e } : {}) }] }); a._sel = "op" + list.length; show(a); break;
+      }
+      case "odel": a._sel = null; put({ ops: ops().filter((_, i) => i !== on) }); break;
+      case "owide": put({ ops: ops().map((o, i) => (i === on ? { ...o, w: Math.max(1, Math.min(20, Math.round((o.w + Number(v)) * 2) / 2)) } : o)) }); break;
+      case "oauto": a._sel = null; put({ ops: null }); break;
+      case "wset": case "wreset": {
+        if (!wq) break; const st = R.wallStyle(l, wq), rest = (l.walls || []).filter((w) => w !== st.own);
+        put({ walls: act === "wreset" ? rest : [...rest, { ...st.own, ...R.wallPoint(wq), [k]: v }] }); break;
+      }
+      case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(29, (i.l || 4) + Number(v))) })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, c: v })); break;
       case "ecopy": if (l.items.length < 60) { put({ items: [...l.items, R.clampItem({ ...l.items[s], x: l.items[s].x + 1, y: l.items[s].y + 1 }, l)] }); a._sel = l.items.length; } break;
@@ -74,23 +125,32 @@ export function makeEditor(H, UI) {
         if (l.items.length >= 60) { a._say("Mehr als 60 Möbel passen nicht in einen Raum"); break; }
         const it = { t: v, x: 0, y: 0, r: 0 }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
+        if (!R.LONG.includes(v) && v !== "pillar") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
         put({ items: [...l.items, R.clampItem({ ...it, ...(spot || { x: (l.w - w) / 2, y: (l.d - h) / 2 }) }, l)] }); a._sel = l.items.length;
-        requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".ed")?.scrollIntoView({ block: "nearest", behavior: "smooth" })));   // neues Moebel zeigen
+        show(a);
         break;
       }
-      case "eside": { const p = R.openingPlaces(l, a._info(roomBy(a, id)))[s]; put({ [s]: [p.side === "l" ? "r" : "l", p.at] }); break; }
-      case "ehide": a._sel = null; put({ [s]: ["-", 0] }); break;
-      case "eshow": put({ [v]: ["r", v === "inner" ? .9 : 3.5] }); a._sel = v; break;
       case "esize": {
-        const n = Math.max(4, Math.min(30, l[k] + Number(v))), part = withLook(a, id, { [k]: n });
-        if (a._cfg.looks[id]?.items) part.looks[id].items = l.items.map((i) => R.clampItem(i, { ...l, [k]: n }));
-        a._save(part); break;
+        const n = R.dragWall(l, { ax: k === "w" ? "x" : "y", c: l[k] }, Number(v)).look;
+        put(slim(a, id, n)); break;
       }
     }
     return true;
   }
+  // Nur speichern, was der Nutzer selbst festgelegt hat (Moebel aus der Vorlage bleiben Vorlage)
+  const slim = (a, id, n) => ({ w: n.w, d: n.d, ...(n.shape ? { shape: R.shapeOf(n) } : {}), ...(n.ops ? { ops: n.ops } : {}), ...(n.walls ? { walls: n.walls } : {}), ...(a._cfg.looks[id]?.items ? { items: n.items } : {}) });
+  const show = (a) => requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".tablet .spage, .phone .sbody")?.scrollTo({ top: 0, behavior: "smooth" })));   // Neues im Bild zeigen
   function change(a, act, d, value) {
+    if (act === "oset") {
+      const l = look(a, d.id), on = selected(a, "op");
+      const list = opsNow(a, d.id, l).map((o, i) => { const p = R.placeOp(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n; if (value) n[d.k] = value; else delete n[d.k]; if (d.k === "t") n.w = R.OPS[value][1]; return n; });
+      a._save(withLook(a, d.id, { ops: list })); return true;
+    }
+    if (act === "wcol") {
+      const l = look(a, d.id), q = R.geometry(l).walls[selected(a, "wall")]; if (!q) return true;
+      const own = R.wallStyle(l, q).own, n = { ...own, ...R.wallPoint(q) }; if (value) n.c = value; else delete n.c;
+      a._save(withLook(a, d.id, { walls: [...(l.walls || []).filter((w) => w !== own), ...(n.h || n.c ? [n] : [])] })); return true;
+    }
     if (act === "elook") { a._save(withLook(a, d.id, { [d.k]: value })); return true; }
     if (act === "etpl") {
       if (!value) return true;
@@ -106,14 +166,20 @@ export function makeEditor(H, UI) {
     if (!g) { if (stage && a._sel != null) { a._sel = null; a._queue(); } return; }
     if (ev.button || a._drag) return;
     ev.preventDefault();
-    const kind = g.dataset.drag, id = kind === "item" ? Number(g.dataset.id) : g.dataset.id, room = stage.dataset.id;
+    const kind = g.dataset.drag, id = kind === "room" ? g.dataset.id : Number(g.dataset.id), room = stage.dataset.id;
     const z = g.ownerSVGElement.getScreenCTM().a, D = a._drag = { kind, id, room, z, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, old: a._cfg };
-    a._sel = id;
+    a._sel = kind === "item" || kind === "room" ? id : kind === "cut" ? null : kind + id;
     if (kind === "room") { D.pos = layout(a, room); D.box = a._box; }
-    else { D.look = look(a, room); if (kind === "op") D.op = R.openingPlaces(D.look, a._info(roomBy(a, room)))[id]; }
+    else {
+      const l = D.look = look(a, room);
+      if (kind === "op") { D.ops = opsNow(a, room, l).map((o) => { const p = R.placeOp(o, l); return { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; }); }
+      if (kind === "wall") D.wall = R.geometry(l).walls[id];
+      if (kind === "cut") D.grip = R.gripOf(l);
+    }
     try { a.setPointerCapture(ev.pointerId); } catch { /* aeltere Browser */ }
     a._queue();
   }
+  const edges = (r, k, s) => [...new Set(r.rects.flatMap((q) => [q[k], q[k] + q[s]]))];      // Kanten eines Raums, auch die von Ausschnitten
   function move(a, ev) {
     const D = a._drag; if (!D || ev.pointerId !== D.pid) return;
     const dx = (ev.clientX - D.x) / D.z, dy = (ev.clientY - D.y) / D.z;
@@ -122,12 +188,22 @@ export function makeEditor(H, UI) {
     const half = (n) => Math.round(n * 2) / 2, [mx, my] = R.unproject(dx, dy);
     let part;
     if (D.kind === "item") part = withLook({ _cfg: D.old }, D.room, { items: D.look.items.map((it, i) => i === D.id ? R.clampItem({ ...it, x: half(it.x + mx), y: half(it.y + my) }, D.look) : it) });
-    else if (D.kind === "op") { const len = (D.op.side === "l" ? D.look.d : D.look.w) - D.op.w - .2; part = withLook({ _cfg: D.old }, D.room, { [D.id]: [D.op.side, Math.max(.2, Math.min(len, half(D.op.at + R.alongWall(D.op.side, dx))))] }); }
+    else if (D.kind === "op") {            // folgt dem Finger und rastet an der naechsten Wand ein
+      const l = D.look, o = D.ops[D.id], p = R.placeOp({ ...o, x: o.x + mx, y: o.y + my }, l);
+      part = withLook({ _cfg: D.old }, D.room, { ops: D.ops.map((q, i) => (i === D.id ? { ...o, ...R.wallPoint(p.q, Math.max(p.q.a + p.w / 2, Math.min(p.q.b - p.w / 2, half(p.t)))) } : q)) });
+    } else if (D.kind === "wall") {
+      const { look: n, shift } = R.dragWall(D.look, D.wall, Math.round((D.wall.ax === "x" ? mx : my) * 2) / 2), at = D.old.plan[D.room];
+      part = withLook({ _cfg: D.old }, D.room, slim({ _cfg: D.old }, D.room, n));
+      if (at && (shift[0] || shift[1])) part.plan = { ...D.old.plan, [D.room]: [at[0] + shift[0], at[1] + shift[1]] };
+    } else if (D.kind === "cut") {
+      const n = { ...D.look, shape: R.dragCut(D.look, D.grip[0] + mx, D.grip[1] + my) }; n.shape = R.shapeOf(n);
+      part = withLook({ _cfg: D.old }, D.room, { shape: n.shape, ...(D.old.looks[D.room]?.items ? { items: D.look.items.map((i) => R.clampItem(i, n)) } : {}) });
+    }
     else {
       const me = { ...D.pos[D.id] }; me.x = Math.round(me.x + mx); me.y = Math.round(me.y + my);
       for (const [k, s] of [["x", "w"], ["y", "d"]]) {     // an den Kanten der Nachbarn einrasten
         let best = 1.6, to = me[k];
-        for (const [i, q] of Object.entries(D.pos)) if (i !== D.id) for (const e of [q[k], q[k] + q[s], q[k] - me[s], q[k] + q[s] - me[s]]) if (Math.abs(e - me[k]) < best) { best = Math.abs(e - me[k]); to = e; }
+        for (const [i, q] of Object.entries(D.pos)) if (i !== D.id) for (const e of edges(q, k, s).flatMap((n) => edges({ ...me, [k]: 0 }, k, s).map((o) => q[k] + n - o))) if (Math.abs(e - me[k]) < best) { best = Math.abs(e - me[k]); to = e; }
         me[k] = Math.max(-60, Math.min(200, to));
       }
       part = { plan: { ...D.old.plan, ...Object.fromEntries(Object.entries({ ...D.pos, [D.id]: me }).map(([i, q]) => [i, [q.x, q.y]])) } };
@@ -148,7 +224,9 @@ export function makeEditor(H, UI) {
 
 export const EDITOR_CSS = `
 .ed{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden;margin-bottom:22px}.stage{padding:14px;background:var(--bg2);user-select:none;-webkit-user-select:none}.stage svg{height:min(46vh,420px);touch-action:none}.stage.big svg{height:min(58vh,560px)}
-.mv{cursor:grab;touch-action:none}.picked{stroke:var(--acc);stroke-width:2.4;stroke-linejoin:round;fill-opacity:0}.picked.bad{stroke:#c23b22}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:69px}.tools b{margin-inline-end:6px}.tools .hint{margin:0}.tools .chip{background:var(--bg2);box-shadow:none}.cols{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;padding:4px 2px}
+.mv{cursor:grab;touch-action:none}.tap{cursor:move}.edge{stroke:var(--mut);stroke-width:1.6;stroke-dasharray:4 4;fill:none}.edge.has{stroke:transparent}.edge.pick2{stroke:var(--acc);stroke-width:3.4;stroke-dasharray:none}.hit{stroke:transparent;stroke-width:16;fill:none;stroke-linecap:round}.grip{fill:var(--acc);stroke:#fff;stroke-width:1.5}polyline.picked{fill:none}
+.more{border-top:1px solid var(--line)}.cats.in{padding:0}.cats.wrap2{flex-wrap:wrap;padding-bottom:14px}.cats .opt{display:inline-flex;align-items:center;gap:6px}.chip.soft{background:var(--bg2);box-shadow:none}.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;padding:14px}.forms button{display:grid;justify-items:center;gap:6px;padding:10px 6px;border-radius:16px;font-size:14px;font-weight:600;color:var(--ink)}.forms svg{height:40px;color:var(--mut)}.forms .on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}.forms .on svg{color:var(--acc)}
+.picked{stroke:var(--acc);stroke-width:2.4;stroke-linejoin:round;fill-opacity:0}.picked.bad{stroke:#c23b22}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:69px}.tools b{margin-inline-end:6px}.tools .hint{margin:0}.tools .chip{background:var(--bg2);box-shadow:none}.cols{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;padding:4px 2px}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;scrollbar-width:none}.cats .opt{flex:none}.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:8px 16px 16px}.picks button{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:16px;background:var(--bg);text-align:center;font-size:14px;font-weight:600;line-height:1.2;grid-template-rows:56px auto;hyphens:auto;overflow-wrap:break-word}.picks span{max-width:100%}.spage>.warn{margin:-8px 6px 18px}.picks svg{height:56px}
 .house{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}.house.flat{flex-direction:row}.hf{flex:1 1 0;min-height:0;min-width:0;position:relative;display:flex}.hf>button{position:absolute;left:4px;top:4px;z-index:1}.hf svg{height:100%;width:100%}.hr{cursor:pointer;outline:none}.hr:focus-visible .plank{stroke:var(--acc);stroke-width:2}
 .lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.nt{font-weight:600;font-size:.88em;fill:var(--mut)}.nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{position:static;margin-bottom:4px}.phone .stage svg{height:auto;max-height:46vh}

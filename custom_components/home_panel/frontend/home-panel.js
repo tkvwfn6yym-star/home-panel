@@ -9,12 +9,12 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.8.0";
-import * as R from "./raum.js?v=0.8.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.8.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.8.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.8.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.8.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.9.0";
+import * as R from "./raum.js?v=0.9.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.9.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.9.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.9.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.9.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -462,10 +462,9 @@ class HomePanelApp extends HTMLElement {
     const covers = room.loud("cover").filter((i) => !this._dead(i)).map((i) => this._pos(i));
     const mo = room.loud("motion").filter((i) => !this._dead(i));
     const heat = room.loud("climate").filter((i) => !this._dead(i));
-    // Kontakte je Art; nicht erreichbare gelten als unbekannt und werden nie als offen gezeigt
-    const con = (k) => room.of("binary_sensor").filter((i) => openKind(this._hass, this._cfg.openings, i) === k);
-    const win = con("fenster"), doors = con("aussentuer"), inner = con("zimmertuer"), any = (l) => l.length ? l.some((i) => this._isOn(i)) : null;
-    return { win: any(win), inner: any(inner), outer: doors.length ? { open: any(doors), glass: covers.length > 0 || doors.some((i) => /balkon|terras|schiebe/i.test(S[i].attributes.friendly_name || i)) } : null,
+    // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
+    const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
+    return { contacts, isOpen: (i) => this._isOn(i), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
@@ -536,7 +535,7 @@ class HomePanelApp extends HTMLElement {
     const sel = this._view?.type === "room" && this._view.id === r.area_id;
     return `<article class="tile${n.lit ? " lit" : ""}${sel ? " sel" : ""}" data-key="t-${esc(r.area_id)}">
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
-        ${has("camera") && cam ? cam : has("picture") ? R.roomPicture(r.area_id, this._look(r), { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { win: null, outer: null, inner: null }) }) : ""}
+        ${has("camera") && cam ? cam : has("picture") ? R.roomPicture(r.area_id, this._look(r), { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { isOpen: () => false }) }) : ""}
         <span class="cap"><b>${esc(r.name)}</b>${clim.length ? `<span class="temp">${clim.join(" ")}</span>` : ""}</span>
         <span class="sub">${esc(sub.join(", "))}</span>${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
       </button><div class="btns">

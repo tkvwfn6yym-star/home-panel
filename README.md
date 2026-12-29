@@ -29,7 +29,7 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
 ## Räume einrichten und Grundriss
-- Einstellungen > Räume und Geräte > Raum > Raum einrichten: Möbel ziehen, drehen und umfärben, Größe, Boden und Wände wählen.
+- Einstellungen > Räume und Geräte > Raum > Raum einrichten: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
 - Einstellungen > Haus und Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
 - Einstellungen > Startbildschirm: Haus oder Etage.
 

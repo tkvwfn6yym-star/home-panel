@@ -150,6 +150,21 @@ async def test_camera_added_once(hass, hass_ws_client, hass_storage, level, expe
     assert event["cards"] == expected and event["rooms"]["flur"]["detail"] == expected
 
 
+async def test_room_shapes(hass, hass_ws_client):
+    """Raumform, Waende, Fenster und Tueren speichern; Unsinn ablehnen."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    good = {"looks": {"flur": {"shape": {"k": "l", "cw": 4, "cd": 5.5, "r": 2}, "walls": [{"x": 0, "y": 5, "h": "niedrig", "c": "salbei"}],
+            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-"}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}]},
+            "wc": {"shape": None, "ops": None}}}
+    await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
+    assert (await ws.receive_json())["success"]
+    bad = ({"shape": {"k": "x", "cw": 1, "cd": 1}}, {"shape": {"k": "l"}}, {"walls": [{"x": 0, "y": 0, "h": "krumm"}]}, {"ops": [{"t": "win", "x": 0, "y": 0}]})
+    for nr, part in enumerate(bad, 2):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": {"looks": {"a": part}}})
+        assert not (await ws.receive_json())["success"], part
+
+
 async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):
     """Normale Benutzer duerfen nichts verstellen."""
     await _setup(hass)

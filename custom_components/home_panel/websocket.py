@@ -36,6 +36,45 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     vol.Optional("win"): _SPOT,
     vol.Optional("outer"): _SPOT,
     vol.Optional("inner"): _SPOT,
+    # Form: Ausschnitt (cw x cd) aus dem Rechteck, r = Drehung in Vierteln
+    vol.Optional("shape"): vol.Any(
+        None,
+        {
+            vol.Required("k"): vol.In(["l", "t", "u", "z"]),
+            vol.Required("cw"): _NUM,
+            vol.Required("cd"): _NUM,
+            vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
+        },
+    ),
+    # Fenster und Tueren: Art, Punkt auf der Wand, Breite, Kontakt, Rollladen
+    vol.Optional("ops"): vol.Any(
+        None,
+        vol.All(
+            [
+                {
+                    vol.Required("t"): _NAME,
+                    vol.Required("x"): _NUM,
+                    vol.Required("y"): _NUM,
+                    vol.Required("w"): _NUM,
+                    vol.Optional("e"): vol.All(str, vol.Length(max=255)),
+                    vol.Optional("b"): vol.All(str, vol.Length(max=255)),
+                }
+            ],
+            vol.Length(max=30),
+        ),
+    ),
+    # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
+    vol.Optional("walls"): vol.All(
+        [
+            {
+                vol.Required("x"): _NUM,
+                vol.Required("y"): _NUM,
+                vol.Optional("h"): vol.In(["hoch", "niedrig", "keine"]),
+                vol.Optional("c"): _NAME,
+            }
+        ],
+        vol.Length(max=40),
+    ),
     vol.Optional("items"): vol.All(
         [
             {
@@ -44,6 +83,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Required("y"): _NUM,
                 vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
                 vol.Optional("c"): _NAME,
+                vol.Optional("l"): _NUM,            # Laenge von Trennwaenden
             }
         ],
         vol.Length(max=60),
