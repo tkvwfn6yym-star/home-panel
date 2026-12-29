@@ -17,6 +17,7 @@ const DEAD = ["unavailable", "unknown"];
 
 const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2,
   area_order: [], hidden_areas: [], hidden_entities: [], locked_entities: [],
+  calendars: [], todo_lists: [], saver_minutes: 5, saver_color: "#16302b", saver_show: ["clock", "date", "weather", "events", "todo"],
   clean_tiles: true, quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
@@ -29,6 +30,23 @@ const OPENINGS = ["door", "window", "opening", "garage_door"];
 const STATE_DE = { docked: "In der Station", cleaning: "Reinigt", returning: "Fährt zurück",
   paused: "Pausiert", idle: "Bereit", error: "Fehler", locked: "Abgeschlossen",
   unlocked: "Aufgeschlossen", locking: "Schließt ab", unlocking: "Schließt auf", playing: "Läuft" };
+
+const WEATHER = {                    // Zustand aus HA -> [Symbol, Text]
+  "sunny": ["mdi:weather-sunny", "Sonnig"], "clear-night": ["mdi:weather-night", "Klar"], "partlycloudy": ["mdi:weather-partly-cloudy", "Teils bewölkt"],
+  "cloudy": ["mdi:weather-cloudy", "Bewölkt"], "rainy": ["mdi:weather-rainy", "Regen"], "pouring": ["mdi:weather-pouring", "Starker Regen"],
+  "snowy": ["mdi:weather-snowy", "Schnee"], "snowy-rainy": ["mdi:weather-snowy-rainy", "Schneeregen"], "fog": ["mdi:weather-fog", "Nebel"],
+  "windy": ["mdi:weather-windy", "Windig"], "windy-variant": ["mdi:weather-windy-variant", "Windig, bewölkt"], "hail": ["mdi:weather-hail", "Hagel"],
+  "lightning": ["mdi:weather-lightning", "Gewitter"], "lightning-rainy": ["mdi:weather-lightning-rainy", "Gewitter mit Regen"], "exceptional": ["mdi:alert-outline", "Unwetter"],
+};
+const SAVER_PARTS = { clock: "Uhrzeit", date: "Datum", weather: "Wetter", events: "Termine", todo: "Einkaufsliste" };
+const SAVER_COLORS = { "#16302b": "Tanne", "#14233f": "Nachtblau", "#3a1730": "Beere", "#7a2e1d": "Ziegel", "#d9a441": "Honig", "#cfe3df": "Eukalyptus", "#efe8da": "Leinen", "#000000": "Schwarz" };
+const HM = (d) => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+// Ganztaegige Termine kommen als "2026-12-29" und meinen den Tag vor Ort (nicht UTC)
+const parseWhen = (v) => { const s = typeof v === "string" ? v : v?.dateTime || v?.date || ""; const all = s.length === 10; return { all, at: new Date(all ? s + "T00:00:00" : s) }; };
+// Helle oder dunkle Schrift, je nachdem was auf der Farbe besser lesbar ist
+const isLight = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2] > .26; };
 
 // Einstellungen der Saugroboter (Werte von HA -> deutsche Bezeichnung)
 const CLEAN_DE = {
@@ -201,22 +219,24 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
     this._opt = {};                  // gewaehlte Reinigung je Roboter
+    this._events = {}; this._todos = {}; this._forecast = null; this._feedKey = null; this._feedOff = [];
+    this._poke = () => this._resetIdle();
     this._floor = null; this._tab = "rooms"; this._confirm = null; this._toast = "";
     const root = this.shadowRoot;
     root.addEventListener("click", (e) => this._click(e));
     root.addEventListener("change", (e) => this._change(e));
     root.addEventListener("input", (e) => this._input(e));
     root.addEventListener("keydown", (e) => { if (e.key === "Escape") this._back(); });
-    root.addEventListener("pointerdown", () => this._resetIdle());
+    root.addEventListener("submit", (e) => { e.preventDefault(); this._addTodo(e.target); });
   }
   /* Home Assistant setzt diese Eigenschaften. */
   set hass(h) {
     const old = this._hass; this._hass = h;
-    if (!old || old.connection !== h.connection) this._subscribe();
+    if (!old || old.connection !== h.connection) { this._feedKey = null; this._subscribe(); }
     // Nur neu zeichnen, wenn sich etwas Sichtbares geaendert hat (schont das Tablet).
     if (!old || old.areas !== h.areas || old.floors !== h.floors || old.entities !== h.entities ||
         old.devices !== h.devices || this._changed(old.states, h.states)) this._queue();
@@ -231,17 +251,23 @@ class HomePanelApp extends HTMLElement {
       if (phone !== this._small) { this._small = phone; this._queue(); }
     });
     this._ro.observe(this);
-    this._clock = setInterval(() => this._queue(), 20000);   // Uhrzeit
+    // Uhrzeit: genau zum Minutenwechsel neu zeichnen
+    const tick = () => { this._queue(); this._clock = setTimeout(tick, 60050 - (Date.now() % 60000)); };
+    tick();
+    // Auf das ganze Fenster hoeren, damit auch Dialoge von HA als Bedienung zaehlen
+    for (const e of ["pointerdown", "keydown", "wheel"]) window.addEventListener(e, this._poke, { capture: true, passive: true });
     if (this._hass) this._subscribe();
     this._resetIdle();
   }
   disconnectedCallback() {
-    this._ro?.disconnect(); clearInterval(this._clock); clearTimeout(this._idle);
+    this._ro?.disconnect(); clearTimeout(this._clock); clearTimeout(this._idle); clearTimeout(this._saverT);
+    for (const e of ["pointerdown", "keydown", "wheel"]) window.removeEventListener(e, this._poke, { capture: true });
+    this._setSaver(false); this._closeFeeds(); this._feedKey = null;
     this._unsub?.then?.((u) => u()).catch(() => {}); this._unsub = null;
   }
   _changed(a, b) {
     if (a === b) return false;
-    for (const id in b) if (a[id] !== b[id] && (KINDS[domainOf(id)] || /^(person|weather|sun)\./.test(id) ||
+    for (const id in b) if (a[id] !== b[id] && (KINDS[domainOf(id)] || /^(person|weather|sun|todo|calendar)\./.test(id) ||
       this._tempIds?.has(id))) return true;
     return Object.keys(a).length !== Object.keys(b).length;
   }
@@ -257,8 +283,79 @@ class HomePanelApp extends HTMLElement {
     if (this._raf || !this._hass) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
   }
+  /* Termine, Listen und Wettervorhersage: HA schickt Aenderungen von selbst. */
+  _feeds() {
+    const c = this._cfg, day = dayStart(new Date()), w = this._weatherId();
+    // nur vorhandene Entitaeten: nach einem HA-Neustart erscheinen manche spaeter
+    const there = (x) => x.filter((i) => this._hass.states[i]);
+    const key = JSON.stringify([there(c.calendars), there(c.todo_lists), w, day.getTime()]);
+    if (key === this._feedKey || !this.isConnected) return;       // nur bei Aenderung oder neuem Tag
+    this._feedKey = key; this._closeFeeds();
+    const S = this._hass.states;
+    const sub = (msg, cb) => {
+      const p = this._hass.connection.subscribeMessage(cb, msg);
+      p.catch(() => {});             // z. B. Kalender gerade nicht erreichbar
+      this._feedOff.push(p);
+    };
+    this._events = {}; this._todos = {}; this._forecast = null;
+    for (const id of c.calendars) if (S[id]) sub({ type: "calendar/event/subscribe", entity_id: id, start: day.toISOString(), end: addDays(day, 14).toISOString() },
+      (m) => { this._events[id] = m.events || []; this._queue(); });
+    for (const id of c.todo_lists) if (S[id]) sub({ type: "todo/item/subscribe", entity_id: id }, (m) => { this._todos[id] = m.items || []; this._queue(); });
+    if (w && S[w].attributes.supported_features & 1) sub({ type: "weather/subscribe_forecast", entity_id: w, forecast_type: "daily" }, (m) => { this._forecast = m.forecast?.[0]; this._queue(); });
+  }
+  _closeFeeds() { for (const p of this._feedOff) p.then((u) => u()).catch(() => {}); this._feedOff = []; }
+  _weatherId() { const S = this._hass.states; return S[this._cfg.weather] ? this._cfg.weather : Object.keys(S).find((i) => i.startsWith("weather.")); }
+  _agenda() {                        // naechste Termine aller gewaehlten Kalender
+    const now = new Date(), many = this._cfg.calendars.length > 1;
+    return Object.entries(this._events).flatMap(([id, list]) => list.map((e) => {
+      const a = parseWhen(e.start), b = parseWhen(e.end);
+      return { title: e.summary || "Ohne Titel", place: e.location || "", from: a.at, to: b.at, all: a.all, cal: many ? this._hass.states[id]?.attributes.friendly_name || "" : "" };
+    })).filter((e) => e.to > now || +e.from === +e.to && e.from > now).sort((x, y) => x.from - y.from || y.all - x.all);
+  }
+  _dayName(d) {
+    const n = Math.round((dayStart(d) - dayStart(new Date())) / 864e5);
+    return n <= 0 ? "Heute" : n === 1 ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  }
+  _when(e) { return e.all ? "Ganztägig" : `${HM(e.from)} bis ${HM(e.to)}${dayStart(e.to) > dayStart(e.from) ? ` (${e.to.toLocaleDateString("de-DE", { weekday: "short" })})` : ""}`; }
+  _openTodos() { return this._cfg.todo_lists.flatMap((id) => (this._todos[id] || []).filter((t) => t.status !== "completed").map((t) => ({ ...t, list: id }))); }
+  async _addTodo(form) {
+    const f = form.elements.entry, text = f.value.trim();
+    if (!text) return;
+    f.value = ""; await this._call("todo", "add_item", form.dataset.e, { item: text });
+  }
+
+  /* Bildschirmschoner: liegt in der obersten Ebene ueber allem, auch ueber HA. */
+  _setSaver(on) {
+    if (!!on === !!this._saver) return;
+    this._saver = !!on;
+    const el = this.shadowRoot.getElementById("saver");
+    el.classList.toggle("on", this._saver);
+    try { on ? el.showPopover() : el.hidePopover(); } catch { /* aeltere Browser: normale Ebene genuegt */ }
+    if (on) { this._view = null; this._confirm = null; this._floor = null; }
+    this._queue();
+  }
+  _saverView() {
+    const c = this._cfg, has = (k) => c.saver_show.includes(k), now = new Date(), S = this._hass.states;
+    const w = S[this._weatherId()], f = this._forecast;
+    const ev = has("events") && c.calendars.length ? this._agenda().slice(0, 5) : null, td = has("todo") && c.todo_lists.length ? this._openTodos() : null;
+    let last = "";
+    const events = ev && `<section><h2>Termine</h2>${ev.length ? `<ul>${ev.map((e) => { const d = this._dayName(e.from), head = d !== last ? `<li class="day">${esc(d)}</li>` : ""; last = d; return `${head}<li><time>${e.all ? "Ganztägig" : HM(e.from)}</time><span>${esc(e.title)}</span></li>`; }).join("")}</ul>` : "<p>Nichts geplant in den nächsten 14 Tagen</p>"}</section>`;
+    const todos = td && `<section><h2>${esc(c.todo_lists.length === 1 ? S[c.todo_lists[0]]?.attributes.friendly_name || "Liste" : "Listen")}</h2>${td.length ? `<ul class="two">${td.slice(0, 10).map((t) => `<li><span>${esc(t.summary)}</span></li>`).join("")}</ul>${td.length > 10 ? `<p>und ${td.length - 10} weitere</p>` : ""}` : "<p>Alles erledigt</p>"}</section>`;
+    const side = [events, todos].filter(Boolean).join("");
+    const m = Math.floor(now / 60000);   // langsames Verschieben schont das Display
+    return `<div class="sv${side ? " duo" : ""}${isLight(c.saver_color) ? " light" : ""}" data-act="wake" style="background:${esc(c.saver_color)}"><div class="mv" style="transform:translate(${(m % 5 - 2) * 7}px,${(Math.floor(m / 5) % 5 - 2) * 6}px)">
+      <div class="big">${has("clock") ? `<time class="clock">${HM(now)}</time>` : ""}
+        ${has("date") ? `<p class="date">${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p>` : ""}
+        ${has("weather") && w && w.attributes.temperature != null ? `<p class="wx">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}<b>${num(w.attributes.temperature)}°</b><span>${esc((WEATHER[w.state] || ["", ""])[1])}${f?.temperature != null ? `<br>${f.templow != null ? `${num(f.templow, 0)}° bis ` : "bis "}${num(f.temperature, 0)}°` : ""}</span></p>` : ""}</div>
+      ${side ? `<div class="info">${side}</div>` : ""}</div></div>`;
+  }
+
   _resetIdle() {                     // Wandtablet: nach Leerlauf zur Uebersicht
-    clearTimeout(this._idle);
+    clearTimeout(this._idle); clearTimeout(this._saverT);
+    if (this._cfg.saver_minutes > 0 && !this._saver) this._saverT = setTimeout(() => {
+      // nur Tablet und PC, und nur wenn ueberhaupt etwas angezeigt werden soll
+      if (!this._phone && this._cfg.saver_show.length) this._setSaver(true);
+    }, this._cfg.saver_minutes * 60000);
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
       this._view = null; this._confirm = null; this._floor = null; this._queue();
@@ -273,6 +370,10 @@ class HomePanelApp extends HTMLElement {
 
   _render() {
     const h = this._hass;
+    this._feeds();
+    const sv = document.createElement("div"); sv.innerHTML = this._saver ? this._saverView() : "";
+    const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
+    b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
     this._m = buildModel(h, this._cfg);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
@@ -470,6 +571,14 @@ class HomePanelApp extends HTMLElement {
     if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wo ? `${wo} offen` : "Alles zu", "Fenster und Türen", wo, W]);
     const V = all("vacuum"), va = V.filter((i) => S[i].state === "cleaning").length;
     if (V.length) g.push(["vacuum", "mdi:robot-vacuum", va ? `${va} reinigt` : V.every((i) => S[i].state === "docked") ? "In der Station" : "Nicht in der Station", V.length > 1 ? `${V.length} Saugroboter` : "Saugroboter", va, V]);
+    if (this._cfg.calendars.length) {
+      const e = this._agenda()[0], d = e && this._dayName(e.from);
+      g.push(["events", "mdi:calendar", e ? e.title : "Nichts geplant", e ? `${d}${e.all ? "" : `, ${HM(e.from)}`}` : "Termine", d === "Heute" ? 1 : 0, []]);
+    }
+    if (this._cfg.todo_lists.length) {
+      const n = this._openTodos().length, one = this._cfg.todo_lists.length === 1 && S[this._cfg.todo_lists[0]]?.attributes.friendly_name;
+      g.push(["todo", "mdi:cart-outline", n === 1 ? "1 Eintrag" : n ? `${n} Einträge` : "Alles erledigt", one || "Listen", n, []]);
+    }
     return g;
   }
   _groupCards() {
@@ -478,9 +587,8 @@ class HomePanelApp extends HTMLElement {
   }
   _head() {
     const S = this._hass.states, now = new Date();
-    const wid = S[this._cfg.weather] ? this._cfg.weather : Object.keys(S).find((i) => i.startsWith("weather."));
+    const wid = this._weatherId();
     const w = S[wid], home = Object.entries(S).filter(([i, s]) => i.startsWith("person.") && s.state === "home").map(([, s]) => (s.attributes.friendly_name || "").split(" ")[0]);
-    const W = { "sunny": "mdi:weather-sunny", "clear-night": "mdi:weather-night", "partlycloudy": "mdi:weather-partly-cloudy", "rainy": "mdi:weather-rainy", "pouring": "mdi:weather-pouring", "snowy": "mdi:weather-snowy", "fog": "mdi:weather-fog", "windy": "mdi:weather-windy" };
     const persons = Object.keys(S).some((i) => i.startsWith("person."));
     // "Niemand da" nur, wenn HA das von allen sicher weiss
     const unsure = Object.keys(S).some((i) => i.startsWith("person.") && DEAD.includes(S[i].state));
@@ -488,7 +596,7 @@ class HomePanelApp extends HTMLElement {
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
-      <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico(W[w.state] || "mdi:weather-cloudy")}${num(w.attributes.temperature)}°</button>` : ""}
+      <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
         ${persons ? `<span class="chip${home.length ? " on" : ""}">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? "Anwesenheit unklar" : "Niemand da"))}</span>` : ""}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
@@ -516,10 +624,42 @@ class HomePanelApp extends HTMLElement {
   _groupView(k) {
     const g = this._groups().find((x) => x[0] === k);
     if (!g) return "";
+    if (k === "events") return this._eventsView();
+    if (k === "todo") return this._todoView();
     const ids = [...g[5]].sort((a, b) => (k === "light" || k === "binary_sensor") ? this._isOn(b) - this._isOn(a) : 0);
     const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
       : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
     return this._side(k === "vacuum" ? "Reinigung" : g[3], "", k === "vacuum" ? ids.map((v) => this._robots().includes(v) ? this._cleanBox(v) : this._list([v], true)).join("") : act + this._list(ids, true), "group-" + k);
+  }
+  _eventsView() {
+    const byDay = new Map();
+    for (const e of this._agenda()) { const d = this._dayName(e.from); byDay.set(d, [...(byDay.get(d) || []), e]); }
+    return this._side("Termine", "", [...byDay].map(([d, list]) => `<h3>${esc(d)}</h3><ul class="rows">${list.map((e) =>
+      `<li class="row ev"><time>${e.all ? "Ganz&shy;tägig" : HM(e.from)}</time><span class="tx"><b>${esc(e.title)}</b><small>${esc([e.all ? "" : this._when(e), e.place, e.cal].filter(Boolean).join(", "))}</small></span></li>`).join("")}</ul>`).join("") || `<p class="hint">In den nächsten 14 Tagen ist nichts geplant.</p>`, "group-events");
+  }
+  _todoView() {
+    const many = this._cfg.todo_lists.length > 1;
+    return this._side(many ? "Listen" : this._hass.states[this._cfg.todo_lists[0]]?.attributes.friendly_name || "Liste", "", this._cfg.todo_lists.map((id) => {
+      const s = this._hass.states[id], e = esc(id); if (!s) return "";
+      const can = s.attributes.supported_features || 0, items = [...(this._todos[id] || [])].sort((a, b) => (a.status === "completed") - (b.status === "completed"));
+      return `<section data-key="td-${e}">${many ? `<h3>${esc(s.attributes.friendly_name || id)}</h3>` : ""}
+        ${can & 1 ? `<form class="add" data-e="${e}"><input name="entry" id="add-${e}" maxlength="120" autocomplete="off" placeholder="Eintrag hinzufügen" aria-label="Eintrag hinzufügen" value=""><button class="rb" aria-label="Hinzufügen">${ico("mdi:plus")}</button></form>` : ""}
+        ${items.length ? `<ul class="rows">${items.map((t) => { const done = t.status === "completed"; return `<li class="row" data-key="ti-${esc(t.uid)}"><button class="who chk${done ? " done" : ""}" role="checkbox" aria-checked="${done}" data-act="tick" data-e="${e}" data-id="${esc(t.uid)}"${can & 4 ? "" : " disabled"}><span class="box">${done ? ico("mdi:check") : ""}</span><span class="tx"><b>${esc(t.summary)}</b>${t.description ? `<small>${esc(t.description)}</small>` : ""}</span></button></li>`; }).join("")}</ul>` : `<p class="hint">Die Liste ist leer.</p>`}</section>`;
+    }).join(""), "group-todo");
+  }
+  _infoSettings(opt) {               // Kalender, Listen, Bildschirmschoner
+    const c = this._cfg, S = this._hass.states, on = (x) => `class="sw${x ? " on" : ""}" role="switch" aria-checked="${x}"`;
+    const pick = (field, dom, none) => {
+      const ids = Object.keys(S).filter((i) => i.startsWith(dom + "."));
+      return ids.length ? `<div class="form">${ids.map((i) => `<label data-key="${esc(i)}"><span>${esc(S[i].attributes.friendly_name || i)}</span><button ${on(c[field].includes(i))} aria-label="${esc(S[i].attributes.friendly_name || i)}" data-act="inlist" data-k="${field}" data-id="${esc(i)}"><i></i></button></label>`).join("")}</div>` : `<p class="hint">${none}</p>`;
+    };
+    return `<section data-key="set-info"><h3>Kalender</h3>${pick("calendars", "calendar", "In Home Assistant ist noch kein Kalender eingerichtet. Sobald du einen hinzufügst, kannst du ihn hier auswählen.")}
+      <h3>Listen</h3>${pick("todo_lists", "todo", "In Home Assistant gibt es noch keine Liste.")}
+      <h3>Bildschirmschoner</h3><div class="form">
+      <label><span>Einschalten</span><select id="f-saver" data-act="cfg" data-id="saver_minutes">${opt(0, "Nie", c.saver_minutes)}${[1, 2, 3, 5, 10, 15, 30, 60].map((n) => opt(n, `nach ${n} min`, c.saver_minutes)).join("")}</select></label>
+      <div class="seg" role="radiogroup" aria-label="Hintergrundfarbe"><h4>Hintergrund</h4>${Object.entries(SAVER_COLORS).map(([h, n]) => `<button class="sq${c.saver_color === h ? " on" : ""}" role="radio" aria-checked="${c.saver_color === h}" aria-label="${n}" title="${n}" style="background:${h}" data-act="scolor" data-id="${h}"></button>`).join("")}<input type="color" class="sq" id="f-color" aria-label="Eigene Farbe" title="Eigene Farbe" data-act="cfg" data-id="saver_color" value="${esc(c.saver_color)}"></div>
+      ${Object.entries(SAVER_PARTS).map(([k, n]) => `<label data-key="sp-${k}"><span>${n}</span><button ${on(c.saver_show.includes(k))} aria-label="${n} anzeigen" data-act="inlist" data-k="saver_show" data-id="${k}"><i></i></button></label>`).join("")}</div>
+      <button class="wide" data-act="saver">Jetzt ansehen</button></section>`;
   }
   _settings() {
     const c = this._cfg, opt = (v, t, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(t)}</option>`;
@@ -542,7 +682,7 @@ class HomePanelApp extends HTMLElement {
       <label><span>Farben</span><select id="f-theme" data-act="cfg" data-id="theme">${opt("auto", "Nach Sonnenstand", c.theme)}${opt("hell", "Immer hell", c.theme)}${opt("dunkel", "Immer dunkel", c.theme)}</select></label>
       <label><span>Wetter</span><select id="f-weather" data-act="cfg" data-id="weather">${opt("", "Automatisch", c.weather)}${weather.map((i) => opt(i, this._hass.states[i].attributes.friendly_name || i, c.weather)).join("")}</select></label>
       <label><span>Tablet: zurück zur Übersicht</span><select id="f-idle" data-act="cfg" data-id="idle_minutes">${opt(0, "Nie", c.idle_minutes)}${[1, 2, 5, 10].map((n) => opt(n, `nach ${n} min`, c.idle_minutes)).join("")}</select></label>
-      </div><p class="hint">Neue Räume und Geräte erscheinen automatisch. Raum antippen, um einzelne Geräte zu sperren oder auszublenden.</p>${this._cleanSettings(opt)}${rooms}`, "settings");
+      </div>${this._infoSettings(opt)}${this._cleanSettings(opt)}<h3>Räume und Geräte</h3><p class="hint">Neue Räume und Geräte erscheinen automatisch. Raum antippen, um einzelne Geräte zu sperren oder auszublenden.</p>${rooms}`, "settings");
   }
   _cleanSettings(opt) {
     const c = this._cfg, bots = Object.keys(c.clean).filter((v) => this._hass.states[v]);
@@ -600,6 +740,7 @@ class HomePanelApp extends HTMLElement {
   _show(type, id) { this._view = { type, id }; this._queue();
     requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".side .body"); if (b) b.scrollTop = 0; })); }
   _click(ev) {
+    if (ev.target.closest("#saver")) { this._setSaver(false); return this._resetIdle(); }   // Antippen weckt nur auf
     const b = ev.target.closest("button[data-act]");
     if (!b || b.disabled) return;
     const { act, id, e } = b.dataset, s = e && this._hass.states[e], on = s?.state === "on";
@@ -643,6 +784,10 @@ class HomePanelApp extends HTMLElement {
       case "v-pause": return this._call("vacuum", "pause", e);
       case "v-home": return this._call("vacuum", "return_to_base", e);
       case "lock": return this._call("lock", "lock", e);
+      case "saver": return this._setSaver(true);
+      case "scolor": return this._save({ saver_color: id });
+      case "inlist": { const k = b.dataset.k, x = this._cfg[k]; return this._save({ [k]: x.includes(id) ? x.filter((i) => i !== id) : [...x, id] }); }
+      case "tick": { const t = this._todos[e]?.find((i) => i.uid === id); return t && this._call("todo", "update_item", e, { item: id, status: t.status === "completed" ? "needs_action" : "completed" }); }
       case "quick": return this._quick(e, id);
       case "cmore": { const k = e + "|" + id; this._cleanOpen = this._cleanOpen === k ? null : k; return this._queue(); }
       case "copt": this._optOf(e, id)[b.dataset.k] = b.dataset.k === "passes" ? Number(b.dataset.v) : b.dataset.v; return this._queue();
@@ -675,7 +820,7 @@ class HomePanelApp extends HTMLElement {
       if (act === "pos") return this._call("cover", "set_cover_position", e, { position: v });
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
-    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes"].includes(id) ? v : t.value.trim() });
+    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes"].includes(id) ? v : t.value.trim() });
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
       return this._save({ clean_scripts: m });
@@ -752,6 +897,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 /* Rueckfrage und Hinweis */
 .ask{display:none;position:absolute;inset:0;background:#0007;z-index:5;place-items:center;padding:20px}.ask.on{display:grid}.ask>div{background:var(--card);border-radius:28px;padding:24px;width:min(420px,100%)}.ask p{font-size:19px;font-weight:650;margin-bottom:18px}
 .toast{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:24px;transition:.25s;z-index:6;max-width:90%}.toast.on{opacity:1;transform:translate(-50%,0)}
+/* Termine und Listen */
+.ev{grid-template-columns:76px minmax(0,1fr)}.ev time{font-size:15px}.ev .tx small{white-space:normal}.add{display:flex;gap:10px;margin:4px 0 8px}.add input{flex:1;min-height:48px;border-radius:24px;border:1px solid var(--line);background:var(--bg);padding:0 18px}.add .rb{width:48px;height:48px;background:var(--acc);color:var(--card);box-shadow:none}
+.box{width:28px;height:28px;border-radius:9px;border:2px solid var(--mut);display:grid;place-items:center;flex:none}.chk.done .box{background:var(--acc);border-color:var(--acc);color:var(--card)}.chk.done b{text-decoration:line-through;color:var(--mut);font-weight:500}.chk .tx b{white-space:normal}
+.sq{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px #8886;flex:none}.sq.on{outline:3px solid var(--acc);outline-offset:2px}.form input.sq{width:44px;padding:0;border:0;overflow:hidden;background:conic-gradient(#d43,#db3,#4b5,#3ac,#54c,#c4a,#d43)}input.sq::-webkit-color-swatch-wrapper{padding:12px}input.sq::-webkit-color-swatch{border:2px solid #fff;border-radius:50%}
+/* Bildschirmschoner */
+#saver{display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;overflow:hidden;font:20px/1.35 Inter,Roboto,system-ui,-apple-system,sans-serif}#saver.on{display:block}
+.sv{height:100%;color:#fffdf6;cursor:none;--s:#fffdf6b8;--mdc-icon-size:56px;--ha-icon-size:56px}.sv.light{color:#14201c;--s:#14201cb0}.mv{height:100%;display:grid;align-items:center;justify-items:center;padding:5vh 6vw;transition:transform 3s}
+.sv.duo .mv{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6vw;justify-items:start}.clock{display:block;font-size:min(23vw,42vh);line-height:.9;font-weight:650;letter-spacing:-.055em;margin-left:-.045em;font-variant-numeric:tabular-nums;color:inherit}.sv.duo .clock{font-size:min(17.5vw,34vh)}
+.date{font-size:clamp(24px,3vw,42px);font-weight:550;margin-top:3vh}.wx{display:flex;align-items:center;gap:16px;margin-top:3vh;font-size:20px;line-height:1.3}.wx ha-icon{width:56px;height:56px}.wx b{font-size:clamp(32px,4vw,54px);font-weight:600;font-variant-numeric:tabular-nums}.wx span,#saver section p{color:var(--s)}
+.info{display:grid;gap:5vh;width:100%}#saver h2{font-size:clamp(22px,2.1vw,30px);font-weight:650;margin-bottom:1.2vh}#saver li{display:flex;gap:16px;padding:5px 0}#saver li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#saver li time{flex:0 0 5.4em;font-weight:500;color:var(--s);font-variant-numeric:tabular-nums}#saver .day{font-size:17px;font-weight:600;padding-top:10px}#saver .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+@media(orientation:portrait){.sv.duo .mv{grid-template-columns:minmax(0,1fr);align-content:center}.sv.duo .clock{font-size:min(28vw,24vh)}}
 /* iPhone */
 .phone{display:flex;flex-direction:column}.phone main{flex:1;min-height:0;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 24px}.phone h1{font-size:30px}.phone .ti p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phone .chips{flex-basis:100%}.phone .head{margin-bottom:16px}
 .phone .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phone .tile .open{padding:8px 12px 12px}.phone .tile svg{flex:none;height:112px;margin-top:22px}.phone .tile .temp{position:absolute;top:18px;left:16px;font-size:18px}.fl{font-size:20px;margin:22px 0 10px;letter-spacing:-.01em}

@@ -61,6 +61,18 @@ async def test_config_save(hass, hass_ws_client, hass_storage):
     assert not (await ws.receive_json())["success"]
 
 
+async def test_saver_settings(hass, hass_ws_client):
+    """Bildschirmschoner: gueltige Werte werden gespeichert, ungueltige abgelehnt."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    good = {"saver_minutes": 0, "saver_color": "#AAbb00", "saver_show": ["clock"], "calendars": ["calendar.a", "calendar.b"], "todo_lists": ["todo.x"]}
+    await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
+    assert (await ws.receive_json())["success"]
+    for nr, bad in enumerate(({"saver_color": "red;x"}, {"saver_show": ["foto"]}, {"saver_minutes": -1}), 2):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": bad})
+        assert not (await ws.receive_json())["success"]
+
+
 async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):
     """Normale Benutzer duerfen nichts verstellen."""
     await _setup(hass)

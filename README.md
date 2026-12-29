@@ -35,6 +35,10 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Mehrere Durchgänge gibt es nur bei Roborock (Befehl `app_segment_clean`).
 - Offene Aufträge stehen in `.storage/home_panel.jobs`.
 
+## Bildschirmschoner, Termine und Listen
+- Der Bildschirmschoner läuft nur im Tablet-Layout, nicht auf dem iPhone. Der Inhalt verschiebt sich jede Minute leicht, um das Display zu schonen.
+- Kalender und Listen kommen aus Home Assistant (`calendar.*`, `todo.*`). Neue Kalender werden dort eingerichtet und dann im Panel ausgewählt.
+
 ## Dateien
 | Datei | Aufgabe |
 |---|---|

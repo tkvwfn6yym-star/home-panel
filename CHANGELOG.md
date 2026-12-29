@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.3.0 (29.12.2026)
+- Neu: Bildschirmschoner (Tablet und PC) mit einstellbarer Zeit, wählbarer Hintergrundfarbe und wählbaren Inhalten: Uhrzeit, Datum, Wetter, Termine, Einkaufsliste. Antippen weckt auf, ohne etwas zu schalten.
+- Neu: Kalender und Listen in den Einstellungen auswählbar, auch mehrere.
+- Neu: Statuskarten für Termine (14 Tage) und Einkaufsliste (abhaken, hinzufügen).
+
 ## 0.2.0 (29.12.2026)
 - Behoben: gleichmäßige Abstände zwischen den Kachelreihen auf großen Bildschirmen (iPad).
 - Behoben: „Niemand da“ erscheint nur noch, wenn der Aufenthaltsort aller Personen bekannt ist.

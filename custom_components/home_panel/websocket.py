@@ -33,6 +33,13 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("hidden_areas"): _IDS,
         vol.Optional("hidden_entities"): _IDS,
         vol.Optional("locked_entities"): _IDS,
+        vol.Optional("calendars"): _IDS,
+        vol.Optional("todo_lists"): _IDS,
+        vol.Optional("saver_minutes"): vol.All(int, vol.Range(min=0, max=240)),
+        vol.Optional("saver_color"): vol.Match(r"^#[0-9a-fA-F]{6}$"),
+        vol.Optional("saver_show"): [
+            vol.In(["clock", "date", "weather", "events", "todo"])
+        ],
         vol.Optional("clean_tiles"): bool,
         vol.Optional("quick_fan"): vol.All(str, vol.Length(max=40)),
         vol.Optional("quick_passes"): vol.All(int, vol.Range(min=1, max=3)),
