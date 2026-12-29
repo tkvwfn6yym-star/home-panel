@@ -1,0 +1,69 @@
+"""Prueft die Integration in einem echten (Test-)Home-Assistant."""
+
+import pytest
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+DOMAIN = "home_panel"
+
+
+@pytest.fixture(autouse=True)
+def _custom(enable_custom_integrations):
+    """Eigene Integrationen im Test erlauben."""
+
+
+async def _setup(hass):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Home-Panel")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_panels_reload_and_unload(hass, hass_client):
+    """Beide Ansichten da, Neuladen klappt, nach dem Entfernen sind sie weg."""
+    entry = await _setup(hass)
+    panels = hass.data["frontend_panels"]
+    assert {"home-panel", "home-panel-mobil"} <= set(panels)
+    client = await hass_client()
+    res = await client.get("/home_panel_static/home-panel.js")
+    assert res.status == 200 and "home-panel-app" in await res.text()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert "home-panel" in panels
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    assert not {"home-panel", "home-panel-mobil"} & set(panels)
+
+
+async def test_config_flow(hass):
+    """Einrichtung ueber die Oberflaeche, nur einmal moeglich."""
+    await async_setup_component(hass, "http", {})
+    flow = hass.config_entries.flow
+    r = await flow.async_init(DOMAIN, context={"source": "user"})
+    r = await flow.async_configure(r["flow_id"], {})
+    assert r["type"] == "create_entry"
+    r = await flow.async_init(DOMAIN, context={"source": "user"})
+    assert r["type"] == "abort"
+
+
+async def test_config_save(hass, hass_ws_client, hass_storage):
+    """Speichern meldet die Aenderung sofort an offene Bildschirme."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "home_panel/config/subscribe"})
+    assert (await ws.receive_json())["success"]
+    assert (await ws.receive_json())["event"]["title"] == "Zuhause"
+    await ws.send_json({"id": 2, "type": "home_panel/config/save", "config": {"hidden_areas": ["wc"]}})
+    got = [await ws.receive_json(), await ws.receive_json()]
+    assert any(m.get("event", {}).get("hidden_areas") == ["wc"] for m in got)
+    assert hass_storage["home_panel.config"]["data"] == {"hidden_areas": ["wc"]}
+    await ws.send_json({"id": 3, "type": "home_panel/config/save", "config": {"theme": "rosa"}})
+    assert not (await ws.receive_json())["success"]
+
+
+async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):
+    """Normale Benutzer duerfen nichts verstellen."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass, hass_read_only_access_token)
+    await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": {"title": "x"}})
+    assert (await ws.receive_json())["error"]["code"] == "unauthorized"

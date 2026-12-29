@@ -1,0 +1,36 @@
+"""Feste Werte der Integration Home-Panel."""
+
+DOMAIN = "home_panel"
+
+# Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
+# JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
+# aus dem Zwischenspeicher verwenden.
+VERSION = "0.1.1"
+
+URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
+WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
+
+# Die zwei Ansichten: Adresse, Titel, Symbol, Layout
+# "auto"  = Tablet-Layout, auf schmalen Bildschirmen automatisch Handy-Layout
+# "mobil" = immer Handy-Layout
+PANELS = (
+    ("home-panel", "Home-Panel", "mdi:floor-plan", "auto"),
+    ("home-panel-mobil", "Home-Panel mobil", "mdi:cellphone", "mobil"),
+)
+
+STORAGE_KEY = f"{DOMAIN}.config"      # Datei in .storage (Teil jedes HA-Backups)
+STORAGE_VERSION = 1
+SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
+
+# Startwerte. Es werden nur Abweichungen von Home Assistant gespeichert:
+# Raeume, Etagen und Geraete selbst kommen immer live aus HA.
+DEFAULT_CONFIG = {
+    "title": "Zuhause",
+    "theme": "auto",                  # auto (Sonnenstand) | hell | dunkel
+    "weather": "",                    # leer = erste Wetter-Entitaet
+    "idle_minutes": 2,                # Tablet: Rueckkehr zur Uebersicht, 0 = aus
+    "area_order": [],                 # Reihenfolge der Raeume (area_id)
+    "hidden_areas": [],               # ausgeblendete Raeume (area_id)
+    "hidden_entities": [],            # ausgeblendete Geraete (entity_id)
+    "locked_entities": [],            # nur Anzeige, nicht schaltbar (entity_id)
+}

@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"Home-Panel einrichten","description":"Legt zwei Ansichten an: Home-Panel (Tablet) und Home-Panel mobil (iPhone). Räume, Etagen und Geräte kommen aus Home Assistant."}},"abort":{"already_configured":"Home-Panel ist bereits eingerichtet.","single_instance_allowed":"Home-Panel ist bereits eingerichtet."}}}

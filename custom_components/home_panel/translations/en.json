@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"Set up Home-Panel","description":"Adds two views: Home-Panel (tablet) and Home-Panel mobil (phone). Rooms, floors and devices come from Home Assistant."}},"abort":{"already_configured":"Home-Panel is already set up.","single_instance_allowed":"Home-Panel is already set up."}}}

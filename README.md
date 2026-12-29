@@ -1,0 +1,38 @@
+# Home-Panel
+
+Dashboard für Home Assistant, das sich aus Etagen, Bereichen und Geräten selbst aufbaut.
+
+| Ansicht | Adresse |
+|---|---|
+| Tablet und PC | `/home-panel` (auf schmalen Bildschirmen automatisch Handy-Layout) |
+| iPhone | `/home-panel-mobil` |
+
+## Installation
+1. Vollbackup in Home Assistant erstellen.
+2. Ordner `custom_components/home_panel` nach `/config/custom_components/home_panel` kopieren.
+3. Home Assistant neu starten.
+4. Einstellungen > Geräte & Dienste > Integration hinzufügen > Home-Panel.
+
+## Update
+1. Alten Ordner sichern, **außerhalb** von `custom_components`, z. B. nach `/config/backup/home_panel_0.1.0.bak`.
+2. Neuen Ordner kopieren und Home Assistant neu starten.
+
+## Rückweg
+Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Dashboards werden nicht verändert.
+
+## Regeln
+- Bereiche ohne Etage (z. B. „Default“) und Räume ohne passende Geräte erscheinen nicht.
+- Ausgeblendete, Konfigurations- und Diagnose-Entitäten erscheinen nicht.
+- Temperatur: Sensor aus den Bereichseinstellungen von HA, sonst das Thermostat.
+- Ausschalten eines Schalters fragt immer nach. Aufschließen von Schlössern ist nicht möglich.
+- Lautsprecher und Fernseher erscheinen nur, solange etwas läuft oder pausiert ist.
+- Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
+
+## Dateien
+| Datei | Aufgabe |
+|---|---|
+| `__init__.py` | Start, Ansichten an- und abmelden |
+| `websocket.py` | Einstellungen lesen und speichern |
+| `config_flow.py` | Einrichtung über die Oberfläche |
+| `const.py` | Adressen, Startwerte, Version |
+| `frontend/home-panel.js` | gesamte Oberfläche |
