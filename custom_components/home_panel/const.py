@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -38,7 +38,20 @@ DEFAULT_CONFIG = {
     "saver_minutes": 5,               # Bildschirmschoner nach x Minuten, 0 = aus
     "saver_color": "#16302b",         # Hintergrundfarbe, Schriftfarbe passt sich an
     "saver_show": ["clock", "date", "weather", "events", "todo"],
-    "clean_tiles": True,              # Saug-Taste auf den Raumkacheln
+    # Was auf Kacheln, in der Raumansicht und als Statuskarte erscheint. Bei detail_show
+    # und cards zaehlt auch die Reihenfolge. Die Namen stehen in frontend/settings.js.
+    "tile_show": ["picture", "temp", "motion", "lights", "covers", "openings", "climate",
+                  "sensors", "b_light", "b_clean"],
+    "detail_show": ["picture", "light", "clean", "cover", "climate", "motion",
+                    "binary_sensor", "sensor", "scene", "media_player", "lock", "vacuum",
+                    "switch"],
+    "cards": ["light", "cover", "climate", "motion", "binary_sensor", "vacuum", "events",
+              "todo"],
+    "rooms": {},                      # eigene Auswahl je Raum: {area_id: {"tile": [...]}}
+    "sensors": {},                    # zusaetzliche Werte: {entity_id: "raum" | "kachel"}
+    "quiet_entities": [],             # nur in der Raumansicht (z. B. Zimmertueren)
+    "hidden_persons": [],             # im Panel ausgeblendete Personen
+    "absences": [],                   # geplante Abwesenheiten (nur Anzeige)
     "quick_fan": "max_plus",          # Saugstufe fuer "Raum saugen", leer = unveraendert
     "quick_passes": 1,                # Durchgaenge fuer "Raum saugen"
     "clean_scripts": {},              # je Roboter ein eigenes Skript: laeuft es, startet

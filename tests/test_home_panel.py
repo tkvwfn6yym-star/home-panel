@@ -1,8 +1,13 @@
 """Prueft die Integration in einem echten (Test-)Home-Assistant."""
 
+import json
+from pathlib import Path
+
 import pytest
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.home_panel.const import VERSION
 
 DOMAIN = "home_panel"
 
@@ -33,6 +38,15 @@ async def test_panels_reload_and_unload(hass, hass_client):
     assert "home-panel" in panels
     assert await hass.config_entries.async_remove(entry.entry_id)
     assert not {"home-panel", "home-panel-mobil"} & set(panels)
+
+
+def test_versions_match():
+    """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
+    base = Path(__file__).parents[1] / "custom_components" / DOMAIN
+    script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
+    assert f'"./settings.js?v={VERSION}"' in script
+    assert "await import" not in script.replace('Kein "await import"', "")
+    assert json.loads((base / "manifest.json").read_text())["version"] == VERSION
 
 
 async def test_config_flow(hass):
@@ -69,6 +83,25 @@ async def test_saver_settings(hass, hass_ws_client):
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]
     for nr, bad in enumerate(({"saver_color": "red;x"}, {"saver_show": ["foto"]}, {"saver_minutes": -1}), 2):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": bad})
+        assert not (await ws.receive_json())["success"]
+
+
+async def test_view_settings_and_migration(hass, hass_ws_client, hass_storage):
+    """Eigene Ansichten, Abwesenheiten und die Uebernahme der alten Saug-Taste."""
+    hass_storage["home_panel.config"] = {"version": 1, "data": {"clean_tiles": False, "title": "Haus"}}
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "home_panel/config/subscribe"})
+    await ws.receive_json()
+    event = (await ws.receive_json())["event"]
+    assert event["title"] == "Haus" and "b_clean" not in event["tile_show"] and "b_light" in event["tile_show"]
+    good = {"rooms": {"buro": {"tile": ["temp"], "detail": ["light", "cover"]}}, "sensors": {"sensor.co2": "kachel"},
+            "absences": [{"person": "person.a", "from": "2027-01-02", "to": "2027-01-09", "text": "Urlaub"}]}
+    await ws.send_json({"id": 2, "type": "home_panel/config/save", "config": good})
+    got = [await ws.receive_json(), await ws.receive_json()]
+    assert any(m.get("success") for m in got)
+    for nr, bad in enumerate(({"rooms": {"x": {"foo": []}}}, {"sensors": {"sensor.a": "ja"}}, {"absences": [{"person": "p", "from": "morgen", "to": "2027-01-01"}]}), 3):
         await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": bad})
         assert not (await ws.receive_json())["success"]
 

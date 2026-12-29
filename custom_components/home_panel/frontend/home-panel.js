@@ -2,9 +2,15 @@
  * Home-Panel - Oberflaeche (Tablet und iPhone)
  * Reines JavaScript ohne Build-Schritt. Home Assistant uebergibt laufend:
  *   hass  = Zustaende, Bereiche, Etagen, Geraete      panel = Layout der Ansicht
+ * Die Einstellungsseite steht in settings.js.
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
+
+// Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
+// Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.4.0";
+const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
 // Namen aus HA immer maskieren, damit sie nie als HTML ausgefuehrt werden.
@@ -18,15 +24,27 @@ const DEAD = ["unavailable", "unknown"];
 const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2,
   area_order: [], hidden_areas: [], hidden_entities: [], locked_entities: [],
   calendars: [], todo_lists: [], saver_minutes: 5, saver_color: "#16302b", saver_show: ["clock", "date", "weather", "events", "todo"],
-  clean_tiles: true, quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
+  // Kacheln und Raumansicht: was erscheint (bei detail_show und cards auch in welcher Reihenfolge)
+  tile_show: [...Object.keys(TILE_INFO).filter((k) => k !== "humidity"), "b_light", "b_clean"], detail_show: Object.keys(DETAIL), cards: Object.keys(CARDS),
+  rooms: {}, sensors: {}, quiet_entities: [], hidden_persons: [], absences: [],
+  quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
 const KINDS = {
   light: "Licht", cover: "Beschattung", climate: "Heizung", scene: "Szenen",
   media_player: "Medien", vacuum: "Saugroboter", lock: "Schloss",
-  binary_sensor: "Fenster und Türen", switch: "Schalter und Steckdosen",
+  motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen", switch: "Schalter und Steckdosen",
 };
 const OPENINGS = ["door", "window", "opening", "garage_door"];
+const MOTION = ["motion", "occupancy", "presence"];
+// Art eines Geraets im Panel. Binaersensoren sind je nach Klasse Oeffnung oder Bewegung.
+const kindOf = (hass, id) => {
+  const d = domainOf(id), c = hass.states[id]?.attributes.device_class;
+  if (d === "binary_sensor") return OPENINGS.includes(c) ? "binary_sensor" : MOTION.includes(c) ? "motion" : null;
+  return KINDS[d] ? d : null;
+};
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayText = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("de-DE", { day: "numeric", month: "long" });
 const STATE_DE = { docked: "In der Station", cleaning: "Reinigt", returning: "Fährt zurück",
   paused: "Pausiert", idle: "Bereit", error: "Fehler", locked: "Abgeschlossen",
   unlocked: "Aufgeschlossen", locking: "Schließt ab", unlocking: "Schließt auf", playing: "Läuft" };
@@ -86,14 +104,12 @@ function morph(from, to) {
 /* ---------- 2 Datenmodell: Etagen > Raeume > Geraete ---------------------- */
 function buildModel(hass, cfg) {
   const byArea = {};
-  for (const [id, st] of Object.entries(hass.states)) {
-    const kind = domainOf(id);
-    if (!KINDS[kind]) continue;
+  for (const id of Object.keys(hass.states)) {
+    if (!kindOf(hass, id)) continue;
     const reg = hass.entities?.[id];
     // Ausgeblendete, Einstellungs- und Diagnose-Entitaeten gehoeren nicht ins Panel
     // (z. B. "Loudness" oder "Auto-Wiedergabe" der Lautsprecher).
     if (!reg || reg.hidden || reg.entity_category) continue;
-    if (kind === "binary_sensor" && !OPENINGS.includes(st.attributes.device_class)) continue;
     // Eigener Raum der Entitaet geht vor, sonst gilt der Raum des Geraets.
     const areaId = reg.area_id || hass.devices?.[reg.device_id]?.area_id;
     if (areaId) (byArea[areaId] ??= []).push(id);
@@ -102,13 +118,16 @@ function buildModel(hass, cfg) {
   const shown = (id) => !cfg.hidden_entities.includes(id);
   const rooms = Object.values(hass.areas || {}).map((a, i) => {
     const all = (byArea[a.area_id] || []).sort((x, y) => label(hass, x, a).localeCompare(label(hass, y, a), "de"));
-    const of = (k) => all.filter((id) => domainOf(id) === k && shown(id));
+    const of = (k) => all.filter((id) => kindOf(hass, id) === k && shown(id));
+    // loud = zaehlt auch auf Kacheln und Statuskarten (nicht "Nur in der Raumansicht")
+    const loud = (k) => of(k).filter((id) => !cfg.quiet_entities.includes(id));
     const climate = of("climate");
     // Temperatur: zuerst der in HA beim Bereich hinterlegte Sensor, sonst das Thermostat.
     const sensor = hass.states[a.temperature_entity_id];
     const raw = sensor && !DEAD.includes(sensor.state) ? sensor.state
       : climate.map((id) => hass.states[id].attributes.current_temperature).find((v) => v != null);
-    return { ...a, i, all, of, temp: raw == null || isNaN(raw) ? null : Number(raw),
+    const hs = hass.states[a.humidity_entity_id]?.state;
+    return { ...a, i, all, of, loud, hum: hs == null || isNaN(hs) ? null : Number(hs), temp: raw == null || isNaN(raw) ? null : Number(raw),
       // Raeume ohne Geraete bleiben weg, ausser ein Saugroboter kann sie reinigen
       empty: !all.some(shown) && raw == null && !Object.values(cfg.clean).some((v) => v.areas.includes(a.area_id)) };
   }).sort((a, b) => rank(a.area_id) - rank(b.area_id) || a.i - b.i);
@@ -207,6 +226,10 @@ function roomPicture(room, info) {
     const [lx, ly] = P(5.4, 5.4, 6.2).split(",").map(Number);
     s += `<line x1="${lx}" y1="${ly - 13}" x2="${lx}" y2="${ly}" class="cord"/><path d="M${lx - 8} ${ly + 6}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
   }
+  if (info.motion && !out) {         // Person, wenn Bewegung oder Praesenz erkannt ist
+    const [px, py] = P(8.3, 5.6, 0).split(",").map(Number);
+    s += `<g class="man"><ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/></g>`;
+  }
   if (info.robot) {                  // Saugroboter faehrt gerade in diesem Raum
     const [rx, ry] = P(7.4, 7.4, .1).split(",").map(Number);
     s += `<g class="bot"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`;
@@ -214,14 +237,17 @@ function roomPicture(room, info) {
   return `<svg viewBox="-86 ${out ? -20 : -54} 172 ${out ? 120 : 154}" aria-hidden="true">${s}</svg>`;
 }
 
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText });
+
 /* ---------- Panel ---------------------------------------------------------- */
 class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
+    this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
     this._opt = {};                  // gewaehlte Reinigung je Roboter
     this._events = {}; this._todos = {}; this._forecast = null; this._feedKey = null; this._feedOff = [];
     this._poke = () => this._resetIdle();
@@ -231,7 +257,7 @@ class HomePanelApp extends HTMLElement {
     root.addEventListener("change", (e) => this._change(e));
     root.addEventListener("input", (e) => this._input(e));
     root.addEventListener("keydown", (e) => { if (e.key === "Escape") this._back(); });
-    root.addEventListener("submit", (e) => { e.preventDefault(); this._addTodo(e.target); });
+    root.addEventListener("submit", (e) => { e.preventDefault(); SETTINGS.submit(this, e.target) || this._addTodo(e.target); });
   }
   /* Home Assistant setzt diese Eigenschaften. */
   set hass(h) {
@@ -246,6 +272,8 @@ class HomePanelApp extends HTMLElement {
   set narrow(n) { this._narrow = n; this._queue(); }
 
   connectedCallback() {
+    // Falls HA die Werte schon vor dem Laden dieser Datei gesetzt hat: nachtraeglich uebernehmen
+    for (const k of ["hass", "panel", "narrow"]) if (Object.hasOwn(this, k)) { const v = this[k]; delete this[k]; this[k] = v; }
     this._ro = new ResizeObserver(([e]) => {
       const phone = e.contentRect.width < 700;
       if (phone !== this._small) { this._small = phone; this._queue(); }
@@ -350,7 +378,7 @@ class HomePanelApp extends HTMLElement {
       ${side ? `<div class="info">${side}</div>` : ""}</div></div>`;
   }
 
-  _resetIdle() {                     // Wandtablet: nach Leerlauf zur Uebersicht
+  _resetIdle(late) {                     // Wandtablet: nach Leerlauf zur Uebersicht
     clearTimeout(this._idle); clearTimeout(this._saverT);
     if (this._cfg.saver_minutes > 0 && !this._saver) this._saverT = setTimeout(() => {
       // nur Tablet und PC, und nur wenn ueberhaupt etwas angezeigt werden soll
@@ -358,8 +386,9 @@ class HomePanelApp extends HTMLElement {
     }, this._cfg.saver_minutes * 60000);
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
+      if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
       this._view = null; this._confirm = null; this._floor = null; this._queue();
-    }, this._cfg.idle_minutes * 60000);
+    }, late ? 300000 : this._cfg.idle_minutes * 60000);
   }
   get _phone() { return this._panel?.config?.layout === "mobil" || this._small; }
   _dark() {
@@ -377,12 +406,13 @@ class HomePanelApp extends HTMLElement {
     this._m = buildModel(h, this._cfg);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
-      ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts)].filter(Boolean));
+      ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
+      ...this._m.rooms.map((r) => r.humidity_entity_id), ...Object.keys(this._cfg.sensors)].filter(Boolean));
     if (!this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     const next = document.createElement("div");
-    next.id = "app";
+    next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
-    next.innerHTML = (this._phone ? this._phoneView() : this._tabletView()) + this._dialog() +
+    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + this._dialog() +
       `<div class="toast${this._toast ? " on" : ""}" role="status">${esc(this._toast)}</div>`;
     morph(this.shadowRoot.getElementById("app"), next);
   }
@@ -391,12 +421,55 @@ class HomePanelApp extends HTMLElement {
   _isOn(id) { return this._hass.states[id]?.state === "on"; }
   _dead(id) { return DEAD.includes(this._hass.states[id]?.state) && domainOf(id) !== "scene"; }
   _roomOf(id) { return this._m.rooms.find((r) => r.all.includes(id)); }
+  _areaOf(id) { const r = this._hass.entities?.[id]; return r?.area_id || this._hass.devices?.[r?.device_id]?.area_id; }
+  _value(id) {                       // Messwert so, wie HA ihn formatiert
+    const s = this._hass.states[id]; if (!s) return "Nicht vorhanden";
+    if (DEAD.includes(s.state)) return "Kein Wert";
+    return this._hass.formatEntityState?.(s) ?? `${isNaN(s.state) ? s.state : num(s.state)}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`;
+  }
+  _since(iso) {                      // "seit 12 min", "seit 08:15", "seit 3. Dezember"
+    const d = new Date(iso), m = Math.round((Date.now() - d) / 60000);
+    return isNaN(d) ? "" : m < 1 ? "gerade eben" : m < 60 ? `seit ${m} min` : dayStart(d) >= dayStart(new Date()) ? `seit ${HM(d)}` : `seit ${d.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}`;
+  }
+  _tileShow(area) { return this._cfg.rooms[area]?.tile || this._cfg.tile_show; }
+  _detailShow(area) { return this._cfg.rooms[area]?.detail || this._cfg.detail_show; }
+
+  /* ---------- Personen ---------- */
+  _persons() { return Object.keys(this._hass.states).filter((i) => i.startsWith("person.") && !this._cfg.hidden_persons.includes(i)); }
+  _place(st) { return st === "home" ? "Zuhause" : st === "not_home" ? "Unterwegs" : DEAD.includes(st) ? "Ort unbekannt" : st; }
+  _presence(id) { return this._place(this._hass.states[id]?.state); }
+  _absence(id) { const t = isoDay(new Date()); return this._cfg.absences.find((x) => x.person === id && x.to >= t); }
+  _personsView() {
+    const t = isoDay(new Date());
+    return this._side("Personen", "", `<ul class="rows wrap">${this._persons().map((id) => {
+      const s = this._hass.states[id], home = s.state === "home", x = this._absence(id), pic = s.attributes.entity_picture, e = esc(id);
+      const plan = x ? `${x.text || "Abwesend"} ${x.from <= t ? "" : `ab ${dayText(x.from)} `}bis ${dayText(x.to)}` : "";
+      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="more" data-e="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`, plan].filter(Boolean).join(", "))}</small></span></button></li>`;
+    }).join("")}</ul>`, "group-persons");
+  }
+  async _setTrackers(id, list, old, isUndo) {   // aendert die Person in Home Assistant
+    const p = this._hass.states[id];
+    try {
+      await this._hass.callWS({ type: "person/update", person_id: p.attributes.id, device_trackers: list });
+      if (!isUndo) { this._undo.push(() => this._setTrackers(id, old, list, true)); this._queue(); }
+    } catch (e) { this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
+  }
+  async _setArea(id, key, value, isUndo) {      // aendert den Bereich in Home Assistant
+    const old = this._hass.areas[id]?.[key] ?? null;
+    try {
+      await this._hass.callWS({ type: "config/area_registry/update", area_id: id, [key]: value });
+      if (!isUndo) { this._undo.push(() => this._setArea(id, key, old, true)); this._queue(); }
+    } catch (e) { this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); this._queue(); }
+  }
+  _undoLast() { const f = this._undo.pop(); this._queue(); return f?.(); }
+
   _info(room) {
-    const S = this._hass.states, lights = room.of("light"), on = lights.filter((i) => this._isOn(i));
+    const S = this._hass.states, lights = room.loud("light"), on = lights.filter((i) => this._isOn(i));
     const lead = S[on.find((i) => S[i].attributes.rgb_color)]?.attributes.rgb_color;
-    const covers = room.of("cover").filter((i) => !this._dead(i)).map((i) => this._pos(i));
-    const heat = room.of("climate").filter((i) => !this._dead(i));
-    return { robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
+    const covers = room.loud("cover").filter((i) => !this._dead(i)).map((i) => this._pos(i));
+    const mo = room.loud("motion").filter((i) => !this._dead(i));
+    const heat = room.loud("climate").filter((i) => !this._dead(i));
+    return { motion: mo.length ? mo.some((i) => this._isOn(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
       cover: covers.length ? covers.reduce((a, b) => a + b, 0) / covers.length : null,
@@ -406,32 +479,37 @@ class HomePanelApp extends HTMLElement {
   _open(id) { const s = this._hass.states[id]; return this._dead(id) ? false : s.state !== "closed"; }
 
   _tile(r) {
-    const n = this._info(r), sub = [];
-    const open = r.of("binary_sensor").filter((i) => this._isOn(i)).length;
-    if (n.on.length) sub.push(n.on.length === 1 ? "1 Licht an" : `${n.on.length} Lichter an`);
-    if (n.cover != null && n.cover < 100) sub.push(n.cover <= 0 ? "Beschattung zu" : `Beschattung ${Math.round(n.cover)} %`);
-    if (open) sub.push(`${open} offen`);
+    const n = this._info(r), sub = [], T = this._tileShow(r.area_id), has = (k) => T.includes(k), e = esc(r.area_id);
+    const open = r.loud("binary_sensor").filter((i) => this._isOn(i)).length;
+    if (has("lights") && n.on.length) sub.push(n.on.length === 1 ? "1 Licht an" : `${n.on.length} Lichter an`);
+    if (has("covers") && n.cover != null && n.cover < 100) sub.push(n.cover <= 0 ? "Beschattung zu" : `Beschattung ${Math.round(n.cover)} %`);
+    if (has("openings") && open) sub.push(`${open} offen`);
+    if (has("climate") && n.heat) sub.push("Heizt");
+    if (has("motion") && n.motion) sub.unshift("Belegt");
     // Ruhezustand ehrlich benennen: Licht aus / nicht erreichbar / nur Geraeteanzahl
-    const devs = r.all.filter((i) => domainOf(i) !== "scene" && !this._cfg.hidden_entities.includes(i));
+    const devs = r.all.filter((i) => kindOf(this._hass, i) !== "scene" && !this._cfg.hidden_entities.includes(i));
     const bot = this._botFor(r.area_id);
     if (n.robot) sub.unshift("Wird gereinigt");
     if (!sub.length) sub.push(devs.length && devs.every((i) => this._dead(i)) ? "Nicht erreichbar"
-      : n.lamp ? "Licht aus" : !devs.length ? "Keine Geräte" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
+      : has("motion") && n.motion === false ? "Frei" : n.lamp && has("lights") ? "Licht aus" : !devs.length ? "Keine Geräte" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
+    const clim = [has("temp") && r.temp != null && `${num(r.temp)}°`, has("humidity") && r.hum != null && `<small>${num(r.hum, 0)} %</small>`].filter(Boolean);
+    const vals = has("sensors") ? Object.keys(this._cfg.sensors).filter((i) => this._cfg.sensors[i] === "kachel" && this._hass.states[i] && this._areaOf(i) === r.area_id).map((i) => this._value(i)) : [];
     const sel = this._view?.type === "room" && this._view.id === r.area_id;
     return `<article class="tile${n.lit ? " lit" : ""}${sel ? " sel" : ""}" data-key="t-${esc(r.area_id)}">
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
-        ${roomPicture(r, n)}
-        <span class="cap"><b>${esc(r.name)}</b>${r.temp == null ? "" : `<span class="temp">${num(r.temp)}°</span>`}</span>
-        <span class="sub">${esc(sub.join(", "))}</span>
-      </button>
-      ${n.lamp ? `<button class="lamp${n.lit ? " on" : ""}" data-act="roomlight" data-id="${esc(r.area_id)}" aria-pressed="${n.lit}" aria-label="Licht ${esc(r.name)}">${ico(n.lit ? "mdi:lightbulb-on" : "mdi:lightbulb-outline")}</button>` : ""}
-      ${bot && this._cfg.clean_tiles && !this._dead(bot) ? `<button class="lamp vac${n.robot ? " run" : ""}${n.lamp ? "" : " solo"}" data-act="quick" data-id="${esc(r.area_id)}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `${esc(r.name)} saugen`}">${ico("mdi:robot-vacuum")}</button>` : ""}
+        ${has("picture") ? roomPicture(r, { ...n, motion: has("motion") && n.motion }) : ""}
+        <span class="cap"><b>${esc(r.name)}</b>${clim.length ? `<span class="temp">${clim.join(" ")}</span>` : ""}</span>
+        <span class="sub">${esc(sub.join(", "))}</span>${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
+      </button><div class="btns">
+      ${has("b_light") && n.lamp ? `<button class="lamp${n.lit ? " on" : ""}" data-act="roomlight" data-id="${esc(r.area_id)}" aria-pressed="${n.lit}" aria-label="Licht ${esc(r.name)}">${ico(n.lit ? "mdi:lightbulb-on" : "mdi:lightbulb-outline")}</button>` : ""}
+      ${has("b_clean") && bot && !this._dead(bot) ? `<button class="lamp${n.robot ? " run" : ""}" data-act="quick" data-id="${esc(r.area_id)}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `${esc(r.name)} saugen`}">${ico("mdi:robot-vacuum")}</button>` : ""}
+      ${has("b_cover") && n.cover != null ? `<button class="lamp" data-act="roomcover" data-id="${e}" data-v="${n.cover > 0 ? "close_cover" : "open_cover"}" aria-label="Beschattung ${esc(r.name)} ${n.cover > 0 ? "schließen" : "öffnen"}">${ico(n.cover > 0 ? "mdi:window-shutter-open" : "mdi:window-shutter")}</button>` : ""}</div>
     </article>`;
   }
 
   // Eine Zeile je Geraet; showRoom = Raumname dazu (in den Sammellisten)
   _row(id, showRoom) {
-    const s = this._hass.states[id], a = s.attributes, k = domainOf(id), room = this._roomOf(id);
+    const s = this._hass.states[id], a = s.attributes, k = kindOf(this._hass, id) || "sensor", room = this._roomOf(id);
     const name = label(this._hass, id, room), dead = this._dead(id), locked = this._cfg.locked_entities.includes(id);
     const e = esc(id), at = `data-e="${e}"`, off = dead || locked ? " disabled" : "";
     let icon = a.icon, text = "", ctl = "", extra = "", on = false;
@@ -466,6 +544,12 @@ class HomePanelApp extends HTMLElement {
       // Aufschliessen bewusst nicht im Panel, damit am Wandtablet nichts versehentlich passiert.
       on = s.state !== "locked"; icon ||= on ? "mdi:lock-open-variant" : "mdi:lock"; text = STATE_DE[s.state] || s.state;
       if (on) ctl = btn("lock", "mdi:lock", "abschließen");
+    } else if (k === "motion") {
+      on = s.state === "on"; icon ||= a.device_class === "motion" ? "mdi:motion-sensor" : on ? "mdi:account" : "mdi:account-off-outline";
+      text = `${on ? (a.device_class === "motion" ? "Bewegung" : "Belegt") : "Frei"} ${this._since(s.last_changed)}`;
+    } else if (k === "sensor") {
+      icon ||= { temperature: "mdi:thermometer", humidity: "mdi:water-percent", carbon_dioxide: "mdi:molecule-co2", power: "mdi:flash", energy: "mdi:lightning-bolt", illuminance: "mdi:brightness-5", battery: "mdi:battery" }[a.device_class] || "mdi:gauge";
+      ctl = `<b class="set">${esc(this._value(id))}</b>`; text = "";
     } else if (k === "binary_sensor") {
       on = s.state === "on"; const w = a.device_class === "window";
       icon ||= w ? (on ? "mdi:window-open" : "mdi:window-closed") : on ? "mdi:door-open" : "mdi:door-closed";
@@ -477,7 +561,7 @@ class HomePanelApp extends HTMLElement {
     else if (locked) text += ", gesperrt";
     if (showRoom && room) text = `${room.name}, ${text}`;
     return `<li class="row${on && !dead ? " on" : ""}${dead ? " dead" : ""}" data-key="r-${e}">
-      <button class="who" data-act="more" ${at}><span class="ic">${ico(icon)}</span><span class="tx"><b>${esc(name)}</b><small>${esc(text)}</small></span></button>
+      <button class="who" data-act="more" ${at}><span class="ic">${ico(icon)}</span><span class="tx"><b>${esc(name)}</b>${text ? `<small>${esc(text)}</small>` : ""}</span></button>
       <span class="ctl">${ctl}</span>${extra}</li>`;
   }
   _list(ids, showRoom) { return `<ul class="rows">${ids.map((i) => this._row(i, showRoom)).join("")}</ul>`; }
@@ -560,13 +644,15 @@ class HomePanelApp extends HTMLElement {
   }
 
   _groups() {                        // Statuskarten der Uebersicht
-    const S = this._hass.states, all = (k) => this._m.visible.flatMap((r) => r.of(k));
+    const S = this._hass.states, all = (k) => this._m.visible.flatMap((r) => r.loud(k));
     const g = [], L = all("light"), lo = L.filter((i) => this._isOn(i));
     if (L.length) g.push(["light", lo.length ? "mdi:lightbulb-on" : "mdi:lightbulb-outline", lo.length === 1 ? "1 Licht an" : lo.length ? `${lo.length} Lichter an` : "Alle Lichter aus", "Beleuchtung", lo.length, L]);
     const C = all("cover"), co = C.filter((i) => this._open(i)).length;
     if (C.length) g.push(["cover", "mdi:window-shutter", `${co} von ${C.length} offen`, "Beschattung", 0, C]);
     const T = all("climate"), th = T.filter((i) => S[i].attributes.hvac_action === "heating").length;
     if (T.length) g.push(["climate", "mdi:radiator", th === 1 ? "1 Raum heizt" : th ? `${th} Räume heizen` : "Keine Heizung aktiv", "Heizung", th, T]);
+    const M = all("motion"), mr = this._m.visible.filter((r) => r.loud("motion").some((i) => this._isOn(i)));
+    if (M.length) g.push(["motion", mr.length ? "mdi:motion-sensor" : "mdi:motion-sensor-off", mr.length === 1 ? `${mr[0].name} belegt` : mr.length ? `${mr.length} Räume belegt` : "Keine Bewegung", "Bewegung und Präsenz", mr.length, M]);
     const W = all("binary_sensor"), wo = W.filter((i) => this._isOn(i)).length;
     if (W.length) g.push(["binary_sensor", wo ? "mdi:window-open" : "mdi:window-closed", wo ? `${wo} offen` : "Alles zu", "Fenster und Türen", wo, W]);
     const V = all("vacuum"), va = V.filter((i) => S[i].state === "cleaning").length;
@@ -579,7 +665,8 @@ class HomePanelApp extends HTMLElement {
       const n = this._openTodos().length, one = this._cfg.todo_lists.length === 1 && S[this._cfg.todo_lists[0]]?.attributes.friendly_name;
       g.push(["todo", "mdi:cart-outline", n === 1 ? "1 Eintrag" : n ? `${n} Einträge` : "Alles erledigt", one || "Listen", n, []]);
     }
-    return g;
+    const order = this._cfg.cards;     // Auswahl und Reihenfolge aus den Einstellungen
+    return g.filter((x) => order.includes(x[0])).sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
   }
   _groupCards() {
     return `<div class="cards">${this._groups().map(([k, ic, t, sub, act]) =>
@@ -588,16 +675,15 @@ class HomePanelApp extends HTMLElement {
   _head() {
     const S = this._hass.states, now = new Date();
     const wid = this._weatherId();
-    const w = S[wid], home = Object.entries(S).filter(([i, s]) => i.startsWith("person.") && s.state === "home").map(([, s]) => (s.attributes.friendly_name || "").split(" ")[0]);
-    const persons = Object.keys(S).some((i) => i.startsWith("person."));
+    const w = S[wid], P = this._persons(), home = P.map((i) => S[i]).filter((s) => s.state === "home").map((s) => (s.attributes.friendly_name || "").split(" ")[0]);
     // "Niemand da" nur, wenn HA das von allen sicher weiss
-    const unsure = Object.keys(S).some((i) => i.startsWith("person.") && DEAD.includes(S[i].state));
+    const unsure = P.some((i) => DEAD.includes(S[i].state));
     return `<header class="head">
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
       <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
-        ${persons ? `<span class="chip${home.length ? " on" : ""}">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? "Anwesenheit unklar" : "Niemand da"))}</span>` : ""}
+        ${P.length ? `<button class="chip${home.length ? " on" : ""}" data-act="group" data-id="persons">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? "Anwesenheit unklar" : "Niemand da"))}</button>` : ""}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
   }
@@ -606,27 +692,28 @@ class HomePanelApp extends HTMLElement {
   _roomView(r) {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
-    for (const k of Object.keys(KINDS)) {
-      let ids = r.of(k);
+    for (const k of this._detailShow(r.area_id)) {
+      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${roomPicture({ ...r, area_id: r.area_id + "_gross" }, info)}</div>`); continue; }
+      if (k === "clean") { secs.push(clean); continue; }
+      let ids = k === "sensor" ? Object.keys(this._cfg.sensors).filter((i) => S[i] && this._areaOf(i) === r.area_id) : r.of(k);
       // Lautsprecher nur zeigen, wenn etwas laeuft (vermeidet doppelte Eintraege
       // durch Sonos und Music Assistant).
       if (k === "media_player") ids = ids.filter((i) => ["playing", "paused"].includes(S[i].state));
       if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"
-      if (k === "cover" && clean) secs.push(clean);                  // Reinigung direkt nach dem Licht
       if (!ids.length) continue;
       const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : "";
       const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${ico("mdi:palette-outline")}${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids);
-      secs.push(`<section data-key="k-${k}"><h3>${KINDS[k]}${act}</h3>${body}</section>`);
+      secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${body}</section>`);
     }
-    return this._side(r.name, r.temp == null ? "" : `${num(r.temp)}°`, `<div class="hero${info.lit ? " lit" : ""}">${roomPicture({ ...r, area_id: r.area_id + "_gross" }, info)}</div>` +
-      (secs.join("") || `<p class="hint">Keine steuerbaren Geräte in diesem Raum.</p>`), "room-" + r.area_id);
+    return this._side(r.name, [r.temp != null && `${num(r.temp)}°`, r.hum != null && `${num(r.hum, 0)} %`].filter(Boolean).join(", "), secs.join("") || `<p class="hint">Keine steuerbaren Geräte in diesem Raum.</p>`, "room-" + r.area_id);
   }
   _groupView(k) {
+    if (k === "persons") return this._personsView();
     const g = this._groups().find((x) => x[0] === k);
     if (!g) return "";
     if (k === "events") return this._eventsView();
     if (k === "todo") return this._todoView();
-    const ids = [...g[5]].sort((a, b) => (k === "light" || k === "binary_sensor") ? this._isOn(b) - this._isOn(a) : 0);
+    const ids = [...g[5]].sort((a, b) => ["light", "binary_sensor", "motion"].includes(k) ? this._isOn(b) - this._isOn(a) : 0);
     const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
       : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
     return this._side(k === "vacuum" ? "Reinigung" : g[3], "", k === "vacuum" ? ids.map((v) => this._robots().includes(v) ? this._cleanBox(v) : this._list([v], true)).join("") : act + this._list(ids, true), "group-" + k);
@@ -647,54 +734,6 @@ class HomePanelApp extends HTMLElement {
         ${items.length ? `<ul class="rows">${items.map((t) => { const done = t.status === "completed"; return `<li class="row" data-key="ti-${esc(t.uid)}"><button class="who chk${done ? " done" : ""}" role="checkbox" aria-checked="${done}" data-act="tick" data-e="${e}" data-id="${esc(t.uid)}"${can & 4 ? "" : " disabled"}><span class="box">${done ? ico("mdi:check") : ""}</span><span class="tx"><b>${esc(t.summary)}</b>${t.description ? `<small>${esc(t.description)}</small>` : ""}</span></button></li>`; }).join("")}</ul>` : `<p class="hint">Die Liste ist leer.</p>`}</section>`;
     }).join(""), "group-todo");
   }
-  _infoSettings(opt) {               // Kalender, Listen, Bildschirmschoner
-    const c = this._cfg, S = this._hass.states, on = (x) => `class="sw${x ? " on" : ""}" role="switch" aria-checked="${x}"`;
-    const pick = (field, dom, none) => {
-      const ids = Object.keys(S).filter((i) => i.startsWith(dom + "."));
-      return ids.length ? `<div class="form">${ids.map((i) => `<label data-key="${esc(i)}"><span>${esc(S[i].attributes.friendly_name || i)}</span><button ${on(c[field].includes(i))} aria-label="${esc(S[i].attributes.friendly_name || i)}" data-act="inlist" data-k="${field}" data-id="${esc(i)}"><i></i></button></label>`).join("")}</div>` : `<p class="hint">${none}</p>`;
-    };
-    return `<section data-key="set-info"><h3>Kalender</h3>${pick("calendars", "calendar", "In Home Assistant ist noch kein Kalender eingerichtet. Sobald du einen hinzufügst, kannst du ihn hier auswählen.")}
-      <h3>Listen</h3>${pick("todo_lists", "todo", "In Home Assistant gibt es noch keine Liste.")}
-      <h3>Bildschirmschoner</h3><div class="form">
-      <label><span>Einschalten</span><select id="f-saver" data-act="cfg" data-id="saver_minutes">${opt(0, "Nie", c.saver_minutes)}${[1, 2, 3, 5, 10, 15, 30, 60].map((n) => opt(n, `nach ${n} min`, c.saver_minutes)).join("")}</select></label>
-      <div class="seg" role="radiogroup" aria-label="Hintergrundfarbe"><h4>Hintergrund</h4>${Object.entries(SAVER_COLORS).map(([h, n]) => `<button class="sq${c.saver_color === h ? " on" : ""}" role="radio" aria-checked="${c.saver_color === h}" aria-label="${n}" title="${n}" style="background:${h}" data-act="scolor" data-id="${h}"></button>`).join("")}<input type="color" class="sq" id="f-color" aria-label="Eigene Farbe" title="Eigene Farbe" data-act="cfg" data-id="saver_color" value="${esc(c.saver_color)}"></div>
-      ${Object.entries(SAVER_PARTS).map(([k, n]) => `<label data-key="sp-${k}"><span>${n}</span><button ${on(c.saver_show.includes(k))} aria-label="${n} anzeigen" data-act="inlist" data-k="saver_show" data-id="${k}"><i></i></button></label>`).join("")}</div>
-      <button class="wide" data-act="saver">Jetzt ansehen</button></section>`;
-  }
-  _settings() {
-    const c = this._cfg, opt = (v, t, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(t)}</option>`;
-    const weather = Object.keys(this._hass.states).filter((i) => i.startsWith("weather."));
-    const rooms = this._m.allFloors.map((f) => {
-      const rs = this._m.rooms.filter((r) => r.floor_id === f.floor_id);
-      return `<h3>${esc(f.name)}</h3><ul class="rows">${rs.map((r, i) => {
-        const vis = !c.hidden_areas.includes(r.area_id), open = this._edit === r.area_id, e = esc(r.area_id);
-        return `<li class="row set" data-key="x-${e}"><button class="who" data-act="edit" data-id="${e}" aria-expanded="${open}"><span class="ic">${ico(r.icon || "mdi:floor-plan")}</span><span class="tx"><b>${esc(r.name)}</b><small>${r.all.length === 0 && r.empty ? "Keine passenden Geräte" : r.all.length === 1 ? "1 Eintrag" : `${r.all.length} Einträge`}</small></span></button>
-          <span class="ctl"><button class="rb" data-act="up" data-id="${e}" aria-label="${esc(r.name)} nach oben"${i ? "" : " disabled"}>${ico("mdi:arrow-up")}</button>
-          <button class="sw${vis ? " on" : ""}" role="switch" aria-checked="${vis}" aria-label="${esc(r.name)} anzeigen" data-act="hidearea" data-id="${e}"><i></i></button></span>
-          ${open ? `<div class="ents">${r.all.map((id) => {
-            const m = c.hidden_entities.includes(id) ? "aus" : c.locked_entities.includes(id) ? "sperre" : "an";
-            return `<label data-key="m-${esc(id)}"><span>${esc(label(this._hass, id, r))}<small>${KINDS[domainOf(id)]}</small></span><select data-act="mode" data-e="${esc(id)}">${opt("an", "Anzeigen", m)}${opt("sperre", "Nur anzeigen, gesperrt", m)}${opt("aus", "Ausblenden", m)}</select></label>`;
-          }).join("")}</div>` : ""}</li>`;
-      }).join("")}</ul>`;
-    }).join("");
-    return this._side("Einstellungen", "", `<div class="form">
-      <label><span>Titel</span><input id="f-title" data-act="cfg" data-id="title" maxlength="60" value="${esc(c.title)}"></label>
-      <label><span>Farben</span><select id="f-theme" data-act="cfg" data-id="theme">${opt("auto", "Nach Sonnenstand", c.theme)}${opt("hell", "Immer hell", c.theme)}${opt("dunkel", "Immer dunkel", c.theme)}</select></label>
-      <label><span>Wetter</span><select id="f-weather" data-act="cfg" data-id="weather">${opt("", "Automatisch", c.weather)}${weather.map((i) => opt(i, this._hass.states[i].attributes.friendly_name || i, c.weather)).join("")}</select></label>
-      <label><span>Tablet: zurück zur Übersicht</span><select id="f-idle" data-act="cfg" data-id="idle_minutes">${opt(0, "Nie", c.idle_minutes)}${[1, 2, 5, 10].map((n) => opt(n, `nach ${n} min`, c.idle_minutes)).join("")}</select></label>
-      </div>${this._infoSettings(opt)}${this._cleanSettings(opt)}<h3>Räume und Geräte</h3><p class="hint">Neue Räume und Geräte erscheinen automatisch. Raum antippen, um einzelne Geräte zu sperren oder auszublenden.</p>${rooms}`, "settings");
-  }
-  _cleanSettings(opt) {
-    const c = this._cfg, bots = Object.keys(c.clean).filter((v) => this._hass.states[v]);
-    if (!bots.length) return "";
-    const fans = [...new Set(bots.flatMap((v) => this._choices(v, "fan")))];
-    const scripts = Object.keys(this._hass.states).filter((i) => i.startsWith("script."));
-    return `<h3>Reinigung</h3><div class="form">
-      <label><span>Saug-Taste auf den Raumkacheln</span><button class="sw${c.clean_tiles ? " on" : ""}" role="switch" aria-checked="${c.clean_tiles}" aria-label="Saug-Taste auf den Raumkacheln" data-act="ctiles"><i></i></button></label>
-      <label><span>„Raum saugen“: Saugstufe</span><select id="f-qfan" data-act="cfg" data-id="quick_fan">${opt("", "Nicht ändern", c.quick_fan)}${fans.map((f) => opt(f, CLEAN_DE.fan[f] || f, c.quick_fan)).join("")}</select></label>
-      <label><span>„Raum saugen“: Durchgänge</span><select id="f-qpass" data-act="cfg" data-id="quick_passes">${[1, 2, 3].map((n) => opt(n, `${n}-mal`, c.quick_passes)).join("")}</select></label>
-      ${bots.map((v) => `<label data-key="cs-${esc(v)}"><span>${esc(this._hass.states[v].attributes.friendly_name || v)}<small>Nicht starten, solange dieses Skript läuft</small></span><select data-act="cscript" data-e="${esc(v)}">${opt("", "Keines", c.clean_scripts[v] || "")}${scripts.map((i) => opt(i, this._hass.states[i].attributes.friendly_name || i, c.clean_scripts[v])).join("")}</select></label>`).join("")}</div>`;
-  }
   _side(title, note, body, key) {
     return `<div class="side" data-key="${esc(key)}"><div class="bar"><button class="rb" data-act="back" aria-label="Zurück">${ico("mdi:chevron-left")}</button><h2>${esc(title)}</h2><span class="temp">${esc(note)}</span></div><div class="body">${body}</div></div>`;
   }
@@ -702,7 +741,6 @@ class HomePanelApp extends HTMLElement {
     const v = this._view;
     if (v?.type === "room") { const r = this._m.rooms.find((x) => x.area_id === v.id); return r ? this._roomView(r) : ""; }
     if (v?.type === "group") return this._groupView(v.id);
-    if (v?.type === "settings") return this._settings();
     return "";
   }
   _tabletView() {
@@ -732,13 +770,16 @@ class HomePanelApp extends HTMLElement {
     try { await this._hass.callService(domain, service, data, { entity_id: id }); }
     catch (e) { this._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`); }
   }
-  async _save(part) {
+  async _save(part, isUndo) {
+    const old = Object.fromEntries(Object.keys(part).map((k) => [k, this._cfg[k]]));
+    if (!isUndo) this._undo.push(() => this._save(old, true));
+    this._cfg = { ...this._cfg, ...part }; this._queue();   // sofort zeigen, HA bestaetigt gleich danach
     try { await this._hass.callWS({ type: "home_panel/config/save", config: part }); }
-    catch (e) { this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
+    catch (e) { this._cfg = { ...this._cfg, ...old }; if (!isUndo) this._undo.pop(); this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
   }
   _back() { if (this._confirm) this._confirm = null; else this._view = null; this._queue(); }
   _show(type, id) { this._view = { type, id }; this._queue();
-    requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".side .body"); if (b) b.scrollTop = 0; })); }
+    requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".side .body, .phone .sbody, .tablet .spage"); if (b) b.scrollTop = 0; })); }
   _click(ev) {
     if (ev.target.closest("#saver")) { this._setSaver(false); return this._resetIdle(); }   // Antippen weckt nur auf
     const b = ev.target.closest("button[data-act]");
@@ -749,10 +790,12 @@ class HomePanelApp extends HTMLElement {
       const a = s.attributes, st = a.target_temp_step || .5;
       this._call("climate", "set_temperature", e, { temperature: Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, a.temperature + d * st)) });
     };
+    if (SETTINGS.click(this, act, b.dataset)) return;
     switch (act) {
       case "room": return this._show("room", id);
       case "group": return this._show("group", id);
-      case "settings": return this._show("settings");
+      case "settings": this._undo = []; return this._show("settings", "");
+      case "roomcover": { const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("cover")); return ids.length && this._call("cover", b.dataset.v, ids); }
       case "back": return this._back();
       case "floor": this._floor = id; if (this._view?.type === "room") this._view = null; return this._queue();
       case "tab": this._tab = id; this._view = null; return this._queue();
@@ -762,12 +805,12 @@ class HomePanelApp extends HTMLElement {
         return this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: e } }));
       case "toggle": return this._call("light", on ? "turn_off" : "turn_on", e);
       case "roomlight": {
-        const ids = lights(this._m.rooms.find((r) => r.area_id === id).of("light")), any = ids.some((i) => this._isOn(i));
+        const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("light")), any = ids.some((i) => this._isOn(i));
         return ids.length && this._call("light", any ? "turn_off" : "turn_on", any ? ids.filter((i) => this._isOn(i)) : ids);
       }
-      case "alloff": { const ids = lights(this._m.visible.flatMap((r) => r.of("light"))).filter((i) => this._isOn(i)); return ids.length && this._call("light", "turn_off", ids); }
+      case "alloff": { const ids = lights(this._m.visible.flatMap((r) => r.loud("light"))).filter((i) => this._isOn(i)); return ids.length && this._call("light", "turn_off", ids); }
       case "allcover": {
-        const ids = lights(this._m.visible.flatMap((r) => r.of("cover")));
+        const ids = lights(this._m.visible.flatMap((r) => r.loud("cover")));
         return this._ask(id === "open_cover" ? "Alles öffnen?" : "Alles schließen?", id === "open_cover" ? "Öffnen" : "Schließen", () => this._call("cover", id, ids));
       }
       // Ausschalten einer Steckdose immer mit Rueckfrage (Tablet, Netzwerk, Geraete!)
@@ -785,7 +828,6 @@ class HomePanelApp extends HTMLElement {
       case "v-home": return this._call("vacuum", "return_to_base", e);
       case "lock": return this._call("lock", "lock", e);
       case "saver": return this._setSaver(true);
-      case "scolor": return this._save({ saver_color: id });
       case "inlist": { const k = b.dataset.k, x = this._cfg[k]; return this._save({ [k]: x.includes(id) ? x.filter((i) => i !== id) : [...x, id] }); }
       case "tick": { const t = this._todos[e]?.find((i) => i.uid === id); return t && this._call("todo", "update_item", e, { item: id, status: t.status === "completed" ? "needs_action" : "completed" }); }
       case "quick": return this._quick(e, id);
@@ -793,23 +835,16 @@ class HomePanelApp extends HTMLElement {
       case "copt": this._optOf(e, id)[b.dataset.k] = b.dataset.k === "passes" ? Number(b.dataset.v) : b.dataset.v; return this._queue();
       case "carea": { const o = this._optOf(e, id), x = b.dataset.v; o.areas = o.areas.includes(x) ? o.areas.filter((i) => i !== x) : [...o.areas, x]; return this._queue(); }
       case "cstart": { const o = this._optOf(e, id); return this._startClean(e, o.areas, o); }
-      case "ctiles": return this._save({ clean_tiles: !this._cfg.clean_tiles });
       case "yes": { const f = this._confirm?.run; this._confirm = null; this._queue(); return f?.(); }
       case "no": this._confirm = null; return this._queue();
-      case "edit": this._edit = this._edit === id ? null : id; return this._queue();
-      case "hidearea": { const x = this._cfg.hidden_areas; return this._save({ hidden_areas: x.includes(id) ? x.filter((i) => i !== id) : [...x, id] }); }
-      case "up": {                   // mit dem Raum darueber (gleiche Etage) tauschen
-        const me = this._m.rooms.find((r) => r.area_id === id), same = this._m.rooms.filter((r) => r.floor_id === me.floor_id);
-        const prev = same[same.indexOf(me) - 1]; if (!prev) return;
-        const o = this._m.rooms.map((r) => r.area_id), i = o.indexOf(id), j = o.indexOf(prev.area_id);
-        [o[i], o[j]] = [o[j], o[i]]; return this._save({ area_order: o });
-      }
     }
   }
   _ask(text, yes, run) { this._confirm = { text, yes, run }; this._queue();
     requestAnimationFrame(() => requestAnimationFrame(() => this.shadowRoot.querySelector('.ask [data-act="no"]')?.focus())); }
   _input(ev) {                       // Regler beim Ziehen nur optisch mitfuehren
-    const t = ev.target; if (t.type !== "range") return;
+    const t = ev.target;
+    if (t.dataset.flt) { this._flt = { ...this._flt, [t.dataset.flt]: t.value }; return this._queue(); }   // Suche in Listen
+    if (t.type !== "range") return;
     t._hold = Date.now() + 60000; t.style.setProperty("--v", t.value + "%"); this._resetIdle();
   }
   _change(ev) {
@@ -820,6 +855,7 @@ class HomePanelApp extends HTMLElement {
       if (act === "pos") return this._call("cover", "set_cover_position", e, { position: v });
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
+    if (SETTINGS.change(this, act, t.dataset, t.value)) return;
     if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes"].includes(id) ? v : t.value.trim() });
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
@@ -827,9 +863,10 @@ class HomePanelApp extends HTMLElement {
     }
     if (act === "mode") {
       const w = (k) => this._cfg[k].filter((i) => i !== e);
-      const hidden = w("hidden_entities"), locked = w("locked_entities");
+      const hidden = w("hidden_entities"), locked = w("locked_entities"), quiet = w("quiet_entities");
+      if (t.value === "raum") quiet.push(e);
       if (t.value === "aus") hidden.push(e); if (t.value === "sperre") locked.push(e);
-      return this._save({ hidden_entities: hidden, locked_entities: locked });
+      return this._save({ hidden_entities: hidden, locked_entities: locked, quiet_entities: quiet });
     }
   }
 }
@@ -870,15 +907,16 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
 svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+.temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
-.lamp{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);color:var(--mut)}.lamp.on{background:#f7c04f;color:#3a2900}
-.lamp.vac{top:62px}.lamp.vac.solo{top:10px}.lamp.run{background:var(--acc);color:var(--card)}.bot{animation:bot 5s ease-in-out infinite alternate}@keyframes bot{to{transform:translate(-26px,15px)}}
+.btns{position:absolute;top:10px;right:10px;display:grid;gap:8px}.phone .btns{gap:2px}.lamp{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);color:var(--mut)}.lamp.on{background:#f7c04f;color:#3a2900}
+.lamp.run{background:var(--acc);color:var(--card)}.bot{animation:bot 5s ease-in-out infinite alternate}@keyframes bot{to{transform:translate(-26px,15px)}}
 /* Reinigung */
 .clean{display:grid;gap:10px;padding:4px 0 12px}.clean+.clean{border-top:1px solid var(--line);padding-top:14px}.clean .wide{margin:0}.wide.go{background:var(--acc);color:var(--card)}.wide.go:disabled{background:var(--line);color:var(--mut);opacity:1}
 .seg{display:flex;flex-wrap:wrap;gap:8px}h4{flex-basis:100%;margin:4px 0 0;font-size:14px;font-weight:600;color:var(--mut)}.opt{min-height:44px;padding:0 15px;border-radius:22px;background:var(--bg2);font-weight:600}.opt.on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}
 .warn{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--warnc)}.now{display:flex;justify-content:space-between;gap:10px}.bar2{height:10px;border-radius:5px;background:var(--bg2);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--acc)}
 /* Statuskarten */
-.cards{display:grid;gap:12px}.card{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;background:var(--card);box-shadow:var(--sh)}.tx{flex:1;overflow:hidden}.tx b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cards{display:grid;gap:12px}.tablet aside .cards{max-height:calc(100% + 36px);overflow-y:auto;margin:-10px -16px;padding:10px 16px 28px}.card{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;background:var(--card);box-shadow:var(--sh)}.tx{flex:1;overflow:hidden}.tx b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ic{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--bg2);color:var(--mut);flex:none}.on>.ic,.on>.who .ic{background:var(--on);color:var(--on-ink)}
 /* Raum, Liste, Einstellungen */

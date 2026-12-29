@@ -28,6 +28,13 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Lautsprecher und Fernseher erscheinen nur, solange etwas läuft oder pausiert ist.
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
+## Was außerhalb des Panels geändert wird
+Zwei Einstellungen speichert Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:
+- Geräte zur Anwesenheitserkennung (an der Person)
+- Sensoren für Raumtemperatur und Luftfeuchte (am Bereich)
+
+Alles andere liegt in `.storage/home_panel.config`.
+
 ## Reinigung
 - Voraussetzung: Beim Saugroboter sind in Home Assistant die Kartenräume den Bereichen zugeordnet.
 - Der Ablauf läuft in Home Assistant (`cleaning.py`), nicht im Browser.
@@ -47,4 +54,5 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 | `cleaning.py` | Raumreinigung |
 | `config_flow.py` | Einrichtung über die Oberfläche |
 | `const.py` | Adressen, Startwerte, Version |
-| `frontend/home-panel.js` | gesamte Oberfläche |
+| `frontend/home-panel.js` | Oberfläche: Räume, Reinigung, Termine, Bildschirmschoner |
+| `frontend/settings.js` | Einstellungsseite |

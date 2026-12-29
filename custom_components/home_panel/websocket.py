@@ -22,6 +22,9 @@ from .const import DEFAULT_CONFIG, DOMAIN, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
+_KEYS = vol.All([vol.All(str, vol.Length(max=30))], vol.Length(max=40))
+_DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
+
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -40,7 +43,26 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("saver_show"): [
             vol.In(["clock", "date", "weather", "events", "todo"])
         ],
-        vol.Optional("clean_tiles"): bool,
+        vol.Optional("tile_show"): _KEYS,
+        vol.Optional("detail_show"): _KEYS,
+        vol.Optional("cards"): _KEYS,
+        vol.Optional("rooms"): {
+            str: {vol.Optional("tile"): _KEYS, vol.Optional("detail"): _KEYS}
+        },
+        vol.Optional("sensors"): {str: vol.In(["raum", "kachel"])},
+        vol.Optional("quiet_entities"): _IDS,
+        vol.Optional("hidden_persons"): _IDS,
+        vol.Optional("absences"): vol.All(
+            [
+                {
+                    vol.Required("person"): str,
+                    vol.Required("from"): _DAY,
+                    vol.Required("to"): _DAY,
+                    vol.Optional("text", default=""): vol.All(str, vol.Length(max=60)),
+                }
+            ],
+            vol.Length(max=100),
+        ),
         vol.Optional("quick_fan"): vol.All(str, vol.Length(max=40)),
         vol.Optional("quick_passes"): vol.All(int, vol.Range(min=1, max=3)),
         vol.Optional("clean_scripts"): {str: str},

@@ -1,0 +1,184 @@
+/* ============================================================================
+ * Home-Panel - Einstellungsseite (ganzer Bildschirm)
+ * Aufbau wie ein Verzeichnis: NAV = Gruppen links, PAGES = Inhalt der Seiten.
+ * Unterseiten haben einen Pfad mit Schraegstrich, z. B. "raeume/buro".
+ * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
+ * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
+ * ========================================================================== */
+export const TILE_INFO = { picture: "Raumbild", temp: "Temperatur", humidity: "Luftfeuchte", motion: "Bewegung und Präsenz", lights: "Licht",
+  covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte" };
+export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Raum saugen", b_cover: "Beschattung öffnen und schließen" };
+export const DETAIL = { picture: "Raumbild", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
+  binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
+export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
+  vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
+
+export function makeSettings(H) {
+  const { esc, ico, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION } = H;
+  const name = (a, id) => a._hass.states[id]?.attributes.friendly_name || id;
+  const ids = (a, dom) => Object.keys(a._hass.states).filter((i) => i.startsWith(dom + ".")).sort((x, y) => name(a, x).localeCompare(name(a, y), "de"));
+
+  /* ---- Bausteine ---- */
+  const grp = (title, body, hint) => `<section class="sg" data-key="${esc("sg-" + (title || hint || ""))}">${title ? `<h3>${esc(title)}</h3>` : ""}${body ? `<div class="box2">${body}</div>` : ""}${hint ? `<p class="hint">${hint}</p>` : ""}</section>`;
+  const text = (t, sub) => `<span class="tx"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`;
+  const toggle = (t, sub, on, data, off) => `<div class="sr" data-key="${esc(data + t)}">${text(t, sub)}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${esc(t)}" ${data}${off ? " disabled" : ""}><i></i></button></div>`;
+  const opts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur ?? "") ? " selected" : ""}>${esc(t)}</option>`).join("");
+  const select = (t, sub, id, list, cur, data) => `<label class="sr" data-key="${esc(id)}">${text(t, sub)}<select id="${esc(id)}" ${data}>${opts(list, cur)}</select></label>`;
+  const link = (icon, t, sub, value, path) => `<button class="sr go2" data-key="${esc("go-" + path)}" data-act="spage" data-id="${esc(path)}"><span class="ic">${ico(icon)}</span>${text(t, sub)}<span class="val">${esc(value || "")}</span>${ico("mdi:chevron-right")}</button>`;
+  const cfg = (id) => `data-act="cfg" data-id="${id}"`;
+  const inList = (field, id) => `data-act="inlist" data-k="${field}" data-id="${esc(id)}"`;
+  const filterBox = (a, key, n) => n > 10 ? `<div class="sr"><input class="flt" id="flt-${esc(key)}" type="search" data-flt="${esc(key)}" placeholder="Suchen" aria-label="Suchen" value="${esc(a._flt?.[key] || "")}"></div>` : "";
+  const match = (a, key, s) => s.toLowerCase().includes((a._flt?.[key] || "").toLowerCase());
+  // Liste mit Reihenfolge: erst die sichtbaren (sortierbar), dann die ausgeblendeten
+  const ordered = (all, cur, scope) => [...cur.filter((k) => all[k]), ...Object.keys(all).filter((k) => !cur.includes(k))].map((k) => {
+    const i = cur.indexOf(k), on = i >= 0, d = `data-k="${esc(scope)}" data-id="${k}"`;
+    return `<div class="sr" data-key="o-${k}">${text(all[k])}${on ? `<button class="rb" data-act="smove" ${d} data-v="-1" aria-label="${esc(all[k])} nach oben"${i ? "" : " disabled"}>${ico("mdi:arrow-up")}</button><button class="rb" data-act="smove" ${d} data-v="1" aria-label="${esc(all[k])} nach unten"${i < cur.length - 1 ? "" : " disabled"}>${ico("mdi:arrow-down")}</button>` : ""}
+      <button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(all[k])}" data-act="sset" ${d}><i></i></button></div>`;
+  }).join("");
+  const flags = (all, cur, scope) => Object.entries(all).map(([k, t]) => toggle(t, "", cur.includes(k), `data-act="sset" data-k="${esc(scope)}" data-id="${k}"`)).join("");
+  const TILE_NOTE = "Angezeigt wird nur, was es im jeweiligen Raum gibt.";
+
+  /* ---- Navigation ---- */
+  const NAV = [
+    ["Anzeige", [["allgemein", "mdi:tune-variant", "Allgemein", (a) => a._cfg.title], ["aussehen", "mdi:theme-light-dark", "Farben", (a) => ({ auto: "Nach Sonnenstand", hell: "Hell", dunkel: "Dunkel" }[a._cfg.theme])],
+      ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"], ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`]]],
+    ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["kacheln", "mdi:view-grid-outline", "Raumkacheln"], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
+      ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
+    ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
+    ["System", [["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
+  ];
+
+  /* ---- Seiten ---- */
+  const PAGES = {
+    allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
+      select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
+      select("Zurück zur Übersicht", "Nur Tablet und PC, wenn niemand tippt", "f-idle", [[0, "Nie"], ...[1, 2, 5, 10].map((n) => [n, `nach ${n} min`])], a._cfg.idle_minutes, cfg("idle_minutes")))],
+
+    aussehen: (a) => ["Farben", "", grp("", `<div class="sr col" role="radiogroup" aria-label="Farben">${[["auto", "Nach Sonnenstand", "Tagsüber hell, nachts dunkel"], ["hell", "Immer hell", ""], ["dunkel", "Immer dunkel", ""]].map(([v, t, s]) =>
+      `<button class="radio${a._cfg.theme === v ? " on" : ""}" role="radio" aria-checked="${a._cfg.theme === v}" data-act="sval" data-k="theme" data-v="${v}"><i></i>${text(t, s)}</button>`).join("")}</div>`)],
+
+    schoner: (a) => { const c = a._cfg; return ["Bildschirmschoner", "Erscheint auf Tablet und PC, nicht auf dem iPhone. Antippen weckt nur auf.",
+      grp("", select("Einschalten", "", "f-saver", [[0, "Nie"], ...[1, 2, 3, 5, 10, 15, 30, 60].map((n) => [n, `nach ${n} min`])], c.saver_minutes, cfg("saver_minutes")) +
+        `<div class="sr col">${text("Hintergrund", "Die Schriftfarbe passt sich an")}<div class="seg" role="radiogroup" aria-label="Hintergrundfarbe">${Object.entries(SAVER_COLORS).map(([h, n]) => `<button class="sq${c.saver_color === h ? " on" : ""}" role="radio" aria-checked="${c.saver_color === h}" aria-label="${n}" title="${n}" style="background:${h}" data-act="sval" data-k="saver_color" data-v="${h}"></button>`).join("")}<input type="color" class="sq" id="f-color" aria-label="Eigene Farbe" title="Eigene Farbe" ${cfg("saver_color")} value="${esc(c.saver_color)}"></div></div>`) +
+      grp("Inhalte", Object.entries(SAVER_PARTS).map(([k, n]) => toggle(n, "", c.saver_show.includes(k), inList("saver_show", k))).join("")) +
+      `<button class="wide" data-act="saver">Jetzt ansehen</button>`]; },
+
+    status: (a) => ["Statuskarten", "Die Karten neben den Räumen, auf dem iPhone unter „Status“. Karten ohne passende Geräte erscheinen nicht.", grp("", ordered(CARDS, a._cfg.cards, "cards"))],
+
+    raeume: (a) => ["Räume und Geräte", "Reihenfolge und Sichtbarkeit. Einen Raum antippen, um ihn genauer einzustellen.", a._m.allFloors.map((f) => {
+      const rs = a._m.rooms.filter((r) => r.floor_id === f.floor_id);
+      return rs.length ? grp(f.name, rs.map((r, i) => { const vis = !a._cfg.hidden_areas.includes(r.area_id), e = esc(r.area_id), own = a._cfg.rooms[r.area_id];
+        return `<div class="sr" data-key="x-${e}"><button class="who" data-act="spage" data-id="raeume/${e}"><span class="ic">${ico(r.icon || "mdi:floor-plan")}</span>${text(r.name, r.empty ? "Keine passenden Geräte" : [`${r.all.length} ${r.all.length === 1 ? "Eintrag" : "Einträge"}`, own?.tile || own?.detail ? "eigene Ansicht" : ""].filter(Boolean).join(", "))}</button>
+          <button class="rb" data-act="amove" data-id="${e}" data-v="-1" aria-label="${esc(r.name)} nach oben"${i ? "" : " disabled"}>${ico("mdi:arrow-up")}</button><button class="rb" data-act="amove" data-id="${e}" data-v="1" aria-label="${esc(r.name)} nach unten"${i < rs.length - 1 ? "" : " disabled"}>${ico("mdi:arrow-down")}</button>
+          <button class="sw${vis ? " on" : ""}" role="switch" aria-checked="${vis}" aria-label="${esc(r.name)} anzeigen" data-act="inlist" data-k="hidden_areas" data-id="${e}"><i></i></button></div>`; }).join("")) : "";
+    }).join("") + grp("", "", "Neue Räume und Geräte aus Home Assistant erscheinen automatisch. Bereiche ohne Etage werden nicht angezeigt.")],
+
+    kacheln: (a) => ["Raumkacheln", `Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
+    detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show"))],
+
+    personen: (a) => { const S = a._hass.states, P = ids(a, "person"), today = H.isoDay(new Date()), abs = a._cfg.absences;
+      return ["Personen und Anwesenheit", "Wer im Panel erscheint und welche Geräte die Anwesenheit erkennen.",
+        grp("Personen", P.map((p) => link("mdi:account", name(a, p), (S[p].attributes.device_trackers || []).map((t) => name(a, t)).join(", ") || "Kein Gerät zugeordnet", a._cfg.hidden_persons.includes(p) ? "Ausgeblendet" : a._presence(p), "personen/" + p)).join("") || "", P.length ? "" : "In Home Assistant ist noch keine Person angelegt.") +
+        grp("Geplante Abwesenheiten", abs.map((x, i) => `<div class="sr${x.to < today ? " past" : ""}" data-key="ab-${i}-${esc(x.person + x.from)}">${text(`${name(a, x.person)}${x.text ? `, ${x.text}` : ""}`, `${H.dayText(x.from)} bis ${H.dayText(x.to)}${x.to < today ? ", vorbei" : ""}`)}<button class="rb" data-act="absdel" data-id="${i}" aria-label="Abwesenheit löschen">${ico("mdi:delete-outline")}</button></div>`).join("") +
+          (P.length ? `<form class="abs" data-form="absence"><label>Person<select name="person" id="ab-p">${opts(P.map((p) => [p, name(a, p)]), P[0])}</select></label><label>Von<input type="date" name="from" id="ab-f" required value=""></label><label>Bis<input type="date" name="to" id="ab-t" required value=""></label><label>Anlass<input name="text" id="ab-x" maxlength="60" placeholder="z. B. Urlaub" autocomplete="off" value=""></label><button class="wide go">Abwesenheit eintragen</button></form>` : ""),
+          "Wird bei den Personen angezeigt. Automationen in Home Assistant ändern sich dadurch nicht.")]; },
+    reinigung: (a) => { const c = a._cfg, bots = Object.keys(c.clean).filter((v) => a._hass.states[v]);
+      if (!bots.length) return ["Reinigung", "", grp("", "", "Kein Saugroboter mit Raumzuordnung gefunden. Ordne in Home Assistant beim Roboter die Kartenräume deinen Bereichen zu.")];
+      const fans = [...new Set(bots.flatMap((v) => a._choices(v, "fan")))], scripts = ids(a, "script").map((i) => [i, name(a, i)]);
+      return ["Reinigung", "", grp("Schnelltaste „Raum saugen“", select("Saugstufe", "", "f-qfan", [["", "Nicht ändern"], ...fans.map((f) => [f, CLEAN_DE.fan[f] || f])], c.quick_fan, cfg("quick_fan")) + select("Durchgänge", "", "f-qpass", [1, 2, 3].map((n) => [n, `${n}-mal`]), c.quick_passes, cfg("quick_passes")), "Ob die Taste auf den Kacheln erscheint, stellst du unter „Raumkacheln“ ein.") +
+        grp("Nicht starten, solange ein Skript läuft", bots.map((v) => select(name(a, v), "", "cs-" + v, [["", "Kein Skript"], ...scripts], c.clean_scripts[v], `data-act="cscript" data-e="${esc(v)}"`)).join(""), "Verhindert, dass sich Panel und eigene Reinigungsskripte in die Quere kommen.")]; },
+
+    kalender: (a) => { const l = ids(a, "calendar"); return ["Kalender", "Termine der nächsten 14 Tage aus den gewählten Kalendern.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), l.length ? "" : "In Home Assistant ist noch kein Kalender eingerichtet.") + `<button class="wide" data-act="hago" data-id="/config/integrations/dashboard">Integrationen in Home Assistant öffnen</button>`]; },
+    listen: (a) => { const l = ids(a, "todo"); return ["Listen", "Zum Beispiel deine Einkaufsliste. Einträge lassen sich im Panel abhaken und hinzufügen.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), l.length ? "" : "In Home Assistant gibt es noch keine Liste.")]; },
+
+    info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return ["Über Home-Panel", "", grp("", row("Version", VERSION) + row("Home Assistant", a._hass.config?.version || "Unbekannt") + row("Räume im Panel", a._m.visible.length) + row("Geräte im Panel", a._m.visible.reduce((n, r) => n + r.all.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
+      grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>`]; },
+  };
+
+  function roomPage(a, id) {
+    const r = a._m.rooms.find((x) => x.area_id === id); if (!r) return null;
+    const c = a._cfg, S = a._hass.states, own = c.rooms[id] || {}, admin = `data-act="aset" data-id="${esc(id)}"`;
+    const inRoom = Object.keys(S).filter((i) => /^(sensor|binary_sensor)\./.test(i) && a._areaOf(i) === id && !a._hass.entities[i]?.hidden && !kindOf(a._hass, i));
+    const by = (cls) => [["", "Automatisch"], ...Object.keys(S).filter((i) => i.startsWith("sensor.") && S[i].attributes.device_class === cls && a._areaOf(i) === id).map((i) => [i, label(a._hass, i, r)])];
+    const extra = inRoom.filter((i) => !a._hass.entities[i]?.entity_category || c.sensors[i]).sort((x, y) => !!c.sensors[y] - !!c.sensors[x] || label(a._hass, x, r).localeCompare(label(a._hass, y, r), "de"));
+    const modeOf = (i) => c.hidden_entities.includes(i) ? "aus" : c.locked_entities.includes(i) ? "sperre" : c.quiet_entities.includes(i) ? "raum" : "an";
+    const view = (key, title, all, std) => grp(title, `<div class="sr">${text("Eigene Auswahl für diesen Raum", own[key] ? "" : "Aus: es gilt die allgemeine Einstellung")}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${title}: eigene Auswahl" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
+      (own[key] ? (key === "tile" ? flags(all, own[key], `rooms/${id}/${key}`) : ordered(all, own[key], `rooms/${id}/${key}`)) : ""));
+    return [r.name, "", grp("", toggle("Raum anzeigen", "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
+        select("Temperatur", r.temp == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.temp)}°`, "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
+        select("Luftfeuchte", r.hum == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.hum, 0)} %`, "ah-" + id, by("humidity"), r.humidity_entity_id, admin + ' data-k="humidity_entity_id"'), "Die Sensoren für Temperatur und Luftfeuchte werden beim Bereich in Home Assistant gespeichert.") +
+      view("tile", "Kachel", { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", "Raumansicht", DETAIL) +
+      (r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, praktisch zum Beispiel für Zimmertüren.") : "") +
+      (extra.length ? grp("Zusätzliche Werte", filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), a._value(i), "s-" + i, [["", "Nicht anzeigen"], ["raum", "In der Raumansicht"], ["kachel", "Raumansicht und Kachel"]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join("")) : "")];
+  }
+
+  function personPage(a, id) {
+    const s = a._hass.states[id]; if (!s) return null;
+    const S = a._hass.states, mine = s.attributes.device_trackers || [], src = { gps: "GPS", router: "Netzwerk", bluetooth: "Bluetooth", bluetooth_le: "Bluetooth" };
+    const row = (t) => toggle(name(a, t), [src[S[t]?.attributes.source_type], !S[t] ? "Nicht vorhanden" : DEAD.includes(S[t].state) ? "liefert gerade keinen Ort" : a._place(S[t].state)].filter(Boolean).join(", "), mine.includes(t), `data-act="track" data-e="${esc(id)}" data-id="${esc(t)}"`, s.attributes.editable === false);
+    const rest = ids(a, "device_tracker").filter((t) => !mine.includes(t));
+    return [name(a, id), `Zurzeit: ${a._presence(id)}`, grp("", toggle("Im Panel anzeigen", "", !a._cfg.hidden_persons.includes(id), inList("hidden_persons", id))) +
+      grp("Erkennt die Anwesenheit", mine.map(row).join(""), mine.length ? "" : "Noch kein Gerät. Ohne Gerät bleibt der Ort unbekannt.") +
+      (s.attributes.editable === false ? grp("", "", "Diese Person ist in der Datei configuration.yaml festgelegt und lässt sich nur dort ändern.") : grp("Weitere Geräte", filterBox(a, "trk", rest.length) + rest.filter((t) => match(a, "trk", name(a, t))).map(row).join(""), "Die Zuordnung gilt für ganz Home Assistant, also auch für deine Automationen. Am besten eignet sich das Handy: GPS erkennt es unterwegs, ein Netzwerk-Gerät zusätzlich im WLAN. Geräte, die immer zu Hause sind, bitte nicht wählen.")) +
+      `<button class="wide" data-act="hago" data-id="/config/person">Personen in Home Assistant öffnen</button>`];
+  }
+
+  /* ---- Ganze Seite ---- */
+  function view(a) {
+    const path = a._view.id || "", [root, sub] = path.split("/"), cur = path || (a._phone ? "" : "allgemein"), top = cur.split("/")[0];
+    let page = null;
+    if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (cur) page = PAGES[cur]?.(a);
+    const parent = sub ? NAV.flatMap((g) => g[1]).find((n) => n[0] === root)?.[2] : a._phone && path ? "Einstellungen" : "";
+    const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}<p class="hint">Gilt für alle Geräte mit Home-Panel.</p></nav>`;
+    return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? "Zurück" : "Einstellungen schließen"}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : "Einstellungen"}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}Rückgängig</button>` : ""}</header>
+      <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${parent ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent)}</button>` : ""}<h2>${esc(page[0])}</h2>` : ""}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${page[2]}</main>` : ""}</div></div>`;
+  }
+
+  /* ---- Bedienung; true = erledigt ---- */
+  const getScope = (a, k) => { const p = k.split("/"); return p.length === 3 ? a._cfg.rooms[p[1]]?.[p[2]] || [] : a._cfg[k]; };
+  const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
+  function click(a, act, d) {
+    const { id, k, e, v } = d;
+    switch (act) {
+      case "spage": a._flt = {}; a._show("settings", id); return true;
+      case "sback": a._flt = {}; a._show("settings", (a._view.id || "").includes("/") ? a._view.id.split("/")[0] : ""); return true;
+      case "sval": a._save({ [k]: v }); return true;
+      case "sset": { const x = getScope(a, k); setScope(a, k, x.includes(id) ? x.filter((i) => i !== id) : [...x, id]); return true; }
+      case "smove": { const x = [...getScope(a, k)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; setScope(a, k, x); } return true; }
+      case "sown": { const r = { ...a._cfg.rooms }, o = { ...r[id] }; if (o[k]) delete o[k]; else o[k] = [...a._cfg[k + "_show"]]; if (Object.keys(o).length) r[id] = o; else delete r[id]; a._save({ rooms: r }); return true; }
+      case "amove": { const me = a._m.rooms.find((r) => r.area_id === id), same = a._m.rooms.filter((r) => r.floor_id === me.floor_id), other = same[same.indexOf(me) + Number(v)]; if (!other) return true;
+        const o = a._m.rooms.map((r) => r.area_id), i = o.indexOf(id), j = o.indexOf(other.area_id); [o[i], o[j]] = [o[j], o[i]]; a._save({ area_order: o }); return true; }
+      case "track": { const p = a._hass.states[e], old = [...(p.attributes.device_trackers || [])]; a._setTrackers(e, old.includes(id) ? old.filter((t) => t !== id) : [...old, id], old); return true; }
+      case "absdel": a._save({ absences: a._cfg.absences.filter((_, i) => i !== Number(id)) }); return true;
+      case "undo": a._undoLast(); return true;
+      case "sreset": a._ask("Alle Einstellungen des Panels zurücksetzen?", "Zurücksetzen", () => { const { clean, ...all } = H.DEFAULTS; a._save(all); }); return true;
+      case "hago": history.pushState(null, "", id); a.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true, detail: { replace: false } })); return true;
+    }
+    return false;
+  }
+  function change(a, act, d, value) {
+    if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
+    if (act === "aset") { a._setArea(d.id, d.k, value || null); return true; }
+    return false;
+  }
+  function submit(a, form) {
+    if (form.dataset.form !== "absence") return false;
+    const f = form.elements, x = { person: f.person.value, from: f.from.value, to: f.to.value, text: f.text.value.trim() };
+    if (!x.from || !x.to) a._say("Bitte Anfang und Ende wählen");
+    else if (x.to < x.from) a._say("Das Ende liegt vor dem Anfang");
+    else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
+    return true;
+  }
+  return { view, click, change, submit };
+}
+
+export const SETTINGS_CSS = `
+.sets{grid-column:1/-1;height:100%;min-height:0;display:flex;flex-direction:column}.shead{display:flex;align-items:center;gap:14px;padding:22px 26px 14px}.shead h1{flex:1;font-size:32px}.sbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr)}
+.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
+.sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
+.sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
+.sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}
+.radio{display:flex;align-items:center;gap:14px;min-height:52px;width:100%}.radio i{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);flex:none}.radio.on i{border:8px solid var(--acc)}.past{opacity:.55}.spage>.wide{background:var(--card);box-shadow:var(--sh);margin-bottom:22px}
+.abs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border-top:1px solid var(--line)}.abs:first-child{border:0}.abs label{display:grid;gap:4px;font-size:15px;color:var(--mut)}.abs input,.abs select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}.abs .wide{grid-column:1/-1;margin:4px 0 0}
+.phone .sbody{display:block;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}.phone .shead{padding:calc(14px + env(safe-area-inset-top)) 16px 10px}.phone .shead h1{font-size:25px;overflow:hidden;text-overflow:ellipsis}.phone .sr{gap:8px;padding-inline:14px}.phone .spage .who .ic{display:none}.phone .spage .sr .rb{width:40px}.phone .snav,.phone .spage{overflow:visible;padding:4px 16px 30px}
+`;

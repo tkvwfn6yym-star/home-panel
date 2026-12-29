@@ -1,5 +1,15 @@
 # Verlaufsprotokoll
 
+## 0.4.0 (29.12.2026)
+- Neu: Einstellungen als ganze Seite, nach Themen gruppiert, mit Unterseiten und „Rückgängig“.
+- Neu: Personen und Anwesenheit: Personen ein- und ausblenden, Geräte zur Erkennung zuordnen (gilt für ganz Home Assistant), geplante Abwesenheiten eintragen.
+- Neu: Bewegungs- und Präsenzmelder in Kachel, Raumbild, Raumansicht und als Statuskarte.
+- Neu: Inhalte von Kachel und Raumansicht wählbar, allgemein und je Raum; Reihenfolge der Bereiche und Statuskarten änderbar.
+- Neu: zusätzliche Werte je Raum (z. B. CO2), Luftfeuchte, Sensor für die Raumtemperatur, Schnelltaste für die Beschattung.
+- Neu: Geräte auf „Nur in der Raumansicht“ stellen, z. B. Zimmertüren.
+- Geändert: Die Oberfläche besteht jetzt aus `home-panel.js` und `settings.js`.
+- Test ergänzt: Versionsnummern in Python, Manifest und JavaScript müssen übereinstimmen.
+
 ## 0.3.0 (29.12.2026)
 - Neu: Bildschirmschoner (Tablet und PC) mit einstellbarer Zeit, wählbarer Hintergrundfarbe und wählbaren Inhalten: Uhrzeit, Datum, Wetter, Termine, Einkaufsliste. Antippen weckt auf, ohne etwas zu schalten.
 - Neu: Kalender und Listen in den Einstellungen auswählbar, auch mehrere.

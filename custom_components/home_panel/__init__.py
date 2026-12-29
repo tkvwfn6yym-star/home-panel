@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .cleaning import CleaningManager
 from .const import (
+    DEFAULT_CONFIG,
     DOMAIN,
     PANELS,
     STORAGE_KEY,
@@ -31,9 +32,13 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Einmal je HA-Start: Einstellungen laden, Dateien und Befehle anmelden."""
     store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+    saved = await store.async_load() or {}
+    # Bis 0.3.0 gab es fuer die Saug-Taste einen eigenen Schalter
+    if saved.pop("clean_tiles", True) is False and "tile_show" not in saved:
+        saved["tile_show"] = [k for k in DEFAULT_CONFIG["tile_show"] if k != "b_clean"]
     hass.data[DOMAIN] = {
         "store": store,
-        "config": await store.async_load() or {},
+        "config": saved,
         "cleaning": CleaningManager(hass),
     }
 
