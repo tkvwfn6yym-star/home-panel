@@ -116,10 +116,14 @@ class CleaningManager:
                 found[key] = entry.entity_id
             elif entry.domain == "sensor" and entry.original_device_class == "battery":
                 found["battery"] = entry.entity_id
-        # Die Station ist bei Roborock ein eigenes Geraet "hinter" dem Roboter
+        # Die Station ist bei Roborock ein eigenes Geraet. Verbunden sind beide nur ueber
+        # die Kennung: Roboter "abc", Station "abc_dock".
         devices = dr.async_get(self.hass)
+        if not (robot := devices.async_get(vacuum.device_id)):
+            return found
+        docks = {(i[0], f"{i[1]}_dock") for i in robot.identifiers}
         for device in dr.async_entries_for_config_entry(devices, vacuum.config_entry_id or ""):
-            if device.via_device_id == vacuum.device_id:
+            if docks & device.identifiers:
                 for entry in er.async_entries_for_device(reg, device.id):
                     if entry.translation_key == "dock_error":
                         found["dock"] = entry.entity_id

@@ -25,7 +25,7 @@ async def _setup(hass):
     robo.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(config_entry_id=robo.entry_id, identifiers={("roborock", "1")})
     dock = dr.async_get(hass).async_get_or_create(
-        config_entry_id=robo.entry_id, identifiers={("roborock", "dock")}, via_device=("roborock", "1"))
+        config_entry_id=robo.entry_id, identifiers={("roborock", "1_dock")})
     reg = er.async_get(hass)
     reg.async_get_or_create("sensor", "roborock", "d", suggested_object_id="robo_dock",
                             translation_key="dock_error", device_id=dock.id, config_entry=robo)

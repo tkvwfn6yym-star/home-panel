@@ -5,7 +5,7 @@
 - Neu: Schnelltaste „Raum saugen“ auf jeder Raumkachel und im Raum.
 - Neu: Art, Saugstufe, Wassermenge, Wischroute und Durchgänge; angeboten wird nur, was der Roboter kann.
 - Neu: mehrere Räume zusammen reinigen (Statuskarte Saugroboter).
-- Neu: Fortschritt, Pause, Zur Station, Hinweise bei Fehlern der Station.
+- Neu: Fortschritt, Pause, Zur Station, Hinweise bei Fehlern der Station (z. B. Frischwasser leer).
 - Nach der Reinigung werden die vorherigen Einstellungen des Roboters wiederhergestellt, auch nach einem HA-Neustart.
 - Neu in den Einstellungen: Saug-Taste ein/aus, Vorgaben für „Raum saugen“, Sperre durch ein eigenes Skript.
 
