@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.6.0 (29.12.2026)
+- Neu: Raum einrichten. Möbel antippen, ziehen, drehen, umfärben, kopieren und entfernen; Raumgröße, Boden, Wände sowie Lage von Fenstern und Türen einstellen.
+- Neu: Hausansicht mit allen Räumen als 3D-Bild, Licht, offenen Fenstern, Bewegung und Saugroboter.
+- Neu: Grundriss je Etage durch Ziehen anordnen.
+- Neu: Startbildschirm wählbar: Haus oder eine bestimmte Etage.
+- Neu: Räume pro Zeile, getrennt für Tablet und iPhone. Die Automatik wählt jetzt die größten Raumbilder.
+- Geändert: Kacheln sind nicht mehr höher als nötig. Offene Zimmertüren verdecken die Deckenlampe nicht mehr.
+- Intern: Raumbilder in `raum.js`, Bearbeiten in `editor.js`.
+
 ## 0.5.0 (29.12.2026)
 - Neu: Fenster, Außentüren und Zimmertüren werden unterschieden (automatisch erkannt, änderbar unter Einstellungen > Fenster und Türen).
 - Geändert: Zimmertüren melden auf Kacheln und in der Statuskarte nicht mehr „offen“. Abschaltbar mit „Als offen melden“.

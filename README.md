@@ -28,6 +28,13 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Lautsprecher und Fernseher erscheinen nur, solange etwas läuft oder pausiert ist.
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
+## Räume einrichten und Grundriss
+- Einstellungen > Räume und Geräte > Raum > Raum einrichten: Möbel ziehen, drehen und umfärben, Größe, Boden und Wände wählen.
+- Einstellungen > Haus und Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
+- Einstellungen > Startbildschirm: Haus oder Etage.
+
+Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
+
 ## Fenster und Türen
 Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öffnung oder Garagentor). Das Panel unterscheidet:
 
@@ -67,3 +74,5 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `const.py` | Adressen, Startwerte, Version |
 | `frontend/home-panel.js` | Oberfläche: Räume, Reinigung, Termine, Bildschirmschoner |
 | `frontend/settings.js` | Einstellungsseite |
+| `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
+| `frontend/editor.js` | Raum einrichten, Grundriss anordnen |

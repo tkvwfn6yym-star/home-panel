@@ -25,6 +25,31 @@ _IDS = vol.All([str], vol.Length(max=2000))
 _KEYS = vol.All([vol.All(str, vol.Length(max=30))], vol.Length(max=40))
 _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
 
+_NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
+_NAME = vol.Match(r"^[a-z0-9_]{1,20}$")        # Kennung eines Moebels, Bodens usw.
+_SPOT = vol.All([vol.Any(vol.In(["l", "r", "-"]), _NUM)], vol.Length(min=2, max=2))
+_LOOK = {                                      # Einrichtung eines Raums, siehe raum.js
+    vol.Optional("w"): vol.All(int, vol.Range(min=4, max=30)),
+    vol.Optional("d"): vol.All(int, vol.Range(min=4, max=30)),
+    vol.Optional("floor"): _NAME,
+    vol.Optional("wall"): _NAME,
+    vol.Optional("win"): _SPOT,
+    vol.Optional("outer"): _SPOT,
+    vol.Optional("inner"): _SPOT,
+    vol.Optional("items"): vol.All(
+        [
+            {
+                vol.Required("t"): _NAME,
+                vol.Required("x"): _NUM,
+                vol.Required("y"): _NUM,
+                vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
+                vol.Optional("c"): _NAME,
+            }
+        ],
+        vol.Length(max=60),
+    ),
+}
+
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -65,6 +90,13 @@ CONFIG_SCHEMA = vol.Schema(
             ],
             vol.Length(max=100),
         ),
+        vol.Optional("looks"): {str: _LOOK},
+        vol.Optional("plan"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
+        vol.Optional("columns"): vol.All(int, vol.Range(min=0, max=6)),
+        vol.Optional("columns_phone"): vol.All(int, vol.Range(min=1, max=3)),
+        vol.Optional("start"): vol.In(["raeume", "haus"]),
+        vol.Optional("start_floor"): str,
+        vol.Optional("house_floors"): _IDS,
         vol.Optional("quick_fan"): vol.All(str, vol.Length(max=40)),
         vol.Optional("quick_passes"): vol.All(int, vol.Range(min=1, max=3)),
         vol.Optional("clean_scripts"): {str: str},

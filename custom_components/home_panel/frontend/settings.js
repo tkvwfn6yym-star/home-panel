@@ -41,11 +41,14 @@ export function makeSettings(H) {
   // Alle Fenster- und Tuerkontakte in sichtbaren Raeumen
   const contacts = (a) => a._m.visible.flatMap((r) => r.of("binary_sensor"));
 
+  // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
+  const editor = H.makeEditor(H, { grp, text, select });
+
   /* ---- Navigation ---- */
   const NAV = [
-    ["Anzeige", [["allgemein", "mdi:tune-variant", "Allgemein", (a) => a._cfg.title], ["aussehen", "mdi:theme-light-dark", "Farben", (a) => ({ auto: "Nach Sonnenstand", hell: "Hell", dunkel: "Dunkel" }[a._cfg.theme])],
+    ["Anzeige", [["allgemein", "mdi:tune-variant", "Allgemein", (a) => a._cfg.title], ["start", "mdi:home-outline", "Startbildschirm", (a) => a._cfg.start === "haus" ? "Haus" : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || "Räume"], ["aussehen", "mdi:theme-light-dark", "Farben", (a) => ({ auto: "Nach Sonnenstand", hell: "Hell", dunkel: "Dunkel" }[a._cfg.theme])],
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"], ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`]]],
-    ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["kacheln", "mdi:view-grid-outline", "Raumkacheln"], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
+    ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["grundriss", "mdi:home-floor-g", "Haus und Grundriss"], ["kacheln", "mdi:view-grid-outline", "Raumkacheln", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
@@ -57,6 +60,16 @@ export function makeSettings(H) {
     allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
       select("Zurück zur Übersicht", "Nur Tablet und PC, wenn niemand tippt", "f-idle", [[0, "Nie"], ...[1, 2, 5, 10].map((n) => [n, `nach ${n} min`])], a._cfg.idle_minutes, cfg("idle_minutes")))],
+
+    start: (a) => { const c = a._cfg, r = (v, t, s) => `<button class="radio${c.start === v ? " on" : ""}" role="radio" aria-checked="${c.start === v}" data-act="sval" data-k="start" data-v="${v}"><i></i>${text(t, s)}</button>`;
+      return ["Startbildschirm", "Erscheint beim Öffnen, nach dem Bildschirmschoner und wenn länger niemand tippt.",
+        grp("", `<div class="sr col" role="radiogroup" aria-label="Startbildschirm">${r("haus", "Haus", "Alle Räume als 3D-Ansicht")}${r("raeume", "Räume", "Kacheln einer Etage")}</div>` +
+          (c.start === "raeume" ? select("Etage", "Auf dem iPhone stehen alle Etagen untereinander", "f-sfloor", [["", "Erste Etage"], ...a._m.floors.map((f) => [f.floor_id, f.name])], c.start_floor, cfg("start_floor")) : "")) +
+        (c.start === "haus" ? `<button class="wide" data-act="spage" data-id="grundriss">Grundriss anpassen</button>` : "")]; },
+
+    grundriss: (a) => { const on = editor.houseFloors(a).map((f) => f.floor_id);
+      return ["Haus und Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", a._m.floors.map((f) => link("mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join("")) +
+        grp("Im Haus zeigen", a._m.floors.map((f) => toggle(f.name, "", on.includes(f.floor_id), `data-act="hfloor" data-id="${esc(f.floor_id)}"`)).join(""), "Möbel, Boden und Wände stellst du unter „Räume und Geräte“ beim jeweiligen Raum ein.")]; },
 
     aussehen: (a) => ["Farben", "", grp("", `<div class="sr col" role="radiogroup" aria-label="Farben">${[["auto", "Nach Sonnenstand", "Tagsüber hell, nachts dunkel"], ["hell", "Immer hell", ""], ["dunkel", "Immer dunkel", ""]].map(([v, t, s]) =>
       `<button class="radio${a._cfg.theme === v ? " on" : ""}" role="radio" aria-checked="${a._cfg.theme === v}" data-act="sval" data-k="theme" data-v="${v}"><i></i>${text(t, s)}</button>`).join("")}</div>`)],
@@ -77,7 +90,8 @@ export function makeSettings(H) {
           <button class="sw${vis ? " on" : ""}" role="switch" aria-checked="${vis}" aria-label="${esc(r.name)} anzeigen" data-act="inlist" data-k="hidden_areas" data-id="${e}"><i></i></button></div>`; }).join("")) : "";
     }).join("") + grp("", "", "Neue Räume und Geräte aus Home Assistant erscheinen automatisch. Bereiche ohne Etage werden nicht angezeigt.")],
 
-    kacheln: (a) => ["Raumkacheln", `Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
+    kacheln: (a) => ["Raumkacheln", `Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("Räume pro Zeile", select("Tablet und PC", "Automatisch wählt die größten Raumbilder", "f-cols", [[0, "Automatisch"], ...[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])], a._cfg.columns, cfg("columns")) +
+        select("iPhone", "", "f-colsp", [1, 2, 3].map((n) => [n, String(n)]), a._cfg.columns_phone, cfg("columns_phone"))) + grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show"))],
 
     fenster: (a) => {
@@ -116,7 +130,7 @@ export function makeSettings(H) {
     const modeOf = (i) => c.hidden_entities.includes(i) ? "aus" : c.locked_entities.includes(i) ? "sperre" : c.quiet_entities.includes(i) ? "raum" : "an";
     const view = (key, title, all, std) => grp(title, `<div class="sr">${text("Eigene Auswahl für diesen Raum", own[key] ? "" : "Aus: es gilt die allgemeine Einstellung")}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${title}: eigene Auswahl" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
       (own[key] ? (key === "tile" ? flags(all, own[key], `rooms/${id}/${key}`) : ordered(all, own[key], `rooms/${id}/${key}`)) : ""));
-    return [r.name, "", grp("", toggle("Raum anzeigen", "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
+    return [r.name, "", grp("", link("mdi:sofa-outline", "Raum einrichten", "Möbel, Größe, Boden, Wände, Fenster und Türen", "", `raeume/${id}/bild`)) + grp("", toggle("Raum anzeigen", "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
         select("Temperatur", r.temp == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.temp)}°`, "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
         select("Luftfeuchte", r.hum == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.hum, 0)} %`, "ah-" + id, by("humidity"), r.humidity_entity_id, admin + ' data-k="humidity_entity_id"'), "Die Sensoren für Temperatur und Luftfeuchte werden beim Bereich in Home Assistant gespeichert.") +
       view("tile", "Kachel", { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", "Raumansicht", DETAIL) +
@@ -137,10 +151,11 @@ export function makeSettings(H) {
 
   /* ---- Ganze Seite ---- */
   function view(a) {
-    const path = a._view.id || "", [root, sub] = path.split("/"), cur = path || (a._phone ? "" : "allgemein"), top = cur.split("/")[0];
+    const path = a._view.id || "", seg = path.split("/"), [root, sub, part] = seg, cur = path || (a._phone ? "" : "allgemein"), top = cur.split("/")[0];
     let page = null;
-    if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (cur) page = PAGES[cur]?.(a);
-    const parent = sub ? NAV.flatMap((g) => g[1]).find((n) => n[0] === root)?.[2] : a._phone && path ? "Einstellungen" : "";
+    if (part === "bild") page = editor.roomPage(a, sub); else if (root === "grundriss" && sub) page = editor.planPage(a, sub);
+    else if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (cur) page = PAGES[cur]?.(a);
+    const parent = part ? a._m.rooms.find((r) => r.area_id === sub)?.name : sub ? NAV.flatMap((g) => g[1]).find((n) => n[0] === root)?.[2] : a._phone && path ? "Einstellungen" : "";
     const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}<p class="hint">Gilt für alle Geräte mit Home-Panel.</p></nav>`;
     return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? "Zurück" : "Einstellungen schließen"}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : "Einstellungen"}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}Rückgängig</button>` : ""}</header>
       <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${parent ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent)}</button>` : ""}<h2>${esc(page[0])}</h2>` : ""}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${page[2]}</main>` : ""}</div></div>`;
@@ -151,9 +166,10 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
+    if (editor.click(a, act, d)) return true;
     switch (act) {
-      case "spage": a._flt = {}; a._show("settings", id); return true;
-      case "sback": a._flt = {}; a._show("settings", (a._view.id || "").includes("/") ? a._view.id.split("/")[0] : ""); return true;
+      case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
+      case "sback": a._flt = {}; a._sel = null; a._show("settings", (a._view.id || "").split("/").slice(0, -1).join("/")); return true;
       case "sval": a._save({ [k]: v }); return true;
       case "sset": { const x = getScope(a, k); setScope(a, k, x.includes(id) ? x.filter((i) => i !== id) : [...x, id]); return true; }
       case "smove": { const x = [...getScope(a, k)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; setScope(a, k, x); } return true; }
@@ -170,6 +186,7 @@ export function makeSettings(H) {
     return false;
   }
   function change(a, act, d, value) {
+    if (editor.change(a, act, d, value)) return true;
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };
@@ -187,7 +204,7 @@ export function makeSettings(H) {
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click, change, submit };
+  return { view, click, change, submit, editor };
 }
 
 export const SETTINGS_CSS = `

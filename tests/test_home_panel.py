@@ -44,7 +44,9 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    assert f'"./settings.js?v={VERSION}"' in script
+    for name in ("settings", "raum", "editor"):
+        assert f'"./{name}.js?v={VERSION}"' in script
+        assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
     assert json.loads((base / "manifest.json").read_text())["version"] == VERSION
 
@@ -119,6 +121,21 @@ async def test_openings(hass, hass_ws_client):
     assert any(m.get("event", {}).get("openings") == {"binary_sensor.a": "zimmertuer"} for m in got)
     await ws.send_json({"id": 3, "type": "home_panel/config/save", "config": {"openings": {"binary_sensor.a": "tor"}}})
     assert not (await ws.receive_json())["success"]
+
+
+async def test_room_looks_and_start(hass, hass_ws_client):
+    """Einrichtung, Grundriss, Spalten und Startbildschirm speichern."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    good = {"looks": {"buro": {"w": 12, "d": 8, "floor": "fliese", "wall": "salbei", "win": ["l", 2.5], "items": [{"t": "desk", "x": 1, "y": .5, "r": 1, "c": "white"}]}},
+            "plan": {"buro": [0, 10]}, "columns": 3, "columns_phone": 1, "start": "haus", "start_floor": "og", "house_floors": ["eg"]}
+    await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
+    assert (await ws.receive_json())["success"]
+    bad = ({"looks": {"a": {"w": 99}}}, {"looks": {"a": {"floor": "x;y"}}}, {"looks": {"a": {"items": [{"t": "<b>", "x": 0, "y": 0}]}}},
+           {"plan": {"a": [1]}}, {"columns": 9}, {"start": "keller"})
+    for nr, part in enumerate(bad, 2):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": part})
+        assert not (await ws.receive_json())["success"], part
 
 
 async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):
