@@ -1,6 +1,8 @@
 # Verlaufsprotokoll
 
 ## 0.2.0 (29.12.2026)
+- Behoben: gleichmäßige Abstände zwischen den Kachelreihen auf großen Bildschirmen (iPad).
+- Behoben: „Niemand da“ erscheint nur noch, wenn der Aufenthaltsort aller Personen bekannt ist.
 - Neu: Reinigung einzelner Räume mit dem zuständigen Saugroboter (Zuordnung aus Home Assistant).
 - Neu: Schnelltaste „Raum saugen“ auf jeder Raumkachel und im Raum.
 - Neu: Art, Saugstufe, Wassermenge, Wischroute und Durchgänge; angeboten wird nur, was der Roboter kann.

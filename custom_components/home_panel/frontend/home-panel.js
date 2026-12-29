@@ -482,12 +482,14 @@ class HomePanelApp extends HTMLElement {
     const w = S[wid], home = Object.entries(S).filter(([i, s]) => i.startsWith("person.") && s.state === "home").map(([, s]) => (s.attributes.friendly_name || "").split(" ")[0]);
     const W = { "sunny": "mdi:weather-sunny", "clear-night": "mdi:weather-night", "partlycloudy": "mdi:weather-partly-cloudy", "rainy": "mdi:weather-rainy", "pouring": "mdi:weather-pouring", "snowy": "mdi:weather-snowy", "fog": "mdi:weather-fog", "windy": "mdi:weather-windy" };
     const persons = Object.keys(S).some((i) => i.startsWith("person."));
+    // "Niemand da" nur, wenn HA das von allen sicher weiss
+    const unsure = Object.keys(S).some((i) => i.startsWith("person.") && DEAD.includes(S[i].state));
     return `<header class="head">
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
       <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico(W[w.state] || "mdi:weather-cloudy")}${num(w.attributes.temperature)}°</button>` : ""}
-        ${persons ? `<span class="chip${home.length ? " on" : ""}">${ico("mdi:account-multiple")}${esc(home.join(" und ") || "Niemand da")}</span>` : ""}
+        ${persons ? `<span class="chip${home.length ? " on" : ""}">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? "Anwesenheit unklar" : "Niemand da"))}</span>` : ""}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
   }
@@ -717,9 +719,9 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .floors{display:flex;gap:6px}.floors button{min-height:44px;padding:0 20px;border-radius:22px;font-weight:650;color:var(--mut);display:inline-flex;align-items:center;gap:8px}
 .floors .on{background:var(--ink);color:var(--bg)}.dot{width:8px;height:8px;border-radius:50%;background:#f2b544}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.tablet .grid{flex:1;min-height:0;overflow-y:auto;grid-auto-rows:minmax(196px,1fr);padding:4px 4px 8px}
+.tablet .grid{flex:1;min-height:0;overflow-y:auto;grid-auto-rows:minmax(196px,400px);align-content:start;padding:4px 4px 8px}
 .tablet .n1,.tablet .n2,.tablet .n3,.tablet .n4{grid-template-columns:repeat(2,minmax(0,1fr))}.tablet .n5,.tablet .n6{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tile{max-height:400px;position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
+.tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
 svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
