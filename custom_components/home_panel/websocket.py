@@ -9,8 +9,10 @@ try:
 except ImportError:
     import voluptuous as vol          # bis HA 2026.11
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
@@ -31,15 +33,20 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("hidden_areas"): _IDS,
         vol.Optional("hidden_entities"): _IDS,
         vol.Optional("locked_entities"): _IDS,
+        vol.Optional("clean_tiles"): bool,
+        vol.Optional("quick_fan"): vol.All(str, vol.Length(max=40)),
+        vol.Optional("quick_passes"): vol.All(int, vol.Range(min=1, max=3)),
+        vol.Optional("clean_scripts"): {str: str},
     }
 )
 
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
-    """Beide Befehle anmelden."""
+    """Alle Befehle anmelden."""
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_save)
+    websocket_api.async_register_command(hass, ws_clean)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})
@@ -54,6 +61,7 @@ def ws_subscribe(
     @callback
     def forward() -> None:
         config = {**DEFAULT_CONFIG, **hass.data[DOMAIN]["config"]}
+        config["clean"] = hass.data[DOMAIN]["cleaning"].describe()   # nur Anzeige
         connection.send_message(websocket_api.event_message(msg["id"], config))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(
@@ -81,4 +89,37 @@ async def ws_save(
     data["config"] = {**data["config"], **msg["config"]}
     await data["store"].async_save(data["config"])
     async_dispatcher_send(hass, SIGNAL_CONFIG)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/clean/start",
+        vol.Required("vacuum"): str,
+        vol.Required("areas"): _IDS,
+        vol.Optional("mode"): str,       # vacuum | vac_and_mop | mop | custom | smart_mode
+        vol.Optional("fan"): str,        # Saugstufe
+        vol.Optional("water"): str,      # Wisch-Intensitaet
+        vol.Optional("route"): str,      # Wisch-Modus
+        vol.Optional("passes", default=1): vol.All(int, vol.Range(min=1, max=3)),
+    }
+)
+@websocket_api.async_response
+async def ws_clean(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Raeume reinigen. Erlaubt fuer alle, die den Roboter auch sonst steuern duerfen."""
+    if not connection.user.permissions.check_entity(msg["vacuum"], POLICY_CONTROL):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+        return
+    options = {k: msg[k] for k in ("mode", "fan", "water", "route", "passes") if k in msg}
+    try:
+        await hass.data[DOMAIN]["cleaning"].async_start(
+            msg["vacuum"], msg["areas"], options, connection.context(msg)
+        )
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "clean_failed", str(err))
+        return
     connection.send_result(msg["id"])

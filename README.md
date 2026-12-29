@@ -28,11 +28,19 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Lautsprecher und Fernseher erscheinen nur, solange etwas läuft oder pausiert ist.
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
+## Reinigung
+- Voraussetzung: Beim Saugroboter sind in Home Assistant die Kartenräume den Bereichen zugeordnet.
+- Der Ablauf läuft in Home Assistant (`cleaning.py`), nicht im Browser.
+- Fertig ist eine Reinigung erst, wenn der Sensor „Reinigen“ aus ist und der Roboter 2 Minuten ruht. „In der Station“ allein reicht nicht, weil Roborock das auch beim Waschen der Mopps meldet.
+- Mehrere Durchgänge gibt es nur bei Roborock (Befehl `app_segment_clean`).
+- Offene Aufträge stehen in `.storage/home_panel.jobs`.
+
 ## Dateien
 | Datei | Aufgabe |
 |---|---|
 | `__init__.py` | Start, Ansichten an- und abmelden |
 | `websocket.py` | Einstellungen lesen und speichern |
+| `cleaning.py` | Raumreinigung |
 | `config_flow.py` | Einrichtung über die Oberfläche |
 | `const.py` | Adressen, Startwerte, Version |
 | `frontend/home-panel.js` | gesamte Oberfläche |

@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.2.0 (29.12.2026)
+- Neu: Reinigung einzelner Räume mit dem zuständigen Saugroboter (Zuordnung aus Home Assistant).
+- Neu: Schnelltaste „Raum saugen“ auf jeder Raumkachel und im Raum.
+- Neu: Art, Saugstufe, Wassermenge, Wischroute und Durchgänge; angeboten wird nur, was der Roboter kann.
+- Neu: mehrere Räume zusammen reinigen (Statuskarte Saugroboter).
+- Neu: Fortschritt, Pause, Zur Station, Hinweise bei Fehlern der Station.
+- Nach der Reinigung werden die vorherigen Einstellungen des Roboters wiederhergestellt, auch nach einem HA-Neustart.
+- Neu in den Einstellungen: Saug-Taste ein/aus, Vorgaben für „Raum saugen“, Sperre durch ein eigenes Skript.
+
 ## 0.1.1 (29.12.2026)
 - Behoben: neue Prüfbibliothek `probatio` von Home Assistant 2026.12 wird verwendet (ältere Versionen weiter mit `voluptuous`).
 - Behoben: Panel füllt in Home Assistant die volle Bildschirmhöhe.

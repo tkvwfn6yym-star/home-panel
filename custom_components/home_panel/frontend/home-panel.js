@@ -16,7 +16,8 @@ const num = (v, d = 1) => Number(v).toLocaleString("de-DE", { maximumFractionDig
 const DEAD = ["unavailable", "unknown"];
 
 const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2,
-  area_order: [], hidden_areas: [], hidden_entities: [], locked_entities: [] };
+  area_order: [], hidden_areas: [], hidden_entities: [], locked_entities: [],
+  clean_tiles: true, quick_fan: "max_plus", quick_passes: 1, clean_scripts: {}, clean: {} };
 
 // Diese Geraetearten werden angezeigt (Reihenfolge = Reihenfolge im Raum).
 const KINDS = {
@@ -28,6 +29,19 @@ const OPENINGS = ["door", "window", "opening", "garage_door"];
 const STATE_DE = { docked: "In der Station", cleaning: "Reinigt", returning: "Fährt zurück",
   paused: "Pausiert", idle: "Bereit", error: "Fehler", locked: "Abgeschlossen",
   unlocked: "Aufgeschlossen", locking: "Schließt ab", unlocking: "Schließt auf", playing: "Läuft" };
+
+// Einstellungen der Saugroboter (Werte von HA -> deutsche Bezeichnung)
+const CLEAN_DE = {
+  mode: { vacuum: "Saugen", vac_and_mop: "Saugen und wischen", mop: "Wischen", custom: "Wie in der App", smart_mode: "Smart" },
+  fan: { quiet: "Leise", balanced: "Ausgewogen", turbo: "Turbo", max: "Max", max_plus: "Max+" },
+  water: { mild: "Leicht", standard: "Standard", intense: "Intensiv", extreme: "Extrem" },
+  route: { fast: "Schnell", standard: "Standard", deep: "Gründlich", deep_plus: "Sehr gründlich" },
+};
+const CLEAN_TITLE = { fan: "Saugstufe", water: "Wassermenge", route: "Wischroute" };
+// Diese Werte setzt der Modus selbst, sie sind einzeln nicht sinnvoll waehlbar
+const CLEAN_SKIP = ["off", "custom", "smart_mode"];
+const DOCK_DE = { water_empty: "Frischwasser leer", waste_water_tank_full: "Schmutzwasser voll", duct_blockage: "Absaugkanal verstopft",
+  no_dustbin: "Staubbehälter fehlt", dirty_tank_latch_open: "Schmutztank nicht verriegelt", cleaning_tank_full_or_blocked: "Reinigungstank voll oder verstopft" };
 
 // Neues HTML in bestehende Elemente uebernehmen. Nur Unterschiede werden geaendert,
 // dadurch bleiben Scrollposition, Fokus und laufende Reglerbewegungen erhalten.
@@ -77,7 +91,8 @@ function buildModel(hass, cfg) {
     const raw = sensor && !DEAD.includes(sensor.state) ? sensor.state
       : climate.map((id) => hass.states[id].attributes.current_temperature).find((v) => v != null);
     return { ...a, i, all, of, temp: raw == null || isNaN(raw) ? null : Number(raw),
-      empty: !all.some(shown) && raw == null };
+      // Raeume ohne Geraete bleiben weg, ausser ein Saugroboter kann sie reinigen
+      empty: !all.some(shown) && raw == null && !Object.values(cfg.clean).some((v) => v.areas.includes(a.area_id)) };
   }).sort((a, b) => rank(a.area_id) - rank(b.area_id) || a.i - b.i);
 
   const floors = Object.values(hass.floors || {})
@@ -174,6 +189,10 @@ function roomPicture(room, info) {
     const [lx, ly] = P(5.4, 5.4, 6.2).split(",").map(Number);
     s += `<line x1="${lx}" y1="${ly - 13}" x2="${lx}" y2="${ly}" class="cord"/><path d="M${lx - 8} ${ly + 6}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
   }
+  if (info.robot) {                  // Saugroboter faehrt gerade in diesem Raum
+    const [rx, ry] = P(7.4, 7.4, .1).split(",").map(Number);
+    s += `<g class="bot"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`;
+  }
   return `<svg viewBox="-86 ${out ? -20 : -54} 172 ${out ? 120 : 154}" aria-hidden="true">${s}</svg>`;
 }
 
@@ -185,6 +204,7 @@ class HomePanelApp extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
+    this._opt = {};                  // gewaehlte Reinigung je Roboter
     this._floor = null; this._tab = "rooms"; this._confirm = null; this._toast = "";
     const root = this.shadowRoot;
     root.addEventListener("click", (e) => this._click(e));
@@ -254,7 +274,9 @@ class HomePanelApp extends HTMLElement {
   _render() {
     const h = this._hass;
     this._m = buildModel(h, this._cfg);
-    this._tempIds = new Set(this._m.rooms.map((r) => r.temperature_entity_id).filter(Boolean));
+    // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
+    this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
+      ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts)].filter(Boolean));
     if (!this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     const next = document.createElement("div");
     next.id = "app";
@@ -273,7 +295,7 @@ class HomePanelApp extends HTMLElement {
     const lead = S[on.find((i) => S[i].attributes.rgb_color)]?.attributes.rgb_color;
     const covers = room.of("cover").filter((i) => !this._dead(i)).map((i) => this._pos(i));
     const heat = room.of("climate").filter((i) => !this._dead(i));
-    return { lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
+    return { robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
       cover: covers.length ? covers.reduce((a, b) => a + b, 0) / covers.length : null,
@@ -290,8 +312,10 @@ class HomePanelApp extends HTMLElement {
     if (open) sub.push(`${open} offen`);
     // Ruhezustand ehrlich benennen: Licht aus / nicht erreichbar / nur Geraeteanzahl
     const devs = r.all.filter((i) => domainOf(i) !== "scene" && !this._cfg.hidden_entities.includes(i));
+    const bot = this._botFor(r.area_id);
+    if (n.robot) sub.unshift("Wird gereinigt");
     if (!sub.length) sub.push(devs.length && devs.every((i) => this._dead(i)) ? "Nicht erreichbar"
-      : n.lamp ? "Licht aus" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
+      : n.lamp ? "Licht aus" : !devs.length ? "Keine Geräte" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
     const sel = this._view?.type === "room" && this._view.id === r.area_id;
     return `<article class="tile${n.lit ? " lit" : ""}${sel ? " sel" : ""}" data-key="t-${esc(r.area_id)}">
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
@@ -300,6 +324,7 @@ class HomePanelApp extends HTMLElement {
         <span class="sub">${esc(sub.join(", "))}</span>
       </button>
       ${n.lamp ? `<button class="lamp${n.lit ? " on" : ""}" data-act="roomlight" data-id="${esc(r.area_id)}" aria-pressed="${n.lit}" aria-label="Licht ${esc(r.name)}">${ico(n.lit ? "mdi:lightbulb-on" : "mdi:lightbulb-outline")}</button>` : ""}
+      ${bot && this._cfg.clean_tiles && !this._dead(bot) ? `<button class="lamp vac${n.robot ? " run" : ""}${n.lamp ? "" : " solo"}" data-act="quick" data-id="${esc(r.area_id)}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `${esc(r.name)} saugen`}">${ico("mdi:robot-vacuum")}</button>` : ""}
     </article>`;
   }
 
@@ -356,6 +381,83 @@ class HomePanelApp extends HTMLElement {
   }
   _list(ids, showRoom) { return `<ul class="rows">${ids.map((i) => this._row(i, showRoom)).join("")}</ul>`; }
 
+  /* ---------- Raumreinigung ---------- */
+  _robots() { return Object.keys(this._cfg.clean).filter((v) => this._hass.states[v] && !this._cfg.hidden_entities.includes(v) && !this._cfg.locked_entities.includes(v)); }
+  _botFor(area) { return this._robots().find((v) => this._cfg.clean[v].areas.includes(area)); }
+  _sib(v, key) { return this._hass.states[this._cfg.clean[v]?.entities[key]]; }
+  _botBusy(v) {
+    const c = this._cfg.clean[v];
+    return !!c.job || this._sib(v, "active")?.state === "on" || !["docked", "idle"].includes(this._hass.states[v].state);
+  }
+  _cleaningHere(area) {              // aus eigenem Auftrag oder dem Sensor "Aktueller Raum"
+    return this._robots().some((v) => {
+      const c = this._cfg.clean[v];
+      if (!c.areas.includes(area) || !this._botBusy(v) || this._hass.states[v].state === "docked") return false;
+      const now = c.rooms[this._sib(v, "room")?.state];
+      return c.job ? c.job.areas.includes(area) && (c.job.areas.length === 1 || !now || now === area) : this._hass.states[v].state === "cleaning" && now === area;
+    });
+  }
+  _choices(v, key) {                 // nur was dieser Roboter wirklich anbietet
+    const raw = key === "fan" ? this._hass.states[v].attributes.fan_speed_list : this._sib(v, key)?.attributes.options;
+    return (raw || []).filter((o) => key === "mode" || !CLEAN_SKIP.includes(o));
+  }
+  _optOf(v, area) {
+    return (this._opt[v + "|" + (area || "")] ??= { areas: area ? [area] : [], mode: this._choices(v, "mode")[0], passes: 1,
+      fan: this._choices(v, "fan").includes(this._cfg.quick_fan) ? this._cfg.quick_fan : this._choices(v, "fan").includes("balanced") ? "balanced" : this._choices(v, "fan")[0],
+      water: this._choices(v, "water").includes("standard") ? "standard" : this._choices(v, "water")[0],
+      route: this._choices(v, "route").includes("standard") ? "standard" : this._choices(v, "route")[0] });
+  }
+  _cleanBox(v, area) {
+    const s = this._hass.states[v], c = this._cfg.clean[v], e = esc(v), a = esc(area || ""), at = `data-e="${e}" data-id="${a}"`;
+    const nameOf = (id) => this._m.rooms.find((r) => r.area_id === id)?.name || id;
+    const bat = this._sib(v, "battery")?.state, err = this._sib(v, "error")?.state, dock = this._sib(v, "dock")?.state, script = this._hass.states[this._cfg.clean_scripts[v]];
+    const dockErr = dock && !["ok", ...DEAD].includes(dock) ? DOCK_DE[dock] || "Station meldet einen Fehler" : "";
+    const text = [DEAD.includes(s.state) ? "Nicht erreichbar" : STATE_DE[s.state] || s.state, bat && !DEAD.includes(bat) ? `Akku ${num(bat, 0)} %` : ""].filter(Boolean).join(", ");
+    const notes = [err && !["none", ...DEAD].includes(err) ? "Roboter meldet einen Fehler. Tippe auf den Namen für Details." : "", dockErr ? `Station: ${dockErr}` : ""].filter(Boolean);
+    const head = `<button class="who" data-act="more" data-e="${e}"><span class="ic">${ico("mdi:robot-vacuum")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || v)}</b><small>${esc(text)}</small></span></button>${notes.map((n) => `<p class="warn">${ico("mdi:alert-outline")}${esc(n)}</p>`).join("")}`;
+    if (DEAD.includes(s.state)) return `<div class="clean">${head}</div>`;
+    // Auftrag offen, Roboter steht aber (noch oder wieder) in der Station
+    if (c.job && s.state === "docked" && this._sib(v, "active")?.state !== "on")
+      return `<div class="clean">${head}<p class="hint">Einen Moment, der Roboter startet oder schließt gerade ab. Danach gelten wieder die vorherigen Einstellungen.</p></div>`;
+    if (this._botBusy(v)) {
+      const pct = Number(this._sib(v, "percent")?.state), now = c.rooms[this._sib(v, "room")?.state];
+      const where = c.job ? c.job.areas.map(nameOf).join(", ") : now ? nameOf(now) : "";
+      return `<div class="clean">${head}<p class="now"><b>${where ? esc(where) : "Reinigung läuft"}</b>${pct > 0 ? `<span>${num(pct, 0)} %</span>` : ""}</p>
+        ${pct > 0 ? `<div class="bar2"><i style="width:${Math.min(100, pct)}%"></i></div>` : ""}
+        <div class="pair">${s.state === "paused" ? `<button class="wide" data-act="v-start" data-e="${e}">Weiter</button>` : `<button class="wide" data-act="v-pause" data-e="${e}">Pause</button>`}<button class="wide" data-act="v-home" data-e="${e}">Zur Station</button></div></div>`;
+    }
+    if (script?.state === "on") return `<div class="clean">${head}<p class="hint">Dein Skript „${esc(script.attributes.friendly_name)}“ läuft gerade. Danach kannst du hier wieder starten.</p></div>`;
+    const o = this._optOf(v, area), open = !area || this._cleanOpen === v + "|" + area;
+    const seg = (key, title, list, names) => list.length < 2 ? "" : `<div class="seg" data-key="seg-${key}" role="radiogroup" aria-label="${title}"><h4>${title}</h4>${list.map((x) => `<button class="opt${o[key] === x ? " on" : ""}" role="radio" aria-checked="${o[key] === x}" data-act="copt" ${at} data-k="${key}" data-v="${esc(x)}">${esc(names?.[x] || x)}</button>`).join("")}</div>`;
+    const set = [], sucks = ["vacuum", "vac_and_mop", undefined].includes(o.mode), mops = ["mop", "vac_and_mop"].includes(o.mode);
+    if (open) {
+      if (!area) set.push(`<div class="seg" data-key="seg-areas" role="group" aria-label="Räume"><h4>Räume</h4>${this._m.rooms.filter((r) => c.areas.includes(r.area_id)).map((r) => `<button class="opt${o.areas.includes(r.area_id) ? " on" : ""}" aria-pressed="${o.areas.includes(r.area_id)}" data-act="carea" ${at} data-v="${esc(r.area_id)}">${esc(r.name)}</button>`).join("")}</div>`);
+      set.push(seg("mode", "Art", this._choices(v, "mode"), CLEAN_DE.mode));
+      if (o.mode === "custom") set.push(`<p class="hint">Verwendet die Einstellungen, die du in der App des Roboters je Raum hinterlegt hast.</p>`);
+      if (sucks) set.push(seg("fan", CLEAN_TITLE.fan, this._choices(v, "fan"), CLEAN_DE.fan));
+      if (mops) for (const k of ["water", "route"]) set.push(seg(k, CLEAN_TITLE[k], this._choices(v, k), CLEAN_DE[k]));
+      if (c.repeat) set.push(seg("passes", "Durchgänge", [1, 2, 3], { 1: "1-mal", 2: "2-mal", 3: "3-mal" }));
+      if (mops && dockErr) set.push(`<p class="warn">${ico("mdi:alert-outline")}Zum Wischen bitte zuerst die Station prüfen: ${esc(dockErr)}.</p>`);
+      set.push(`<button class="wide go" data-act="cstart" ${at}${o.areas.length ? "" : " disabled"}>${o.areas.length ? `${esc(o.areas.length > 2 ? `${o.areas.length} Räume` : o.areas.map(nameOf).join(" und "))} reinigen` : "Räume auswählen"}</button>`);
+    }
+    return `<div class="clean" data-key="clean-${e}">${head}${area ? `<div class="pair"><button class="wide go" data-act="quick" ${at}>${esc(nameOf(area))} saugen</button><button class="wide" data-act="cmore" ${at} aria-expanded="${open}">${open ? "Weniger" : "Mehr Optionen"}</button></div>` : ""}${set.join("")}</div>`;
+  }
+  async _startClean(v, areas, o) {
+    const msg = { type: "home_panel/clean/start", vacuum: v, areas, passes: Number(o.passes) || 1 };
+    for (const k of ["mode", "fan", "water", "route"]) if (o[k]) msg[k] = o[k];
+    try {
+      await this._hass.callWS(msg);
+      this._say(`${this._hass.states[v].attributes.friendly_name || "Saugroboter"} fährt los`);
+    } catch (e) { this._say(`Nicht gestartet: ${e?.message || "unbekannter Fehler"}`); }
+  }
+  _quick(v, area) {                  // "Raum saugen" mit den Vorgaben aus den Einstellungen
+    if (this._cleaningHere(area)) return this._ask("Reinigung abbrechen? Der Roboter fährt zur Station zurück.", "Abbrechen", () => this._call("vacuum", "return_to_base", v));
+    if (this._botBusy(v)) return this._say("Der Roboter ist gerade unterwegs");
+    const fan = this._choices(v, "fan").includes(this._cfg.quick_fan) ? this._cfg.quick_fan : undefined;
+    const mode = this._choices(v, "mode").includes("vacuum") ? "vacuum" : undefined;
+    return this._startClean(v, [area], { mode, fan, passes: this._cfg.clean[v].repeat ? this._cfg.quick_passes : 1 });
+  }
+
   _groups() {                        // Statuskarten der Uebersicht
     const S = this._hass.states, all = (k) => this._m.visible.flatMap((r) => r.of(k));
     const g = [], L = all("light"), lo = L.filter((i) => this._isOn(i));
@@ -392,12 +494,15 @@ class HomePanelApp extends HTMLElement {
 
   /* ---------- 5 Ansichten ---------- */
   _roomView(r) {
-    const S = this._hass.states, info = this._info(r), secs = [];
+    const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
+    const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of Object.keys(KINDS)) {
       let ids = r.of(k);
       // Lautsprecher nur zeigen, wenn etwas laeuft (vermeidet doppelte Eintraege
       // durch Sonos und Music Assistant).
       if (k === "media_player") ids = ids.filter((i) => ["playing", "paused"].includes(S[i].state));
+      if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"
+      if (k === "cover" && clean) secs.push(clean);                  // Reinigung direkt nach dem Licht
       if (!ids.length) continue;
       const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : "";
       const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${ico("mdi:palette-outline")}${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids);
@@ -412,7 +517,7 @@ class HomePanelApp extends HTMLElement {
     const ids = [...g[5]].sort((a, b) => (k === "light" || k === "binary_sensor") ? this._isOn(b) - this._isOn(a) : 0);
     const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
       : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
-    return this._side(g[3], "", act + this._list(ids, true), "group-" + k);
+    return this._side(k === "vacuum" ? "Reinigung" : g[3], "", k === "vacuum" ? ids.map((v) => this._robots().includes(v) ? this._cleanBox(v) : this._list([v], true)).join("") : act + this._list(ids, true), "group-" + k);
   }
   _settings() {
     const c = this._cfg, opt = (v, t, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(t)}</option>`;
@@ -435,7 +540,18 @@ class HomePanelApp extends HTMLElement {
       <label><span>Farben</span><select id="f-theme" data-act="cfg" data-id="theme">${opt("auto", "Nach Sonnenstand", c.theme)}${opt("hell", "Immer hell", c.theme)}${opt("dunkel", "Immer dunkel", c.theme)}</select></label>
       <label><span>Wetter</span><select id="f-weather" data-act="cfg" data-id="weather">${opt("", "Automatisch", c.weather)}${weather.map((i) => opt(i, this._hass.states[i].attributes.friendly_name || i, c.weather)).join("")}</select></label>
       <label><span>Tablet: zurück zur Übersicht</span><select id="f-idle" data-act="cfg" data-id="idle_minutes">${opt(0, "Nie", c.idle_minutes)}${[1, 2, 5, 10].map((n) => opt(n, `nach ${n} min`, c.idle_minutes)).join("")}</select></label>
-      </div><p class="hint">Neue Räume und Geräte erscheinen automatisch. Raum antippen, um einzelne Geräte zu sperren oder auszublenden.</p>${rooms}`, "settings");
+      </div><p class="hint">Neue Räume und Geräte erscheinen automatisch. Raum antippen, um einzelne Geräte zu sperren oder auszublenden.</p>${this._cleanSettings(opt)}${rooms}`, "settings");
+  }
+  _cleanSettings(opt) {
+    const c = this._cfg, bots = Object.keys(c.clean).filter((v) => this._hass.states[v]);
+    if (!bots.length) return "";
+    const fans = [...new Set(bots.flatMap((v) => this._choices(v, "fan")))];
+    const scripts = Object.keys(this._hass.states).filter((i) => i.startsWith("script."));
+    return `<h3>Reinigung</h3><div class="form">
+      <label><span>Saug-Taste auf den Raumkacheln</span><button class="sw${c.clean_tiles ? " on" : ""}" role="switch" aria-checked="${c.clean_tiles}" aria-label="Saug-Taste auf den Raumkacheln" data-act="ctiles"><i></i></button></label>
+      <label><span>„Raum saugen“: Saugstufe</span><select id="f-qfan" data-act="cfg" data-id="quick_fan">${opt("", "Nicht ändern", c.quick_fan)}${fans.map((f) => opt(f, CLEAN_DE.fan[f] || f, c.quick_fan)).join("")}</select></label>
+      <label><span>„Raum saugen“: Durchgänge</span><select id="f-qpass" data-act="cfg" data-id="quick_passes">${[1, 2, 3].map((n) => opt(n, `${n}-mal`, c.quick_passes)).join("")}</select></label>
+      ${bots.map((v) => `<label data-key="cs-${esc(v)}"><span>${esc(this._hass.states[v].attributes.friendly_name || v)}<small>Nicht starten, solange dieses Skript läuft</small></span><select data-act="cscript" data-e="${esc(v)}">${opt("", "Keines", c.clean_scripts[v] || "")}${scripts.map((i) => opt(i, this._hass.states[i].attributes.friendly_name || i, c.clean_scripts[v])).join("")}</select></label>`).join("")}</div>`;
   }
   _side(title, note, body, key) {
     return `<div class="side" data-key="${esc(key)}"><div class="bar"><button class="rb" data-act="back" aria-label="Zurück">${ico("mdi:chevron-left")}</button><h2>${esc(title)}</h2><span class="temp">${esc(note)}</span></div><div class="body">${body}</div></div>`;
@@ -525,6 +641,12 @@ class HomePanelApp extends HTMLElement {
       case "v-pause": return this._call("vacuum", "pause", e);
       case "v-home": return this._call("vacuum", "return_to_base", e);
       case "lock": return this._call("lock", "lock", e);
+      case "quick": return this._quick(e, id);
+      case "cmore": { const k = e + "|" + id; this._cleanOpen = this._cleanOpen === k ? null : k; return this._queue(); }
+      case "copt": this._optOf(e, id)[b.dataset.k] = b.dataset.k === "passes" ? Number(b.dataset.v) : b.dataset.v; return this._queue();
+      case "carea": { const o = this._optOf(e, id), x = b.dataset.v; o.areas = o.areas.includes(x) ? o.areas.filter((i) => i !== x) : [...o.areas, x]; return this._queue(); }
+      case "cstart": { const o = this._optOf(e, id); return this._startClean(e, o.areas, o); }
+      case "ctiles": return this._save({ clean_tiles: !this._cfg.clean_tiles });
       case "yes": { const f = this._confirm?.run; this._confirm = null; this._queue(); return f?.(); }
       case "no": this._confirm = null; return this._queue();
       case "edit": this._edit = this._edit === id ? null : id; return this._queue();
@@ -551,7 +673,11 @@ class HomePanelApp extends HTMLElement {
       if (act === "pos") return this._call("cover", "set_cover_position", e, { position: v });
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
-    if (act === "cfg") return this._save({ [id]: id === "idle_minutes" ? v : t.value.trim() });
+    if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes"].includes(id) ? v : t.value.trim() });
+    if (act === "cscript") {
+      const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
+      return this._save({ clean_scripts: m });
+    }
     if (act === "mode") {
       const w = (k) => this._cfg[k].filter((i) => i !== e);
       const hidden = w("hidden_entities"), locked = w("locked_entities");
@@ -566,14 +692,14 @@ const CSS = `
 /* Volle Bildschirmhoehe: Home Assistant gibt dem Element selbst keine feste Hoehe */
 :host{display:block;height:100vh;height:100dvh;overflow:hidden}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-#app{--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;
+#app{--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;--warnc:#9a4a12;
  --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--edge-1:#a98a67;--edge-2:#8d7152;--glass:#a9d3dd;--blind:#8d958f;--heat:#ec7a3c;
  --f-wood-1:#c98f58;--f-wood-2:#a8713f;--f-wood-3:#8d5c31;--f-white-1:#fff;--f-white-2:#e4e2da;--f-white-3:#cbc9bf;--f-dark-1:#4a4f55;--f-dark-2:#33383d;--f-dark-3:#24282c;
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
  --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
-#app.dark{--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warm:#4d4128;
+#app.dark{--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
  --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#66726c;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;
  --f-white-1:#c9cec9;--f-white-2:#a4aaa5;--f-white-3:#868d88;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
@@ -599,6 +725,11 @@ svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
 .lamp{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);color:var(--mut)}.lamp.on{background:#f7c04f;color:#3a2900}
+.lamp.vac{top:62px}.lamp.vac.solo{top:10px}.lamp.run{background:var(--acc);color:var(--card)}.bot{animation:bot 5s ease-in-out infinite alternate}@keyframes bot{to{transform:translate(-26px,15px)}}
+/* Reinigung */
+.clean{display:grid;gap:10px;padding:4px 0 12px}.clean+.clean{border-top:1px solid var(--line);padding-top:14px}.clean .wide{margin:0}.wide.go{background:var(--acc);color:var(--card)}.wide.go:disabled{background:var(--line);color:var(--mut);opacity:1}
+.seg{display:flex;flex-wrap:wrap;gap:8px}h4{flex-basis:100%;margin:4px 0 0;font-size:14px;font-weight:600;color:var(--mut)}.opt{min-height:44px;padding:0 15px;border-radius:22px;background:var(--bg2);font-weight:600}.opt.on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}
+.warn{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--warnc)}.now{display:flex;justify-content:space-between;gap:10px}.bar2{height:10px;border-radius:5px;background:var(--bg2);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--acc)}
 /* Statuskarten */
 .cards{display:grid;gap:12px}.card{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;background:var(--card);box-shadow:var(--sh)}.tx{flex:1;overflow:hidden}.tx b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -624,7 +755,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .phone .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phone .tile .open{padding:8px 12px 12px}.phone .tile svg{flex:none;height:112px;margin-top:22px}.phone .tile .temp{position:absolute;top:18px;left:16px;font-size:18px}.fl{font-size:20px;margin:22px 0 10px;letter-spacing:-.01em}
 .tabs{display:flex;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}.tabs button{flex:1;display:grid;justify-items:center;gap:2px;padding:6px 0;font-size:13px;font-weight:600;color:var(--mut);min-height:50px}.tabs .on{color:var(--acc)}
 .sheet{position:absolute;inset:0;z-index:4;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}.sheet.on{transform:none;visibility:visible}.sheet .side{border-radius:0;padding-top:env(safe-area-inset-top)}.sheet .body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
 // Beide Ansichten laden dieselbe Datei; doppelte Anmeldung vermeiden.

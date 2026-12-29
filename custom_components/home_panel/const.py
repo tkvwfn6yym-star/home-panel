@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -33,4 +33,9 @@ DEFAULT_CONFIG = {
     "hidden_areas": [],               # ausgeblendete Raeume (area_id)
     "hidden_entities": [],            # ausgeblendete Geraete (entity_id)
     "locked_entities": [],            # nur Anzeige, nicht schaltbar (entity_id)
+    "clean_tiles": True,              # Saug-Taste auf den Raumkacheln
+    "quick_fan": "max_plus",          # Saugstufe fuer "Raum saugen", leer = unveraendert
+    "quick_passes": 1,                # Durchgaenge fuer "Raum saugen"
+    "clean_scripts": {},              # je Roboter ein eigenes Skript: laeuft es, startet
+                                      # das Panel nichts ({"vacuum.x": "script.y"})
 }

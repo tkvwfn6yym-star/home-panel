@@ -12,6 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
+from .cleaning import CleaningManager
 from .const import (
     DOMAIN,
     PANELS,
@@ -30,7 +31,11 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Einmal je HA-Start: Einstellungen laden, Dateien und Befehle anmelden."""
     store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-    hass.data[DOMAIN] = {"store": store, "config": await store.async_load() or {}}
+    hass.data[DOMAIN] = {
+        "store": store,
+        "config": await store.async_load() or {},
+        "cleaning": CleaningManager(hass),
+    }
 
     await hass.http.async_register_static_paths(
         [StaticPathConfig(URL_STATIC, str(Path(__file__).parent / "frontend"), False)]
@@ -40,7 +45,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Die beiden Ansichten in die Seitenleiste eintragen."""
+    """Raumreinigung starten und beide Ansichten in die Seitenleiste eintragen."""
+    await hass.data[DOMAIN]["cleaning"].async_setup(entry)
     for path, title, icon, layout in PANELS:
         await panel_custom.async_register_panel(
             hass,
@@ -66,4 +72,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Beim Loeschen der Integration auch die gespeicherten Einstellungen loeschen."""
     await hass.data[DOMAIN]["store"].async_remove()
+    await hass.data[DOMAIN]["cleaning"].async_remove()
     hass.data[DOMAIN]["config"] = {}
