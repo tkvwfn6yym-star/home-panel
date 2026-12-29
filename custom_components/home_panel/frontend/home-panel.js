@@ -9,12 +9,13 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.9.1";
-import * as R from "./raum.js?v=0.9.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.9.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.9.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.9.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.9.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.10.0";
+import * as R from "./raum.js?v=0.10.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.10.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.10.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.10.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.10.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.10.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -180,6 +181,7 @@ function label(hass, id, area) {
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
 const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, ACCENTS, TONES, palette });
+const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
 const HOUSE = "__haus";                // Auswahl "Haus" neben den Etagen
@@ -191,12 +193,12 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._view = null;               // null | {type: room|group|settings, id}
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
     this._opt = {};                  // gewaehlte Reinigung je Roboter
-    this._events = {}; this._todos = {}; this._forecast = null; this._feedKey = null; this._feedOff = [];
+    this._events = {}; this._todos = {}; this._forecast = null; this._daily = []; this._feedKey = null; this._feedOff = [];
     this._poke = () => this._resetIdle();
     this._floor = null; this._tab = "rooms"; this._confirm = null; this._toast = "";
     const root = this.shadowRoot;
@@ -245,7 +247,7 @@ class HomePanelApp extends HTMLElement {
   disconnectedCallback() {
     this._ro?.disconnect(); clearTimeout(this._clock); clearTimeout(this._idle); clearTimeout(this._saverT);
     for (const e of ["pointerdown", "keydown", "wheel"]) window.removeEventListener(e, this._poke, { capture: true });
-    this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
+    WX.close(this); this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
     this._unsub?.then?.((u) => u()).catch(() => {}); this._unsub = null;
   }
   _changed(a, b) {
@@ -288,7 +290,7 @@ class HomePanelApp extends HTMLElement {
     for (const id of c.calendars) if (S[id]) sub({ type: "calendar/event/subscribe", entity_id: id, start: day.toISOString(), end: addDays(day, 14).toISOString() },
       (m) => { this._events[id] = m.events || []; this._queue(); });
     for (const id of c.todo_lists) if (S[id]) sub({ type: "todo/item/subscribe", entity_id: id }, (m) => { this._todos[id] = m.items || []; this._queue(); });
-    if (w && S[w].attributes.supported_features & 1) sub({ type: "weather/subscribe_forecast", entity_id: w, forecast_type: "daily" }, (m) => { this._forecast = m.forecast?.[0]; this._queue(); });
+    if (w && S[w].attributes.supported_features & 1) sub({ type: "weather/subscribe_forecast", entity_id: w, forecast_type: "daily" }, (m) => { this._daily = m.forecast || []; this._forecast = this._daily[0]; this._queue(); });
   }
   _closeFeeds() { for (const p of this._feedOff) p.then((u) => u()).catch(() => {}); this._feedOff = []; }
   _weatherId() { const S = this._hass.states; return S[this._cfg.weather] ? this._cfg.weather : Object.keys(S).find((i) => i.startsWith("weather.")); }
@@ -318,7 +320,7 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver");
     el.classList.toggle("on", this._saver);
     try { on ? el.showPopover() : el.hidePopover(); } catch { /* aeltere Browser: normale Ebene genuegt */ }
-    if (on) { this._camBig = null; this._view = null; this._confirm = null; this._goHome(); }
+    if (on) { WX.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); }
     this._queue();
   }
   _saverView() {
@@ -346,7 +348,7 @@ class HomePanelApp extends HTMLElement {
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
       if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
-      this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
+      WX.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
     }, late ? 300000 : this._cfg.idle_minutes * 60000);
   }
   _goHome() {                            // Startbildschirm: Haus oder eine Etage
@@ -378,7 +380,7 @@ class HomePanelApp extends HTMLElement {
     next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
     next.setAttribute("style", schemeStyle(this._cfg.accent, this._cfg.tone, this._dark()));
-    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + this._dialog() +
+    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + WX.view(this) + this._dialog() +
       `<div class="toast${this._toast ? " on" : ""}" role="status">${esc(this._toast)}</div>`;
     morph(this.shadowRoot.getElementById("app"), next);
     CAMERA.pump(this);
@@ -464,7 +466,7 @@ class HomePanelApp extends HTMLElement {
     const heat = room.loud("climate").filter((i) => !this._dead(i));
     // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
-    return { contacts, isOpen: (i) => this._isOn(i), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
+    return { contacts, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? S[i]?.attributes.rgb_color || [255, 190, 96] : null), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
@@ -724,7 +726,7 @@ class HomePanelApp extends HTMLElement {
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
-      <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="more" data-e="${esc(wid)}">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
+      <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="weather">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
         ${P.length ? `<button class="chip${home.length ? " on" : ""}" data-act="group" data-id="persons">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? [away && `${away} unterwegs`, `${P.length - away} unbekannt`].filter(Boolean).join(", ") : "Niemand da"))}</button>` : ""}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
@@ -824,6 +826,7 @@ class HomePanelApp extends HTMLElement {
   }
   _back() {
     if (this._confirm) this._confirm = null;
+    else if (this._wx) return WX.close(this);
     else if (this._camBig) this._camBig = null;
     else if (this._view?.type === "person" && this._persons().length > 1) this._view = { type: "group", id: "persons" };   // zurueck zur Liste
     else this._view = null;
@@ -833,17 +836,19 @@ class HomePanelApp extends HTMLElement {
     requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".side .body, .phone .sbody, .tablet .spage"); if (b) b.scrollTop = 0; })); }
   _click(ev) {
     if (ev.target.closest("#saver")) { this._setSaver(false); return this._resetIdle(); }   // Antippen weckt nur auf
+    if (ev.target.classList?.contains("pop")) return WX.close(this);      // Tipp neben das Wetter-Popup
     const b = ev.target.closest("button[data-act],g[data-act]");
     if (b && !b.disabled) return this._run(b);
   }
   _run(b) {                          // b = Taste oder Raum in der Hausansicht
+    if (b.dataset.do) return this._set({ ...b.dataset, act: b.dataset.do }, b.dataset.val);
     const { act, id, e } = b.dataset, s = e && this._hass.states[e], on = s?.state === "on";
     const lights = (ids) => ids.filter((i) => !this._dead(i) && !this._cfg.locked_entities.includes(i));
     const temp = (d) => {
       const a = s.attributes, st = a.target_temp_step || .5;
       this._call("climate", "set_temperature", e, { temperature: Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, a.temperature + d * st)) });
     };
-    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset)) return;
+    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset) || WX.click(this, act)) return;
     switch (act) {
       case "room": return this._show("room", id);
       case "group": return this._show("group", id);
@@ -903,14 +908,19 @@ class HomePanelApp extends HTMLElement {
     t._hold = Date.now() + 60000; t.style.setProperty("--v", t.value + "%"); this._resetIdle();
   }
   _change(ev) {
-    const t = ev.target, { act, id, e } = t.dataset, v = Number(t.value);
+    const t = ev.target, { act, e } = t.dataset, v = Number(t.value);
     if (t.type === "range") {        // erst beim Loslassen senden, dann kurz auf HA warten
       t._hold = Date.now() + 1500; setTimeout(() => this._queue(), 1600);
       if (act === "dim") return v ? this._call("light", "turn_on", e, { brightness_pct: v }) : this._call("light", "turn_off", e);
       if (act === "pos") return this._call("cover", "set_cover_position", e, { position: v });
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
-    if (SETTINGS.change(this, act, t.dataset, t.value)) return;
+    this._set(t.dataset, t.value);
+  }
+  // Wert aus einem Dropdown oder einer direkten Auswahl (Tasten, Farbfelder) uebernehmen
+  _set(d, value) {
+    const { act, id, e } = d, t = { value: String(value) }, v = Number(value);
+    if (SETTINGS.change(this, act, d, t.value)) return;
     if (act === "cfg") return this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min", "cam_refresh"].includes(id) ? v : t.value.trim() });
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
@@ -931,7 +941,7 @@ const CSS = `
 /* Volle Bildschirmhoehe: Home Assistant gibt dem Element selbst keine feste Hoehe */
 :host{display:block;height:100vh;height:100dvh;overflow:hidden}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-#app{--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;--warnc:#9a4a12;
+#app{--rain:#2a6fa8;--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;--warnc:#9a4a12;
  --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--edge-1:#a98a67;--edge-2:#8d7152;--glass:#a9d3dd;--blind:#8d958f;--gap:#eef7f8;--heat:#ec7a3c;
  --f-wood-1:#c98f58;--f-wood-2:#a8713f;--f-wood-3:#8d5c31;--f-white-1:#fff;--f-white-2:#e4e2da;--f-white-3:#cbc9bf;--f-dark-1:#4a4f55;--f-dark-2:#33383d;--f-dark-3:#24282c;
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
@@ -940,9 +950,9 @@ const CSS = `
  --wl-creme:var(--wall-1);--wl-weiss:#fcfcf9;--wl-grau:#dcdcd6;--wl-salbei:#cfddc8;--wl-himmel:#cfe1ea;--wl-rose:#f1d8ce;--wl-ocker:#f1dcae;
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
-#app.dark{--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
+#app.dark{--rain:#8cc4f0;--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
  --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
- --f-white-1:#c9cec9;--f-white-2:#a4aaa5;--f-white-3:#868d88;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
+ --f-white-1:#e0e2dd;--f-white-2:#c4c7c1;--f-white-3:#a2a6a0;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
  --wl-creme:#bdb29a;--wl-weiss:#d2d2cd;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -962,7 +972,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
@@ -981,6 +991,7 @@ svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 18px 24px}.hero{border-radius:20px;padding:12px;background:var(--bg2)}.hero svg{height:170px}.hero.lit{background:var(--warm)}
 h3{font-size:16px;font-weight:680;margin:20px 0 6px;display:flex;justify-content:space-between;align-items:center;min-height:28px}.link{color:var(--acc);font-weight:650;min-height:44px;margin:-8px 0;padding:0 4px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border:0}.who{display:flex;align-items:center;gap:12px;min-height:44px;width:100%}.ctl{display:flex;align-items:center;gap:6px}.row .rb{background:var(--bg2);box-shadow:none}.dead{opacity:.55}
+.form .mtr,.mtr{display:inline-flex;flex:none;padding:0;border:0;width:auto;align-items:center;gap:4px;font-weight:600}.sr .mtr input[type]{width:62px;padding:0 4px;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}.mtr input::-webkit-inner-spin-button{display:none}
 .row b.set,b.set{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
 .sw{width:56px;height:44px;display:grid;align-items:center;position:relative}.sw::before{content:"";height:32px;border-radius:16px;background:var(--line);transition:background .2s}.sw i{position:absolute;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .2s}.sw.on::before{background:var(--acc)}.sw.on i{transform:translateX(24px)}
 input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;touch-action:pan-y;cursor:pointer}
@@ -995,7 +1006,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 /* Termine und Listen */
 .ev{grid-template-columns:76px minmax(0,1fr)}.ev time{font-size:15px}.ev .tx small{white-space:normal}.add{display:flex;gap:10px;margin:4px 0 8px}.add input{flex:1;min-height:48px;border-radius:24px;border:1px solid var(--line);background:var(--bg);padding:0 18px}.add .rb{width:48px;height:48px;background:var(--acc);color:var(--card);box-shadow:none}
 .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--mut);display:grid;place-items:center;flex:none}.chk.done .box{background:var(--acc);border-color:var(--acc);color:var(--card)}.chk.done b{text-decoration:line-through;color:var(--mut);font-weight:500}.chk .tx b{white-space:normal}
-.sq{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px #8886;flex:none}.sq.on{outline:3px solid var(--acc);outline-offset:2px}.form input.sq{width:44px;padding:0;border:0;overflow:hidden;background:conic-gradient(#d43,#db3,#4b5,#3ac,#54c,#c4a,#d43)}input.sq::-webkit-color-swatch-wrapper{padding:12px}input.sq::-webkit-color-swatch{border:2px solid #fff;border-radius:50%}
+.sq{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px #8886;flex:none}.sq.ti{background-image:linear-gradient(#0003 1.5px,transparent 1.5px),linear-gradient(90deg,#0003 1.5px,transparent 1.5px)!important;background-size:12px 12px!important}.sq.pl{background-image:repeating-linear-gradient(60deg,transparent 0 9px,#0003 9px 10.5px)!important}.sq.sy{display:grid;place-items:center;color:var(--ink)}.sq.on{outline:3px solid var(--acc);outline-offset:2px}input.sq{width:44px;padding:0;border:0;overflow:hidden;background:conic-gradient(#d43,#db3,#4b5,#3ac,#54c,#c4a,#d43)}input.sq::-webkit-color-swatch-wrapper{padding:12px}input.sq::-webkit-color-swatch{border:2px solid #fff;border-radius:50%}
 /* Bildschirmschoner */
 #saver{display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;overflow:hidden;font:20px/1.35 Inter,Roboto,system-ui,-apple-system,sans-serif}#saver.on{display:block}
 .sv{height:100%;color:#fffdf6;cursor:none;--s:#fffdf6b8;--mdc-icon-size:56px;--ha-icon-size:56px}.sv.light{color:#14201c;--s:#14201cb0}.mv{height:100%;display:grid;align-items:center;justify-items:center;padding:5vh 6vw;transition:transform 3s}

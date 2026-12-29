@@ -35,6 +35,8 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
+Maße von Fenstern und Türen (Breite, Höhe, Brüstungshöhe, Abstand zur Ecke) gelten in Metern in Schritten von 0,1 m. Die Raumhöhe im Bild entspricht 2,5 m. Leuchten der Gruppe „Licht“ leuchten mit dem Licht im Raum oder mit der Lampe, die unter „Leuchtet mit“ gewählt ist.
+
 ## Personen und Karte
 Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person zugeordnet sind. Die Karte kommt von OpenStreetMap über den Server von Home Assistant (ab 2026.12). Mit älteren Versionen fehlt nur die Karte.
 
@@ -85,3 +87,4 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/person.js` | Ansicht einer Person mit Karte |
 | `frontend/farben.js` | Farbschema |
 | `frontend/kamera.js` | Kamerabilder |
+| `frontend/wetter.js` | Wetter-Popup |

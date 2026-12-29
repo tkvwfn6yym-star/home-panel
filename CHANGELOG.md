@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.10.0 (29.12.2026)
+- Neu: Wetter-Popup beim Antippen der Temperatur: aktuelles Wetter mit passendem Himmel und echter Mondphase, Temperaturkurve für 24 Stunden, Vorhersage für die nächsten Tage.
+- Neu: Farbe für Türen, dazu die Rahmenfarbe von Fenstern, Balkontüren und Durchgängen.
+- Neu: Möbel „Bücherregal“ (Länge einstellbar) und Gruppe „Licht“ mit Steh-, Tisch-, Hänge- und Wandleuchte, Lichterkette, LED-Streifen, Leuchtwürfel, Kerzen und Laterne. Sie leuchten im Bild mit dem Licht im Raum oder mit einer bestimmten Lampe.
+- Neu: Fenster und Türen in Schritten von 0,1 m: Breite, Höhe, Abstand zur Ecke und bei Fenstern die Brüstungshöhe. Werte lassen sich auch eintippen.
+- Geändert: Farben und Böden wählst du überall direkt über Farbfelder, kurze Listen über Tasten. Dropdowns gibt es nur noch bei langen Listen und bei den Geräten eines Raums.
+- Geändert: Weiße Möbel und Türen sind in der dunklen Ansicht heller.
+
 ## 0.9.1 (29.12.2026)
 - Behoben: In der dunklen Ansicht waren Wand- und Bodenfarben so stark abgedunkelt, dass sie nicht mehr zur Einstellung passten (Weiß erschien graugrün).
 

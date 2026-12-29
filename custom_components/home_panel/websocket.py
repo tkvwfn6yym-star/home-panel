@@ -58,6 +58,9 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                     vol.Required("w"): _NUM,
                     vol.Optional("e"): vol.All(str, vol.Length(max=255)),
                     vol.Optional("b"): vol.All(str, vol.Length(max=255)),
+                    vol.Optional("c"): _NAME,           # Farbe von Tuerblatt oder Rahmen
+                    vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0.1, max=2.5)),  # Hoehe in m
+                    vol.Optional("u"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2.5)),    # Unterkante in m
                 }
             ],
             vol.Length(max=30),
@@ -83,7 +86,8 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Required("y"): _NUM,
                 vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
                 vol.Optional("c"): _NAME,
-                vol.Optional("l"): _NUM,            # Laenge von Trennwaenden
+                vol.Optional("l"): _NUM,            # Laenge, z. B. von Trennwaenden
+                vol.Optional("e"): vol.All(str, vol.Length(max=255)),            # Lampe, mit der eine Leuchte leuchtet
             }
         ],
         vol.Length(max=60),

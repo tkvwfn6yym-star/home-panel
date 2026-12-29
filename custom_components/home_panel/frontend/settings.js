@@ -23,7 +23,16 @@ export function makeSettings(H) {
   const text = (t, sub) => `<span class="tx"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`;
   const toggle = (t, sub, on, data, off) => `<div class="sr" data-key="${esc(data + t)}">${text(t, sub)}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${esc(t)}" ${data}${off ? " disabled" : ""}><i></i></button></div>`;
   const opts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur ?? "") ? " selected" : ""}>${esc(t)}</option>`).join("");
-  const select = (t, sub, id, list, cur, data) => `<label class="sr" data-key="${esc(id)}">${text(t, sub)}<select id="${esc(id)}" ${data}>${opts(list, cur)}</select></label>`;
+  /* Auswahl, ueberall gleich:
+     Farben und Materialien = Farbfelder (swatch), kurze Listen = Tasten (pick),
+     nur lange Listen und Geraetelisten = Dropdown (drop). "select" entscheidet selbst. */
+  const direct = (data) => `data-act="choose" ${data.replace('data-act="', 'data-do="')}`;
+  const pick = (t, sub, id, list, cur, data) => `<div class="sr ch" data-key="${esc(id)}">${text(t, sub)}<div class="seg" id="${esc(id)}" role="radiogroup" aria-label="${esc(t)}">${list.map(([v, n]) => { const on = cur !== null && String(v) === String(cur ?? ""); return `<button class="opt${on ? " on" : ""}" role="radio" aria-checked="${on}" ${direct(data)} data-val="${esc(v)}">${esc(n)}</button>`; }).join("")}</div></div>`;
+  // list: [Wert, Name, CSS-Farbe, Klasse, Symbol]; own = eigene Farbe erlauben
+  const swatch = (t, sub, id, list, cur, data, own) => { const hit = list.find(([v]) => String(v) === String(cur ?? ""));
+    return `<div class="sr col" data-key="${esc(id)}">${text(t, [hit ? hit[1] : own ? "Eigene Farbe" : "", sub].filter(Boolean).join(". "))}<div class="seg sws" id="${esc(id)}" role="radiogroup" aria-label="${esc(t)}">${list.map(([v, n, css, cls, icon]) => `<button class="sq${cls ? " " + cls : ""}${icon ? " sy" : ""}${hit?.[0] === v ? " on" : ""}" role="radio" aria-checked="${hit?.[0] === v}" aria-label="${esc(n)}" title="${esc(n)}" style="background-color:${css}" ${direct(data)} data-val="${esc(v)}">${icon ? ico(icon) : ""}</button>`).join("")}${own ? `<input type="color" class="sq${hit ? "" : " on"}" id="${esc(id)}-own" aria-label="Eigene Farbe" title="Eigene Farbe" ${data} value="${esc(cur)}">` : ""}</div></div>`; };
+  const select = (t, sub, id, list, cur, data) => (list.length <= 10 && list.reduce((n, [, x]) => n + String(x).length + 4, 0) <= 130 ? pick : drop)(t, sub, id, list, cur, data);
+  const drop = (t, sub, id, list, cur, data) => `<label class="sr" data-key="${esc(id)}">${text(t, sub)}<select id="${esc(id)}" ${data}>${opts(list, cur)}</select></label>`;
   const link = (icon, t, sub, value, path) => `<button class="sr go2" data-key="${esc("go-" + path)}" data-act="spage" data-id="${esc(path)}"><span class="ic">${ico(icon)}</span>${text(t, sub)}<span class="val">${esc(value || "")}</span>${ico("mdi:chevron-right")}</button>`;
   const cfg = (id) => `data-act="cfg" data-id="${id}"`;
   const inList = (field, id) => `data-act="inlist" data-k="${field}" data-id="${esc(id)}"`;
@@ -42,7 +51,7 @@ export function makeSettings(H) {
   const contacts = (a) => a._m.visible.flatMap((r) => r.of("binary_sensor"));
 
   // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
-  const editor = H.makeEditor(H, { grp, text, select });
+  const editor = H.makeEditor(H, { grp, text, select, pick, swatch });
 
   /* ---- Navigation ---- */
   const NAV = [
@@ -73,14 +82,14 @@ export function makeSettings(H) {
 
     aussehen: (a) => ["Farben", "", grp("", `<div class="sr col" role="radiogroup" aria-label="Farben">${[["auto", "Nach Sonnenstand", "Tagsüber hell, nachts dunkel"], ["hell", "Immer hell", ""], ["dunkel", "Immer dunkel", ""]].map(([v, t, s]) =>
       `<button class="radio${a._cfg.theme === v ? " on" : ""}" role="radio" aria-checked="${a._cfg.theme === v}" data-act="sval" data-k="theme" data-v="${v}"><i></i>${text(t, s)}</button>`).join("")}</div>`) +
-      grp("Akzentfarbe", `<div class="sr col">${text(H.ACCENTS[a._cfg.accent] || "Eigene Farbe", "Für Schalter, Auswahl und Hinweise. Wird bei Bedarf angepasst, damit alles lesbar bleibt.")}<div class="seg" role="radiogroup" aria-label="Akzentfarbe">${Object.entries(H.ACCENTS).map(([h, n]) => `<button class="sq${a._cfg.accent === h ? " on" : ""}" role="radio" aria-checked="${a._cfg.accent === h}" aria-label="${n}" title="${n}" style="background:${h}" data-act="sval" data-k="accent" data-v="${h}"></button>`).join("")}<input type="color" class="sq" id="f-accent" aria-label="Eigene Farbe" title="Eigene Farbe" ${cfg("accent")} value="${esc(a._cfg.accent)}"></div></div>`) +
+      grp("Akzentfarbe", swatch("Farbe", "Für Schalter, Auswahl und Hinweise. Wird bei Bedarf angepasst, damit alles lesbar bleibt.", "f-accent", Object.entries(H.ACCENTS).map(([h, n]) => [h, n, h]), a._cfg.accent, cfg("accent"), true)) +
       grp("Hintergrund", `<div class="tones" role="radiogroup" aria-label="Hintergrund">${Object.entries(H.TONES).map(([k, n]) => { const p = H.palette(a._cfg.accent, k, a._dark()), on = a._cfg.tone === k;
         return `<button class="${on ? "on" : ""}" role="radio" aria-checked="${on}" data-act="sval" data-k="tone" data-v="${k}"><span style="background:${p.bg2}"><i style="background:${p.card}"></i><i style="background:${p.acc}"></i></span>${n}</button>`; }).join("")}</div>`, "Gilt für das ganze Panel, hell und dunkel. Die Farbe des Bildschirmschoners stellst du dort ein.") +
       (a._cfg.accent !== H.DEFAULTS.accent || a._cfg.tone !== H.DEFAULTS.tone ? `<button class="wide" data-act="scolor">Ausgangsfarben wiederherstellen</button>` : "")],
 
     schoner: (a) => { const c = a._cfg; return ["Bildschirmschoner", "Erscheint auf Tablet und PC, nicht auf dem iPhone. Antippen weckt nur auf.",
       grp("", select("Einschalten", "", "f-saver", [[0, "Nie"], ...[1, 2, 3, 5, 10, 15, 30, 60].map((n) => [n, `nach ${n} min`])], c.saver_minutes, cfg("saver_minutes")) +
-        `<div class="sr col">${text("Hintergrund", "Die Schriftfarbe passt sich an")}<div class="seg" role="radiogroup" aria-label="Hintergrundfarbe">${Object.entries(SAVER_COLORS).map(([h, n]) => `<button class="sq${c.saver_color === h ? " on" : ""}" role="radio" aria-checked="${c.saver_color === h}" aria-label="${n}" title="${n}" style="background:${h}" data-act="sval" data-k="saver_color" data-v="${h}"></button>`).join("")}<input type="color" class="sq" id="f-color" aria-label="Eigene Farbe" title="Eigene Farbe" ${cfg("saver_color")} value="${esc(c.saver_color)}"></div></div>`) +
+        swatch("Hintergrund", "Die Schriftfarbe passt sich an", "f-color", Object.entries(SAVER_COLORS).map(([h, n]) => [h, n, h]), c.saver_color, cfg("saver_color"), true)) +
       grp("Inhalte", Object.entries(SAVER_PARTS).map(([k, n]) => toggle(n, "", c.saver_show.includes(k), inList("saver_show", k))).join("")) +
       `<button class="wide" data-act="saver">Jetzt ansehen</button>`]; },
 
@@ -148,8 +157,8 @@ export function makeSettings(H) {
         select("Temperatur", r.temp == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.temp)}°`, "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
         select("Luftfeuchte", r.hum == null ? "Zurzeit kein Wert" : `Zurzeit ${H.num(r.hum, 0)} %`, "ah-" + id, by("humidity"), r.humidity_entity_id, admin + ' data-k="humidity_entity_id"'), "Die Sensoren für Temperatur und Luftfeuchte werden beim Bereich in Home Assistant gespeichert.") +
       view("tile", "Kachel", { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", "Raumansicht", DETAIL) +
-      (r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt.") : "") +
-      (extra.length ? grp("Zusätzliche Werte", filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => select(label(a._hass, i, r), a._value(i), "s-" + i, [["", "Nicht anzeigen"], ["raum", "In der Raumansicht"], ["kachel", "Raumansicht und Kachel"]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join("")) : "")];
+      (r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt.") : "") +
+      (extra.length ? grp("Zusätzliche Werte", filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), a._value(i), "s-" + i, [["", "Nicht anzeigen"], ["raum", "In der Raumansicht"], ["kachel", "Raumansicht und Kachel"]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join("")) : "")];
   }
 
   function personPage(a, id) {
@@ -229,6 +238,7 @@ export const SETTINGS_CSS = `
 .sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
 .sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}
 .tones{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:14px}.tones button{display:grid;gap:8px;justify-items:center;align-content:start;text-align:center;padding:10px 8px;border-radius:18px;font-size:14px;font-weight:600;line-height:1.2}.tones .on{box-shadow:inset 0 0 0 3px var(--acc)}.tones span{display:flex;gap:6px;align-items:end;justify-content:center;width:100%;height:62px;border-radius:12px;padding:12px;box-shadow:inset 0 0 0 1px #8884}.tones i{width:34%;height:100%;border-radius:8px}.tones i+i{width:16%}
+.sr.ch{flex-wrap:wrap;padding-block:12px}.sr.ch .tx{flex:1 1 190px}.sr.ch .seg{flex:0 1 auto;max-width:100%}.sws{gap:12px;padding:6px 3px 4px}
 .radio{display:flex;align-items:center;gap:14px;min-height:52px;width:100%}.radio i{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);flex:none}.radio.on i{border:8px solid var(--acc)}.past{opacity:.55}.spage>.wide{background:var(--card);box-shadow:var(--sh);margin-bottom:22px}
 .abs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border-top:1px solid var(--line)}.abs:first-child{border:0}.abs label{display:grid;gap:4px;font-size:15px;color:var(--mut)}.abs input,.abs select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}.abs .wide{grid-column:1/-1;margin:4px 0 0}
 .phone .sbody{display:block;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}.phone .shead{padding:calc(14px + env(safe-area-inset-top)) 16px 10px}.phone .shead h1{font-size:25px;overflow:hidden;text-overflow:ellipsis}.phone .sr{gap:8px;padding-inline:14px}.phone .spage .who .ic{display:none}.phone .spage .sr .rb{width:40px}.phone .snav,.phone .spage{overflow:visible;padding:4px 16px 30px}
