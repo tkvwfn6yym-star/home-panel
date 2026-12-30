@@ -45,7 +45,7 @@ export function makeAutomations(H, UI) {
 
   /* ---- Seiten ---- */
   function listPage(a) {
-    return ["Rollläden", "Eine Regel je Rollladen: Zeiten, Sonne, Anwesenheit, laufende Geräte und Sturm. Die Regeln laufen in Home Assistant, auch wenn kein Panel geöffnet ist.",
+    return ["Beschattung", "Eine Regel je Rollladen oder Lamellendach: Zeiten, Sonne, Anwesenheit, laufende Geräte und Sturm. Die Regeln laufen in Home Assistant, auch wenn kein Panel geöffnet ist.",
       grp("", covers(a).map((c) => link("mdi:window-shutter-auto", name(a, c), [roomName(a, c), why(a, c)].filter(Boolean).join(", "), a._cfg.shades[c] ? (rule(a, c).on ? "Ein" : "Aus") : "", "rolllaeden/" + c)).join(""),
         "Fensterkontakt und Melder aus demselben Raum sind beim Anlegen schon eingetragen.")];
   }

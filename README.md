@@ -74,8 +74,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Mehrere Durchgänge gibt es nur bei Roborock (Befehl `app_segment_clean`).
 - Offene Aufträge stehen in `.storage/home_panel.jobs`.
 
-## Automationen: Rollläden
-- Einstellungen > Automationen > Rollläden > Rollladen > Regel anlegen. Neue Regeln sind ausgeschaltet.
+## Automationen: Beschattung (Rollläden)
+- Einstellungen > Automationen > Beschattung > Rollladen > Regel anlegen. Neue Regeln sind ausgeschaltet.
 - Die Regeln laufen in Home Assistant (`shades.py`), nicht im Browser. Geprüft wird bei jeder Änderung und alle 30 Sekunden.
 - Reihenfolge: Sturm, Nacht, offenes Fenster, Handbedienung, Raum in Nutzung, Sonnenschutz, sonst offen.
 - Handbedienung gilt bis zum nächsten Wechsel zwischen Tag und Nacht oder bis „Automatik fortsetzen“.

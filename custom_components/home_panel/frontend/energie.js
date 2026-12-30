@@ -295,7 +295,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? "Keine Daten" : "Lädt";
     const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
     const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`;
-    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energieflussübersicht heute"><header><h2>Energieflussübersicht (heute)</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
+    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energieübersicht"><header><h2>Energieübersicht</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
       ${flow(a, "")}<div class="ets">${box("use", "Verbrauch", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
         ${box("aut", "Autarkie", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
         ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `${kwh(left)} von ${kwh(all)}` : "") : ""}</div>

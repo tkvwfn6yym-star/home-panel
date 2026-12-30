@@ -80,8 +80,8 @@ export function makeSettings(H) {
       ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`],
       ["energie", "mdi:lightning-bolt-outline", "Energie", (a) => (a._cfg.energy ? "Ein" : "Aus")],
       ["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
-    ["auto", "mdi:window-shutter-auto", "Automationen", "Rollläden, Licht und Reinigung", [
-      ["rolllaeden", "mdi:window-shutter-auto", "Rollläden", (a) => auto.status(a), (a) => auto.covers(a).length],
+    ["auto", "mdi:window-shutter-auto", "Automationen", "Beschattung, Licht und Reinigung", [
+      ["rolllaeden", "mdi:window-shutter-auto", "Beschattung", (a) => auto.status(a), (a) => auto.covers(a).length],
       ["licht", "mdi:lightbulb-auto-outline", "Licht", (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
       ["putzplan", "mdi:calendar-clock", "Reinigungsplan", (a) => rules.planStatus(a), (a) => rules.planCount(a)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
     ["system", "mdi:cog-outline", "System", "Dieses Gerät, Sicherung, Version", [

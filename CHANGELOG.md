@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.26.1 (30.12.2026)
+
+- Einstellungen > Automationen: „Rollläden“ heißt jetzt „Beschattung“.
+- Fenster der Solarleistung heißt jetzt „Energieübersicht“.
+
 ## 0.26.0 (30.12.2026)
 
 - Neu: Einstellungen > Übersicht > Energie > „Akku nach Prognose“ für die Anker Solarbank. Kommt weniger Sonne als der durchschnittliche Tagesverbrauch, gibt sie nur wenig ab und der Speicher füllt sich auf 60 bis 80 %. Sonst gilt die volle Leistung. Grenzen, Leistung und Zeitraum sind einstellbar. Vorgabe: aus, zum Ausprobieren gibt es „Nur anzeigen“.
