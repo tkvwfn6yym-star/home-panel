@@ -17,7 +17,11 @@ export function makeRules(H, UI) {
   const ready = (a) => "on" in a._cfg.light_defaults;      // fehlt, solange HA nach einem Update noch nicht neu gestartet ist
   const motions = (a) => all(a, "binary_sensor", (x) => ["motion", "occupancy", "presence"].includes(x.device_class));
   const doors = (a) => all(a, "binary_sensor", (x, i) => ["door", "opening", "garage_door"].includes(x.device_class) && area(a, i));
-  const lamps = (a) => all(a, "light", (x, i) => !x.entity_id && !x.is_hue_group && area(a, i));      // Gruppen wuerden doppelt schalten
+  /* Zur Auswahl stehen dieselben Lampen wie in der Raumansicht. Eine Leuchte aus mehreren Birnen ist in Home
+   * Assistant oft eine Gruppe, deren Birnen ausgeblendet sind: Dann steht die Gruppe hier. Sind die Birnen selbst
+   * sichtbar, stehen sie statt der Gruppe da, sonst wuerde doppelt geschaltet. Hue-Raeume und Status-LEDs nie. */
+  const lamps = (a) => { const E = a._hass.entities, bulbs = all(a, "light", (x, i) => !x.is_hue_group && area(a, i) && !E[i]?.entity_category && !a._cfg.hidden_entities.includes(i) && !/status[_ -]?led/i.test(`${i} ${x.friendly_name}`));
+    return bulbs.filter((i) => { const m = S(a)[i].attributes.entity_id; return !Array.isArray(m) || !m.some((x) => bulbs.includes(x)); }); };
   // Taster je Geraet zusammengefasst: [Schluessel, Name, Raum, Tasten]
   const switches = (a) => { const by = {};
     for (const i of all(a, "event", (x) => x.device_class === "button")) { const dev = a._hass.entities[i]?.device_id, d = a._hass.devices?.[dev]; (by[dev || i] ||= [dev || i, d?.name_by_user || d?.name || name(a, i), area(a, i), []])[3].push(i); }
@@ -82,7 +86,7 @@ export function makeRules(H, UI) {
     // Geraete des Raums als Schalter, weitere aus anderen Raeumen als Auswahl
     const choose = (k, every, sub, more, stop = []) => { const near = every.filter((i) => area(a, i) === r || x[k].includes(i)), far = every.filter((i) => !near.includes(i) && !stop.includes(i));
       return near.map((i) => toggle(label(i), sub(i), x[k].includes(i), `data-act="rlin" data-id="${e}" data-k="${k}" data-e="${esc(i)}"`)).join("") +
-        x[k].filter((i) => !every.includes(i)).map((i) => toggle(i, "Nicht mehr vorhanden", true, `data-act="rlin" data-id="${e}" data-k="${k}" data-e="${esc(i)}"`)).join("") +
+        x[k].filter((i) => !every.includes(i)).map((i) => toggle(S(a)[i] ? label(i) : i, S(a)[i] ? "In der Raumansicht ausgeblendet" : "Nicht mehr vorhanden", true, `data-act="rlin" data-id="${e}" data-k="${k}" data-e="${esc(i)}"`)).join("") +
         (far.length ? drop(more, "", `rl-${k}`, [["", "Hinzufügen"], ...far.map((i) => [i, label(i)])], "", `data-act="rladd" data-id="${e}" data-k="${k}"`) : ""); };
     const seen = (i) => (a._isOn(i) ? "Erkennt gerade jemanden" : DEAD.includes(S(a)[i].state) ? "Nicht erreichbar" : "Zurzeit niemand");
     const lit = (i) => (a._isOn(i) ? "An" : DEAD.includes(S(a)[i].state) ? "Nicht erreichbar" : "Aus"), used = Object.keys(a._cfg.light_rules).filter((o) => o !== r).flatMap((o) => [...L.rule(a, o).lights, ...L.rule(a, o).night_lights]);

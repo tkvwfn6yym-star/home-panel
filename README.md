@@ -82,6 +82,12 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
 - Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
 
+## Lampen und Steckdosen im Detail
+
+- Antippen des Namens öffnet das Fenster, der Schalter daneben schaltet weiter direkt.
+- Der Leistungssensor einer Steckdose wird am selben Gerät oder am gleichen Namen erkannt (`switch.pc` und `sensor.pc_power`). Der Verbrauch kommt vom Zähler, der im Energie-Dashboard zu dieser Leistung gehört, sonst vom Zähler des Geräts. Kosten: Verbrauch mal Fixpreis.
+- Der Ausschalt-Timer liegt in `.storage/home_panel.timers`. Wird das Gerät vorher ausgeschaltet, entfällt er. Ist es beim Ablauf nicht erreichbar, wird es 15 Minuten lang weiter versucht.
+
 ## Automationen: Licht bei Bewegung
 - Einstellungen > Automationen > Licht > Raum > Regel anlegen. Neue Regeln sind ausgeschaltet.
 - Eingeschaltet wird, wenn ein Melder neu anspringt oder eine Tür aufgeht, es dunkel genug ist und noch keine der gewählten Lampen brennt. Wird es dunkel, während jemand im Raum sitzt, geht das Licht erst bei der nächsten neuen Meldung an.
@@ -127,6 +133,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
+| `frontend/detail.js` | Fenster für Lampen und Steckdosen |
+| `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `plan.py` | Geplante Reinigungen starten |
 | `frontend/energie.js` | Ansicht Energie |

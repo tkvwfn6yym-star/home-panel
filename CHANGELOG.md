@@ -1,5 +1,17 @@
 # Verlaufsprotokoll
 
+## 0.22.0 (30.12.2026)
+
+- Neu: Eigenes Fenster für Lampen (Helligkeit, Lichtfarbe, Farben) und Steckdosen (Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden). Es öffnet sich beim Antippen des Namens, „Mehr in Home Assistant“ führt zum bisherigen Dialog.
+- Neu: Ausschalt-Timer für Lampen und Steckdosen. Er läuft in Home Assistant, auch wenn kein Panel geöffnet ist, und übersteht einen Neustart.
+- Neu: Hausansicht ohne Beschriftung. Einstellungen > Grundriss und Einrichtung > „Im Haus“ > Beschriftung > „Nichts“, je Gerät möglich.
+- Geändert: Auf Tablet und PC geht der Kopf über die ganze Breite. Inhalt und rechte Spalte beginnen darunter auf einer Linie.
+- Geändert: In der Energie-Ansicht steht rechts nur noch „Größte Verbraucher“. Den Energiefluss zeigt das Fenster der Solarleistung. Ist sie im Kopf ausgeblendet, bleibt er in der Ansicht.
+- Geändert: Energiewerte stehen immer mit Einheit und jede Angabe in eigener Zeile. „bis jetzt“ entfällt, verglichen wird weiter bis zur gleichen Uhrzeit.
+- Geändert: Der Lichtkreis im Raumbild ist größer, liegt über dem Esstisch und reicht in offen angrenzende Räume.
+- Behoben: In den Lichtregeln fehlten Leuchten, die in Home Assistant eine Gruppe sind, zum Beispiel eine Deckenlampe aus mehreren Birnen. Status-LEDs stehen nicht mehr zur Auswahl.
+- Behoben: Der Pfeil in Auswahllisten war auf dem iPad kaum zu sehen.
+
 ## 0.21.0 (30.12.2026)
 
 - Neu: Taster übersteuern die Lichtregel ihres Raums. Nach einem Tastendruck schaltet die Regel weder ein noch aus, bis im Raum für die eingestellte Zeit keine Bewegung war. Taster lassen sich je Regel abwählen oder aus anderen Räumen ergänzen.

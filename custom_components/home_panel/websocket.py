@@ -252,7 +252,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_fit"): bool,
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
-        vol.Optional("sign_text"): vol.In(["wert", "name"]),
+        vol.Optional("sign_text"): vol.In(["wert", "name", "keine"]),
         vol.Optional("op_std"): {
             vol.In(["win", "french", "door", "exit"]): {
                 vol.Optional("w"): _SIZE,
@@ -321,6 +321,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_replace)
     websocket_api.async_register_command(hass, ws_clean)
     websocket_api.async_register_command(hass, ws_shade)
+    websocket_api.async_register_command(hass, ws_timer)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})
@@ -343,6 +344,7 @@ def ws_subscribe(
         config["light_state"] = hass.data[DOMAIN]["lights"].describe()    # nur Anzeige
         config["plan_defaults"] = PLAN_DEFAULTS
         config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
+        config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
         previous = hass.data[DOMAIN]["previous"]
         config["previous"] = previous["created"] if previous else None
@@ -514,3 +516,28 @@ def ws_shade(
         connection.send_result(msg["id"])
     else:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Die Regel ist nicht eingeschaltet")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/timer/set",
+        vol.Required("entity"): _ENTITY,
+        vol.Required("minutes"): vol.All(int, vol.Range(min=0, max=1440)),   # 0 = abbrechen
+    }
+)
+@callback
+def ws_timer(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Ausschalt-Timer stellen. Erlaubt fuer alle, die das Geraet auch sonst schalten duerfen."""
+    if not connection.user.permissions.check_entity(msg["entity"], POLICY_CONTROL):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+        return
+    try:
+        hass.data[DOMAIN]["timers"].async_set(msg["entity"], msg["minutes"])
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "timer_failed", str(err))
+        return
+    connection.send_result(msg["id"])

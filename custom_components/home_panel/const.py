@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -35,7 +35,8 @@ LEVEL = 1                             # 1 = Kamera
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "area_order", "hidden_areas", "hidden_entities",
+    "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "sign_text",
+    "area_order", "hidden_areas", "hidden_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
     "calendars", "todo_lists", "cam_refresh", "cam_battery",
@@ -87,7 +88,7 @@ DEFAULT_CONFIG = {
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"
     "signs": {},                      # Namensschilder im Haus, von Hand gesetzt: {area_id: [x, y]}
-    "sign_text": "wert",              # Text darauf: wert (mit Temperatur) | name
+    "sign_text": "wert",              # Text darauf: wert (mit Temperatur) | name | keine (Haus ganz ohne Beschriftung)
     "op_std": {},                     # Standardmasse je Art von Fenster und Tuer (Meter)
     "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
     "light_rules": {},                # Automationen: Licht bei Bewegung je Raum, siehe LIGHT_DEFAULTS

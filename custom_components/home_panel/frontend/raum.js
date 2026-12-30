@@ -653,7 +653,7 @@ function roomParts(l, info, o) {
   /* Lichtschein: nur dort, wo eine Leuchte brennt. Auf dem Boden ein weicher Fleck in ihrer Farbe,
    * am Schirm der Schein aus itemSvg. Brennt nur Licht, das nicht im Raum eingezeichnet ist,
    * gibt es einen dezenten Fleck in der Raummitte. */
-  const B = G.big, pools = [], pool = (x, y, R, c, k) => pools.push(low ? { x, y, R: R * 1.2, c, k: Math.min(.95, k * 1.6 + .1) } : { x, y, R, c, k });      // im Haus kraeftiger, damit Licht auf einen Blick auffaellt
+  const B = G.big, pools = [], pool = (x, y, R, c, k) => pools.push(low ? { x, y, R: R * 1.75, c, k: Math.min(.95, k * 1.6 + .1) } : { x, y, R: R * 1.35, c, k });      // im Haus kraeftiger, damit Licht auf einen Blick auffaellt
   placed.forEach((c) => {
     const light = lightOf(c); if (!light) return;
     const [iw, id] = sizeOf(c), cx = c.x + iw / 2, cy = c.y + id / 2, lv = light.level ?? 1, R = (POOL[c.t] || 3) * scaleOf(c);
@@ -661,14 +661,21 @@ function roomParts(l, info, o) {
     const long = Math.max(iw, id), n = Math.max(1, Math.round(long / 2.6));                         // Lichterkette und LED-Streifen leuchten auf ganzer Laenge
     for (let i = 0; i < n; i++) { const t = (i + .5) / n * long; pool(iw > id ? c.x + t : cx, iw > id ? cy : c.y + t, R, light, .16 + .2 * lv); }
   });
-  if (info.lit && !pools.length) pool(B.x + B.w / 2, B.y + B.d / 2, Math.min(B.w, B.d) * .42, info.color, .2 + .25 * info.level);
+  if (info.lit && !pools.length) {     // am ehesten haengt die Lampe ueber dem Esstisch, sonst in der Raummitte
+    const t = placed.find((c) => c.t === "dtable"), [tw, td] = t ? sizeOf(t) : [];
+    pool(t ? t.x + tw / 2 : B.x + B.w / 2, t ? t.y + td / 2 : B.y + B.d / 2, Math.max(2.6, Math.min(6, Math.min(B.w, B.d) * .5)), info.color, .2 + .25 * info.level);
+  }
+  let shine = "";
   if (pools.length) {
     const cid = "fl" + G.rects.map((q) => P(q.x, q.y).map((n) => Math.round(n)).join("_") + "_" + Math.round(q.w * 9) + "_" + Math.round(q.d * 9)).join("_").replace(/-/g, "m"), grads = new Map();
     const spots = pools.map((q) => {
       const rgb = q.c.slice(0, 3).join(","), gid = "po" + rgb.replace(/,/g, "_"), [x, y] = P(q.x, q.y); grads.set(gid, rgb);
       return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(q.R * 1.2247 * S).toFixed(1)}" ry="${(q.R * .7071 * S).toFixed(1)}" fill="url(#${gid})" opacity="${q.k.toFixed(2)}"/>`;
     }).join("");
-    ground += `<defs><clipPath id="${cid}">${G.rects.map((q) => `<polygon points="${pts([P(q.x, q.y), P(q.x + q.w, q.y), P(q.x + q.w, q.y + q.d), P(q.x, q.y + q.d)])}"/>`).join("")}</clipPath>${[...grads].map(([k, c]) => `<radialGradient id="${k}"><stop offset="0" stop-color="rgb(${c})"/><stop offset=".45" stop-color="rgb(${c})" stop-opacity=".5"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`).join("")}</defs><g clip-path="url(#${cid})" class="pool">${spots}</g>`;
+    // Im Haus darf das Licht in offen angrenzende Raeume scheinen (o.open), sonst endet es am eigenen Boden
+    const own = `${G.rects.map((q) => ({ ...q })).concat(o.open || []).map((q) => `<polygon points="${pts([P(q.x, q.y), P(q.x + q.w, q.y), P(q.x + q.w, q.y + q.d), P(q.x, q.y + q.d)])}"/>`).join("")}`;
+    shine = `<defs><clipPath id="${cid}">${own}</clipPath>${[...grads].map(([k, c]) => `<radialGradient id="${k}"><stop offset="0" stop-color="rgb(${c})"/><stop offset=".5" stop-color="rgb(${c})" stop-opacity=".6"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`).join("")}</defs><g clip-path="url(#${cid})" class="pool" pointer-events="none">${spots}</g>`;
+    if (!low) ground += shine;          // im Haus zeichnet floorPicture den Schein ueber alle Boeden
   }
   // Person, wenn Bewegung oder Praesenz erkannt ist; beim Einrichten immer, damit man sie verschieben kann
   if (!out || info.motion) if (info.motion || (o.edit && info.motion != null)) {
@@ -682,7 +689,7 @@ function roomParts(l, info, o) {
     part(x0 - .8, y0 - .8, 1.6, way + 1.6, `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`);
   }
   if (over && low) part(l.w * .4, l.d * .4, .1, .1, over);
-  return { edge, ground, parts, labels, badges, over: low ? "" : over };
+  return { edge, ground, shine: low ? shine : "", parts, labels, badges, over: low ? "" : over };
 }
 
 // Reihenfolge merken: sie haengt nur von der Lage ab, nicht von Licht oder Bewegung
@@ -843,16 +850,22 @@ export function floorPicture(rooms, pos, o, esc) {
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
   const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
   const near = (r) => at.filter((q) => q !== r && q.look.wall !== "keine").flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
-  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), bare: !!o.roof }) }));
+  // Raeume, die ohne Wand ineinander uebergehen: dort endet ein Lichtschein nicht an der Raumgrenze
+  const outside = (r) => r.look.wall === "keine", gate = (p, q) => geometry(p.look).walls.some((w) => w.back && wallStyle(p.look, w).h === "keine" && geometry(q.look).rects.some((k) => {
+    const [c, a, b, e, lo, hi] = w.ax === "x" ? [p.x + w.c, p.y + w.a, p.y + w.b, q.x + k.x + k.w, q.y + k.y, q.y + k.y + k.d] : [p.y + w.c, p.x + w.a, p.x + w.b, q.y + k.y + k.d, q.x + k.x, q.x + k.x + k.w];
+    return Math.abs(c - e) < .1 && Math.min(b, hi) - Math.max(a, lo) > 1; }));
+  const spill = (r) => { const seen = new Set([r]), todo = [r]; while (todo.length) { const p = todo.pop(); for (const q of at) if (!seen.has(q) && !outside(p) && !outside(q) && (gate(p, q) || gate(q, p))) { seen.add(q); todo.push(q); } }
+    seen.delete(r); return [...seen].flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d }))); };
+  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), open: spill(r), bare: !!o.roof }) }));
   // Flachdach: Platte mit umlaufender Kante; innen liegende Kanten verschwinden unter den Nachbarflaechen
   const slab = [...roof].sort((p, q) => p.x + p.y - q.x - q.y), face = (r, z) => [P(r.x, r.y, z), P(r.x + r.w, r.y, z), P(r.x + r.w, r.y + r.d, z), P(r.x, r.y + r.d, z)];
   const cover = slab.map((r) => poly([P(r.x, r.y + r.d), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x, r.y + r.d, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], SHADE)).join("") +
     slab.map((r) => poly(face(r, 0), "var(--roof)", ' stroke="var(--roof)" stroke-width=".8"')).join("");
   const marks = at.filter((r) => o.sel === r.id || hit.has(r.id)).map((r) => geometry(r.look).walls.map((q) => { const p = wallPoint(q, q.a), n = wallPoint(q, q.b); return `<polyline points="${pts([P(r.x + p.x, r.y + p.y), P(r.x + n.x, r.y + n.y)])}" class="picked${hit.has(r.id) ? " bad" : ""}"/>`; }).join("")).join("");
-  const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
+  const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") + built.map((x) => x.shine || "").join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
   const size = Math.max(6, Math.min(19, 13 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
-  const names = signs(at, Number(size), o, P, esc);
+  const names = o.plain ? "" : signs(at, Number(size), o, P, esc);
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }

@@ -72,7 +72,7 @@ export const saving = (part, price) => (part.solar + pos(part.batt - (part.gridB
 export function makeEnergy(H) {
   const { esc, ico, num, DEAD } = H;
   const S = (a) => a._hass.states, st = (a) => (a._en ??= { span: "day", n: 0, mode: "use", at: null });
-  const kwh = (v) => `${num(v, Math.abs(v) >= 100 ? 0 : 1)} kWh`, watt = (v) => (Math.abs(v) >= 1e4 ? `${num(v / 1000, 1)} kW` : `${num(v, 0)} W`);
+  const kwh = (v) => `${num(v, Math.abs(v) >= 100 ? 0 : 1)}\u00a0kWh`, watt = (v) => (Math.abs(v) >= 1e4 ? `${num(v / 1000, 1)} kW` : `${num(v, 0)} W`);
   const val = (a, id) => { const s = S(a)[id], v = Number(s?.state); return !s || DEAD.includes(s.state) || s.state === "" || isNaN(v) ? null : v; };
   const power = (a, id) => { const v = val(a, id), u = S(a)[id]?.attributes.unit_of_measurement; return v == null ? null : v * ({ kW: 1e3, MW: 1e6, mW: 1e-3 }[u] || 1); };
   const money = (a, v) => { try { return v.toLocaleString("de-DE", { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(v, 2); } };
@@ -153,22 +153,24 @@ export function makeEnergy(H) {
   }
   function compare(d) {
     if (d.was == null || d.was < .05) return "";
-    const p = Math.round((d.total / d.was - 1) * 100), then = { day: ["gestern bis jetzt", "am Vortag"], week: ["Vorwoche bis jetzt", "Vorwoche"], month: ["Vormonat bis jetzt", "Vormonat"], year: ["Vorjahr bis jetzt", "Vorjahr"] }[d.span][d.live ? 0 : 1];
+    const p = Math.round((d.total / d.was - 1) * 100), then = { day: ["gestern", "am Vortag"], week: ["Vorwoche", "Vorwoche"], month: ["Vormonat", "Vormonat"], year: ["Vorjahr", "Vorjahr"] }[d.span][d.live ? 0 : 1];
     return p ? `${Math.abs(p)} % ${p < 0 ? "weniger" : "mehr"} als ${then}` : `Genauso viel wie ${then}`;
   }
 
   /* ---- Kennzahlen ---- */
+  // Zusatz unter einer Zahl: jede Angabe in eigener Zeile
+  const lines = (sub) => { const l = [].concat(sub).filter(Boolean); return l.length ? `<small>${l.map((x) => `<span>${esc(x)}</span>`).join("")}</small>` : ""; };
   const haPrice = (a) => { const p = a._enSrc?.price; return typeof p === "string" ? val(a, p) : p ?? null; };
   function tiles(a, d) {
     const src = a._enSrc, s = d.sum, p = d.part, got = p.grid + p.solar + p.batt, price = haPrice(a), fix = a._cfg.energy_price || price;      // eigener Fixpreis, sonst der Preis aus dem Energie-Dashboard
-    const box = (t, v, sub) => `<div class="et" data-key="et-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`, meter = src.imp.length === 1 ? S(a)[src.imp[0]] : null, reading = meter && val(a, src.imp[0]);
+    const box = (t, v, sub) => `<div class="et" data-key="et-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`, meter = src.imp.length === 1 ? S(a)[src.imp[0]] : null, reading = meter && val(a, src.imp[0]);
     const wide = ((a._w || 1280) - 414) / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
     return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
-      ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? `Ø ${money(a, s.cost / s.imp)}, gerade ${money(a, price)} je kWh` : price != null ? `${money(a, price)} je kWh` : "") : ""}
-      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [fix > 0 ? `${money(a, saving(p, fix))} gespart` : "", d.fc != null ? `Prognose ${kwh(d.fc)}` : ""].filter(Boolean).join(", ") || `${kwh(p.solar)} direkt verbraucht`) : ""}
-      ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", `Solar ${num(p.solar, 1)}${src.dis.length ? `, Akku ${num(p.batt, 1)}` : ""} kWh`) : ""}
+      ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [`Ø ${money(a, s.cost / s.imp)} je kWh`, `gerade ${money(a, price)} je kWh`] : price != null ? `${money(a, price)} je kWh` : "") : ""}
+      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [fix > 0 ? `${money(a, saving(p, fix))} gespart` : "", d.fc != null ? `Prognose ${kwh(d.fc)}` : fix > 0 ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}
+      ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", [`Solar ${kwh(p.solar)}`, src.dis.length ? `Akku ${kwh(p.batt)}` : ""]) : ""}
       ${src.dis.length ? box("Aus dem Akku", kwh(s.dis), `${kwh(s.chg)} geladen`) : ""}
-      ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)} ${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""].filter(Boolean).join(", ")) : ""}</div>`;
+      ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)}\u00a0${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""]) : ""}</div>`;
   }
 
   /* ---- Diagramm ---- */
@@ -178,9 +180,9 @@ export function makeEnergy(H) {
   function chart(a, d) {
     const e = st(a), sun = e.mode === "sun" && a._enSrc.sol.length, M = MODES[sun ? "sun" : "use"].filter(([k]) => (k === "batt" || k === "solBatt" ? a._enSrc.dis.length : k === "solGrid" ? a._enSrc.exp.length : k === "solar" ? a._enSrc.sol.length : true));
     const all = (b) => M.reduce((n, [k]) => n + b[k], 0), fc = sun && d.fc != null, { top, ticks } = scale(Math.max(...d.bars.map(all), ...(fc ? d.bars.map((b) => b.fc) : [0]))), n = d.bars.length, sel = d.bars[e.at];
-    const dec = top < 1 ? 2 : top < 10 ? 1 : 0, every = d.span === "day" ? 3 : d.span === "month" ? 5 : 1, f = (v) => num(v, v >= 100 ? 0 : v < 1 ? 2 : 1), tip = (b) => [`${barName(d, b, true)}: ${f(all(b))} kWh`, ...M.map(([k, t]) => `${t} ${f(b[k])}`), ...(fc ? [`Prognose ${f(b.fc)}`] : [])];
+    const dec = top < 1 ? 2 : top < 10 ? 1 : 0, every = d.span === "day" ? 3 : d.span === "month" ? 5 : 1, f = (v) => num(v, v >= 100 ? 0 : v < 1 ? 2 : 1), tip = (b) => [`${barName(d, b, true)}: ${f(all(b))} kWh`, ...M.map(([k, t]) => `${t} ${f(b[k])} kWh`), ...(fc ? [`Prognose ${f(b.fc)} kWh`] : [])];
     const read = sel ? `<b>${esc(barName(d, sel, true))}</b> <strong>${f(all(sel))} kWh</strong>` : `<b>Gesamt</b> <strong>${f(sun ? d.sum.sol : d.total)} kWh</strong>`;
-    const head = `<div class="ech"><ul>${M.map(([k, t, c]) => `<li><i class="k ${c}"></i>${esc(t)} <span>${f(sel ? sel[k] : d.part[k])}</span></li>`).join("")}${fc ? `<li><i class="k fcl"></i>Prognose <span>${f(sel ? sel.fc : d.fc)}</span></li>` : ""}</ul><p aria-live="polite">${read}</p></div>`;
+    const head = `<div class="ech"><ul>${M.map(([k, t, c]) => `<li><i class="k ${c}"></i>${esc(t)} <span>${f(sel ? sel[k] : d.part[k])} kWh</span></li>`).join("")}${fc ? `<li><i class="k fcl"></i>Prognose <span>${f(sel ? sel.fc : d.fc)} kWh</span></li>` : ""}</ul><p aria-live="polite">${read}</p></div>`;
     if (!d.any) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<p class="hint">Für diesen Zeitraum gibt es keine Aufzeichnung.</p></div>`;
     if (e.table) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<div class="etab"><table><thead><tr><th>${{ day: "Stunde", year: "Monat" }[d.span] || "Tag"}</th>${M.map(([, t]) => `<th>${esc(t)}</th>`).join("")}${fc ? "<th>Prognose</th>" : ""}<th>Summe kWh</th></tr></thead><tbody>${d.bars.filter((b) => b.from <= Date.now()).map((b) => `<tr><th>${esc(barName(d, b, true))}</th>${M.map(([k]) => `<td>${f(b[k])}</td>`).join("")}${fc ? `<td>${f(b.fc)}</td>` : ""}<td><b>${f(all(b))}</b></td></tr>`).join("")}</tbody></table></div></div>`;
     return `<div class="ecard ec" data-key="ec">${modes(a, e)}${head}<div class="epl"><div class="eax" aria-hidden="true">${ticks.map((t) => `<span style="bottom:${(t / top * 100).toFixed(2)}%">${num(t, dec)}</span>`).join("")}</div>
@@ -214,17 +216,23 @@ export function makeEnergy(H) {
   function users(a, d) {
     if (!a._enSrc.devices.length) return "";
     const e = st(a), l = e.all ? d.devices : d.devices.slice(0, 8), max = d.devices[0]?.kwh || 1;
-    return `<section class="ecard" data-key="eusers"><h3>Größte Verbraucher</h3>${l.length ? `<ul class="eus">${l.map((x) => { const w = x.rate ? power(a, x.rate) : null; return `<li data-key="eu-${esc(x.id)}"><button data-act="more" data-e="${esc(x.rate && S(a)[x.rate] ? x.rate : x.id)}"><span>${esc(x.name || S(a)[x.id]?.attributes.friendly_name || x.id)}</span><em>${w != null && w >= 1 ? watt(w) : ""}</em><b>${num(x.kwh, x.kwh < 10 ? 2 : 1)} kWh</b><i style="--w:${(x.kwh / max * 100).toFixed(1)}%"></i></button></li>`; }).join("")}</ul>` : `<p class="hint">In diesem Zeitraum wurde kein Gerät gemessen.</p>`}
+    return `<section class="ecard" data-key="eusers"><h3>Größte Verbraucher</h3>${l.length ? `<ul class="eus">${l.map((x) => { const w = x.rate ? power(a, x.rate) : null; return `<li data-key="eu-${esc(x.id)}"><button data-act="more" data-e="${esc(H.switchOf(a, x.rate) || (x.rate && S(a)[x.rate] ? x.rate : x.id))}"><span>${esc(x.name || S(a)[x.id]?.attributes.friendly_name || x.id)}</span><em>${w != null && w >= 1 ? watt(w) : ""}</em><b>${num(x.kwh, x.kwh < 10 ? 2 : 1)} kWh</b><i style="--w:${(x.kwh / max * 100).toFixed(1)}%"></i></button></li>`; }).join("")}</ul>` : `<p class="hint">In diesem Zeitraum wurde kein Gerät gemessen.</p>`}
       ${d.devices.length > 8 ? `<button class="wide" data-act="eall">${e.all ? "Weniger zeigen" : `Alle ${d.devices.length} zeigen`}</button>` : ""}<p class="erest"><span>Nicht einzeln gemessen</span><b>${kwh(d.rest)}</b></p></section>`;
   }
 
   /* ---- Seite ---- */
+  // Zeitraum waehlen. Auf dem Tablet steht die Zeile im Kopf, damit darunter alles auf einer Linie beginnt
+  function bar(a) {
+    const e = st(a);
+    return `<div class="ebar">${seg("espan", SPANS, e.span, "Zeitraum")}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="Früher">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="Später"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div></div>`;
+  }
   function main(a) {
     const e = st(a); load(a);
-    const d = e.data, bar = `<div class="ebar">${seg("espan", SPANS, e.span, "Zeitraum")}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="Früher">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="Später"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div></div>`;
-    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${a._phone ? flow(a) : ""}${bar}${d ? tiles(a, d) + chart(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d ? users(a, d) : ""}</div>`;
+    const d = e.data;
+    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${a._phone ? flow(a) + bar(a) : ""}${d ? tiles(a, d) + chart(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d ? users(a, d) : ""}</div>`;
   }
-  const side = (a) => `<div class="eside" data-key="eside">${flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
+  // Der Energiefluss steht im Fenster der Solarleistung. Ist die ausgeblendet, bleibt er hier
+  const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
 
   function click(a, act, d) {
     const e = st(a);
@@ -265,11 +273,11 @@ export function makeEnergy(H) {
     load(a, a._pv);
     const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? "Keine Daten" : "Lädt";
     const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
-    const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+    const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`;
     return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energie"><header><h2>Energie</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
       ${flow(a)}<div class="ets">${box("use", "Verbrauch heute", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar heute", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
         ${box("aut", "Autarkie heute", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
-        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `rund ${num(left, 1)} von ${num(all, 1)} kWh` : "") : ""}</div>
+        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? [`rund ${kwh(left)}`, `von ${kwh(all)}`] : "") : ""}</div>
       ${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
@@ -278,7 +286,7 @@ export function makeEnergy(H) {
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
   const found = (a) => a._enSrc;
-  return { setup, has, haPrice, chip, popup, close, shown, main, side, click, hover, watch, found };
+  return { setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,
@@ -287,10 +295,10 @@ export const ENERGY_CSS = `
 #app{--e-net:#2a78c8;--e-sol:#cc8414;--e-bat:#b0408c}#app.dark{--e-net:#3987d8;--e-sol:#c98a22;--e-bat:#c85fa4}
 .pvb{width:min(480px,100%)}.pvb .ets{grid-template-columns:1fr 1fr;margin-top:12px}.pvb .et h3{display:flex;align-items:center;justify-content:flex-start;gap:7px}.pvb .et b{font-size:25px}.pvb>.wide{background:var(--card);margin-top:12px}.k.use{background:var(--ink)}.k.aut{background:linear-gradient(90deg,var(--e-sol) 50%,var(--e-bat) 50%)}
 .pvc{font-variant-numeric:tabular-nums;white-space:nowrap}.pvc ha-icon{color:var(--e-sol)}
-.energy{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;transition:opacity .2s}.energy.busy{opacity:.55}.tablet .energy{overflow-y:auto;margin:-10px -12px;padding:10px 12px 18px}
+.energy{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;transition:opacity .2s}.energy.busy{opacity:.55}.tablet .energy{overflow-y:auto;margin:0 -12px;padding:0 12px 18px}
 .ebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.enav{display:flex;align-items:center;gap:8px}.enav b{min-width:150px;text-align:center;font-weight:650}.enav .rb:disabled{opacity:.4}
 .eseg{display:inline-flex;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:4px}.eseg button{text-align:center;min-height:40px;padding:0 16px;border-radius:20px;font-weight:600;color:var(--mut)}.eseg .on{background:var(--ink);color:var(--bg)}
-.ets{display:grid;gap:10px;flex:none}.et{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:10px 13px 11px}.et h3,.ecard h3{font-size:14px;color:var(--mut);font-weight:600;margin:0}.et b{display:block;font-size:21px;letter-spacing:-.015em;white-space:nowrap;font-weight:650;margin:1px 0;font-variant-numeric:tabular-nums}.et small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.ets{display:grid;gap:10px;flex:none}.et{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:10px 13px 11px}.et h3,.ecard h3{font-size:14px;color:var(--mut);font-weight:600;margin:0}.et b{display:block;font-size:21px;letter-spacing:-.015em;white-space:nowrap;font-weight:650;margin:1px 0;font-variant-numeric:tabular-nums}.et small span{display:block}.et small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
 .ecard{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:14px 18px}.ec{display:flex;flex-direction:column;gap:10px;flex:1 0 310px}.phone .ec{flex:none}
 .emo{display:flex;align-items:center;justify-content:space-between;gap:10px}.emo .eseg{background:var(--bg2);box-shadow:none}.emo .rb{background:var(--bg2);box-shadow:none}
 .ech{display:flex;justify-content:space-between;gap:4px 18px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}.ech ul{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0;padding:0;color:var(--mut)}.ech li{display:flex;align-items:center;gap:6px}.ech li span,.ech strong{color:var(--ink);font-weight:650}.ech p{margin:0;color:var(--mut)}.ech p b{font-weight:600}
@@ -301,7 +309,7 @@ export const ENERGY_CSS = `
 .ebs svg{position:absolute;inset:0;height:100%;pointer-events:none}.ebs path{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .exs{grid-column:2;display:flex;font-size:12px;color:var(--mut)}.exs span{flex:1;display:flex;justify-content:center;white-space:nowrap}
 .etab{overflow:auto;flex:1;min-height:0}.phone .etab{max-height:420px}.etab table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.etab th,.etab td{text-align:right;padding:7px 8px;border-top:1px solid var(--line);white-space:nowrap}.etab th:first-child{text-align:left;font-weight:600}.etab thead th{color:var(--mut);font-weight:600;border-top:0;position:sticky;top:0;background:var(--card)}
-.eside{height:calc(100% + 36px);overflow-y:auto;display:grid;gap:12px;align-content:start;margin:-10px -16px;padding:10px 16px 28px}.efl{position:relative;height:244px}.efl svg{position:absolute;inset:0;height:100%}
+.eside{height:calc(100% + 18px);overflow-y:auto;display:grid;gap:12px;align-content:start;margin:0 -16px;padding:0 16px 28px}.efl{position:relative;height:244px}.efl svg{position:absolute;inset:0;height:100%}
 .efl path{fill:none;vector-effect:non-scaling-stroke;stroke:var(--line);stroke-width:2}.efl .ln.net,.efl .mv.net{stroke:var(--e-net)}.efl .ln.sol,.efl .mv.sol{stroke:var(--e-sol)}.efl .ln.bat,.efl .mv.bat{stroke:var(--e-bat)}.efl .ln:not([class="ln"]){opacity:.35}.efl .mv{stroke-width:4;stroke-linecap:round;stroke-dasharray:.1 14;animation:eflow 1.1s linear infinite}@keyframes eflow{to{stroke-dashoffset:-14.1}}
 .en{position:absolute;transform:translate(-50%,-24px);display:grid;justify-items:center;text-align:center;line-height:1.2;pointer-events:none}.en span{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--card);border:2px solid var(--ink);margin-bottom:2px}.en.net span{border-color:var(--e-net)}.en.sol span{border-color:var(--e-sol)}.en.bat span{border-color:var(--e-bat)}.en b,.en small{background:var(--card);padding:0 4px;border-radius:6px;white-space:nowrap}.en b{font-weight:650;font-variant-numeric:tabular-nums}.en small{color:var(--mut);font-size:12.5px}
 .en.sol,.en.bat{grid-template-columns:auto auto;column-gap:4px;justify-items:start;text-align:left;transform:translate(-24px,-24px)}.en.sol span,.en.bat span{grid-row:1/3;margin:0}.en.sol b,.en.bat b{align-self:end}.en.sol small,.en.bat small{align-self:start}

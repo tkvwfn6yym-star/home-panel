@@ -144,7 +144,7 @@ export function makeEditor(H, UI) {
     const pic = R.floorPicture(f.rooms.map((x) => a._sign(x)), layout(a, fid), { names: true, sel: a._sel, fit, ...(f.roof ? { roof: roofOf(a) } : {}) }, esc), own = f.rooms.some((x) => a._cfg.signs[x.area_id]);
     return [`Grundriss ${f.name}`, "Namen dorthin ziehen, wo sie gut lesbar sind.",
       `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", "Automatisch", `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">Jeder Name steht automatisch auf freiem Boden, bis du ihn verschiebst.</p>`}</div></div>` +
-      grp("", pick("Auf den Schildern", "Offene Fenster und laufende Reinigung stehen immer dort", "f-sign", [["wert", "Name und Temperatur"], ["name", "Nur Name"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"')) +
+      grp("", pick("Auf den Schildern", "Offene Fenster und laufende Reinigung stehen immer dort", "f-sign", [["wert", "Name und Temperatur"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"')) +
       (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">Alle Namen automatisch platzieren</button>` : "")];
   }
   function planPage(a, fid) {
@@ -371,6 +371,7 @@ export function makeEditor(H, UI) {
   function housePage(a) {
     const on = houseFloors(a).map((f) => f.floor_id), F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
     return ["Im Haus", "Lege fest, was in der Hausansicht erscheint und auf welcher Ebene. Verschieben kannst du es danach unter „Grundriss“.",
+      grp("", pick("Beschriftung", a._cfg.sign_text === "keine" ? "Ohne Raumnamen, Etagenknöpfe und Meldungen" : "Offene Fenster und laufende Reinigung stehen immer dabei", "f-sign2", [["wert", "Name und Temperatur"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"')) +
       grp("Etagen zeigen", a._m.floors.map((f) => `<div class="sr" data-key="hf-${esc(f.floor_id)}">${text(f.name)}<button class="sw${on.includes(f.floor_id) ? " on" : ""}" role="switch" aria-checked="${on.includes(f.floor_id)}" aria-label="${esc(f.name)}" data-act="hfloor" data-id="${esc(f.floor_id)}"><i></i></button></div>`).join("")) +
       F.map((f) => grp(f.name, a._m.rooms.filter((r) => r.floor_id === f.floor_id && !a._cfg.hidden_areas.includes(r.area_id)).map((r) => UI.drop(r.name, "", "hr-" + r.area_id, [["", `Bei ${f.name}${on.includes(f.floor_id) ? "" : " (Etage ausgeblendet)"}`], ...F.filter((q) => q !== f).map((q) => [q.floor_id, `Bei ${q.name}`]), [ROOF, "Auf dem Flachdach"], ["-", "Nicht zeigen"]], a._cfg.house_rooms[r.area_id] || "", `data-act="hroom" data-id="${esc(r.area_id)}"`)).join(""))).join("") +
       grp("", "", "Ein Balkon passt zum Beispiel an die Etage, an der er liegt, eine Solaranlage auf das Flachdach. Unter ihrem Namen steht dann die aktuelle Leistung.")];

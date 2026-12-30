@@ -1,0 +1,196 @@
+/* ============================================================================
+ * Home-Panel - Detailfenster fuer Lampen und Steckdosen
+ * Lampe:     Helligkeit, Lichtfarbe, Farben, Ausschalt-Timer
+ * Steckdose: Ausschalt-Timer, Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden
+ * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
+ * a = Panel, H = Hilfen aus home-panel.js
+ * ========================================================================== */
+const HOUR = 36e5, DAY = 864e5, HOLD = 2500;      // HOLD: so lange gilt der eigene Wert, bis HA ihn bestaetigt (ms)
+const TIMES = [[15, "15 Min."], [30, "30 Min."], [60, "1 Std."], [120, "2 Std."]];
+const COLORS = [["Rot", 4, 82], ["Orange", 26, 75], ["Gelb", 45, 70], ["Grün", 90, 60], ["Mint", 145, 50], ["Hellblau", 200, 60], ["Blau", 232, 75], ["Violett", 268, 65], ["Pink", 312, 65]];
+
+/* Verlauf zu Stufen verdichten: je Abschnitt der hoechste Wert, damit kurze Spitzen sichtbar bleiben.
+   rows = [[Zeit ms, Wert]], Rueckgabe je Abschnitt eine Zahl oder null (keine Daten) */
+export function steps(rows, from, to, n) {
+  const out = Array(n).fill(null), w = (to - from) / n;
+  rows.forEach(([t, v], i) => {
+    if (v == null) return;
+    const end = rows[i + 1]?.[0] ?? to; if (end <= from || t >= to) return;
+    for (let k = Math.max(0, Math.floor((t - from) / w)); k < n && from + k * w < end; k++) out[k] = Math.max(out[k] ?? 0, v);
+  });
+  return out;
+}
+// Zeiten, in denen ein Schalter an war: [[Beginn, Ende]]. Kurze Ausfaelle (z. B. HA-Neustart) zaehlen weiter als an
+export function spans(rows, from, to, gap = 6e5) {
+  const out = []; let on = null, lost = null;
+  for (const [t0, s] of rows) {
+    const t = Math.max(from, t0);
+    if (s === "on") { if (lost != null && on != null && t - lost > gap) { out.push([on, lost]); on = t; } on ??= t; lost = null; }
+    else if (s === "off") { if (on != null) out.push([on, lost ?? t]); on = lost = null; }
+    else if (on != null) lost ??= t;
+  }
+  if (on != null) out.push([on, lost != null && to - lost > gap ? lost : to]);
+  return out;
+}
+
+export function makeDetail(H) {
+  const { esc, ico, num, DEAD, label, HM } = H;
+  const S = (a) => a._hass.states, obj = (id) => id.split(".")[1], kind = (id) => id.split(".")[0];
+  const can = (id) => ["light", "switch"].includes(kind(id));
+  const value = (a, id) => { const s = S(a)[id], v = Number(s?.state); return !s || DEAD.includes(s.state) || s.state === "" || isNaN(v) ? null : v; };
+  const watts = (a, id) => { const v = value(a, id); return v == null ? null : v * ({ kW: 1000, mW: .001 }[S(a)[id].attributes.unit_of_measurement] || 1); };
+
+  /* ---- Messwerte finden: am selben Geraet oder am gleichen Namen erkennbar ---- */
+  function meter(a, id, cls) {
+    const dev = a._hass.entities?.[id]?.device_id, base = obj(id), is = (i) => i.startsWith("sensor.") && S(a)[i].attributes.device_class === cls;
+    const all = Object.keys(S(a)).filter(is), named = all.filter((i) => obj(i).startsWith(base + "_") && /^(power|leistung|energy|energie|verbrauch)/.test(obj(i).slice(base.length + 1)));
+    const same = dev ? all.filter((i) => a._hass.entities?.[i]?.device_id === dev) : [];
+    return named.find((i) => same.includes(i)) || (same.length === 1 ? same[0] : null) || named[0] || null;
+  }
+  const power = (a, id) => (kind(id) === "switch" ? meter(a, id, "power") : null);
+  // Verbrauch: zuerst der Zaehler, der im Energie-Dashboard zu dieser Leistung gehoert
+  const energy = (a, id, p) => EN(a)?.devices.find((d) => d.rate && d.rate === p)?.id || meter(a, id, "energy");
+  const EN = (a) => a._enSrc;
+  // Steckdose zu einem Leistungssensor, nur wenn sie im Panel bedient werden darf
+  const switchOf = (a, rate) => a._m.visible.flatMap((r) => r.of("switch")).find((i) => !a._cfg.locked_entities.includes(i) && power(a, i) === rate);
+
+  /* ---- Oeffnen, Schliessen, Laden ---- */
+  function open(a, id) {
+    a._dv = { id }; a._dvBack = a.shadowRoot.activeElement; a._queue();
+    requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".pop.on [data-act=dvclose]")?.focus()));
+  }
+  function close(a) { if (!a._dv) return; a._dv = null; a._dvBack?.focus?.(); a._queue(); }
+  const ws = (a, m) => a._hass.callWS(m).catch(() => ({}));
+  async function load(a) {
+    const v = a._dv, p = power(a, v.id), e = p || kind(v.id) === "switch" ? energy(a, v.id, p) : null, now = new Date();
+    const key = Math.floor((now - 2e4) / 3e5);        // alle 5 Minuten neu, so oft schreibt HA die Statistik
+    if (v.key === key || v.busy) return;
+    v.busy = true;
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()), month = new Date(now.getFullYear(), now.getMonth(), 1), week = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 6), hour = new Date(Math.floor(now / HOUR) * HOUR), from = new Date(now - DAY);
+    const stat = (period, start) => (e ? ws(a, { type: "recorder/statistics_during_period", statistic_ids: [e], period, types: ["change"], units: { energy: "kWh" }, start_time: start.toISOString(), end_time: now.toISOString() }).then((r) => r[e] || []) : []);
+    const [days, hours, cur, hist] = await Promise.all([stat("day", new Date(Math.min(month, week))), stat("hour", new Date(hour - 23 * HOUR)), stat("5minute", hour),
+      ws(a, { type: "history/history_during_period", entity_ids: [v.id, p].filter(Boolean), start_time: from.toISOString(), end_time: now.toISOString(), minimal_response: true, no_attributes: true, significant_changes_only: false })]);
+    if (a._dv !== v) return;                          // inzwischen geschlossen
+    const live = cur.reduce((n, r) => n + (r.change || 0), 0), sum = (t) => days.filter((r) => r.start >= +t).reduce((n, r) => n + (r.change || 0), live);
+    const rows = (i) => (hist[i] || []).map((r) => [(r.lu ?? r.lc) * 1000, r.s]), unit = p && S(a)[p]?.attributes.unit_of_measurement === "kW" ? 1000 : 1;
+    const bars = Array.from({ length: 24 }, (_, i) => ({ from: +hour - (23 - i) * HOUR, kwh: 0 }));
+    for (const r of hours) { const b = bars.find((x) => x.from === r.start); if (b) b.kwh += r.change || 0; } bars[23].kwh += hours.some((r) => r.start === +hour) ? 0 : live;
+    Object.assign(v, { key, busy: false, from: +from, to: +now, bars: e && hours.length + cur.length ? bars : null, sums: e && days.length + cur.length ? { day: sum(day), week: sum(week), month: sum(month) } : null,
+      watt: p ? steps(rows(p).map(([t, s]) => [t, isNaN(Number(s)) || s === "" ? null : Number(s) * unit]), +from, +now, 240) : null, on: spans(rows(v.id), +from, +now), rows: rows(v.id).length });
+    a._queue();
+  }
+
+  /* ---- Bausteine ---- */
+  const chip = (act, t, data = "", on = false) => `<button class="opt${on ? " on" : ""}" data-act="${act}" ${data}>${esc(t)}</button>`;
+  function timer(a, id, on) {
+    if (!a._cfg.timers) return "";                    // fehlt, solange HA nach einem Update noch nicht neu gestartet ist
+    const at = a._cfg.timers[id];
+    if (at) { const t = new Date(at), left = Math.max(0, Math.ceil((t - Date.now()) / 6e4)); return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}Schaltet um ${HM(t)} Uhr aus</h3><div class="dvt"><span>${left > 1 ? `Noch ${left >= 60 ? `${Math.floor(left / 60)} Std. ${left % 60 ? `${left % 60} Min.` : ""}` : `${left} Min.`}` : "Gleich"}</span>${chip("dvtime", "Timer abbrechen", 'data-v="0"')}</div></section>`; }
+    if (!on) return "";
+    return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}Ausschalten in</h3><div class="seg">${TIMES.map(([m, t]) => chip("dvtime", t, `data-v="${m}"`)).join("")}${chip("dvother", "Andere Zeit", `aria-expanded="${!!a._dv.other}"`, a._dv.other)}</div>
+      ${a._dv.other ? `<div class="dvt"><label class="mtr"><input type="number" inputmode="numeric" min="1" max="1440" step="1" value="45" id="dv-min" data-act="dvmin" aria-label="Minuten bis zum Ausschalten"/>Minuten</label><button class="opt go" data-act="dvstart">Starten</button></div>` : ""}</section>`;
+  }
+  // Regler: Wert waehrend des Ziehens und kurz danach aus a._dv.drag, sonst aus HA
+  const held = (a, k, v) => { const d = a._dv.drag?.[k]; return d && (d.until == null || d.until > Date.now()) ? d.v : v; };
+  const slide = (k, cls, v, lo, hi, text, name, style) => `<div class="sl ${cls}" data-sl="${k}" data-lo="${lo}" data-hi="${hi}" role="slider" tabindex="0" aria-label="${name}" aria-orientation="${cls === "up" ? "vertical" : "horizontal"}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${Math.round(v)}" aria-valuetext="${esc(text)}" style="--v:${((v - lo) / (hi - lo) * 100).toFixed(1)}%;${style}"><i></i></div>`;
+  const kelvin = (s) => [Math.max(2000, s.attributes.min_color_temp_kelvin || 2000), Math.min(6500, s.attributes.max_color_temp_kelvin || 6500)];
+  function lamp(a, id, s, on) {
+    const at = s.attributes, modes = at.supported_color_modes || [], dim = modes.some((m) => m !== "onoff"), bri = Math.round(held(a, "bri", on ? (at.brightness ?? 255) / 2.55 : 0));
+    const [lo, hi] = kelvin(s), ct = Math.min(hi, Math.max(lo, held(a, "ct", at.color_temp_kelvin || 2700))), hue = at.color_mode && at.color_mode !== "color_temp" ? at.hs_color : null;
+    const tint = at.rgb_color && on ? `rgb(${at.rgb_color.join(",")})` : "#f7d9a8";
+    return `${dim ? slide("bri", "up", bri, 0, 100, `${bri} %`, "Helligkeit", `--c:${tint}`) : ""}
+      ${modes.includes("color_temp") ? slide("ct", "ct", ct, lo, hi, `${Math.round(ct)} Kelvin`, "Lichtfarbe, warm bis kühl", "") : ""}
+      ${modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)) ? `<div class="dvf" role="group" aria-label="Farbe">${COLORS.map(([n, h, l]) => { const sel = hue && hue[1] > 35 && Math.min(Math.abs(hue[0] - h), 360 - Math.abs(hue[0] - h)) < 9; return `<button class="sq${sel ? " on" : ""}" data-act="dvcol" data-v="${h}" aria-label="${n}" aria-pressed="${!!sel}" style="background:hsl(${h} ${l}% 58%)"></button>`; }).join("")}</div>` : ""}`;
+  }
+  const kwh = (v) => `${num(v, v < 10 ? 2 : 1)} kWh`;
+  function usage(a, id, on) {
+    const v = a._dv, p = power(a, id), w = p ? watts(a, p) : null, fix = a._cfg.energy_price || H.price(a), eur = (x) => { try { return x.toLocaleString("de-DE", { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(x, 2); } };
+    let out = p ? `<section class="dvc now1" data-key="dv-now">${ico("mdi:flash")}<div><h3>Leistung jetzt</h3><b>${w == null ? "Keine Daten" : `${num(w, w < 10 ? 1 : 0)} W`}</b></div></section>` : "";
+    if (v.busy && v.key == null) return out + `<p class="hint">Verlauf wird geladen.</p>`;
+    if (v.sums) out += `<div class="dv3" data-key="dv-sums">${[["Heute", v.sums.day], ["Letzte 7 Tage", v.sums.week], ["Dieser Monat", v.sums.month]].map(([t, x]) => `<div class="dvc"><h3>${t}</h3><b>${kwh(x)}</b>${fix > 0 ? `<small>${eur(x * fix)}</small>` : ""}</div>`).join("")}</div>`;
+    if (v.bars) { const max = Math.max(...v.bars.map((b) => b.kwh)); out += `<section class="dvc" data-key="dv-bars"><h3>Verbrauch, letzte 24 Stunden<span>${max > 0 ? `bis ${kwh(max)} je Stunde` : "nichts verbraucht"}</span></h3>
+      <div class="dvb" role="img" aria-label="Verbrauch je Stunde, höchstens ${kwh(max)}">${v.bars.map((b) => `<i style="height:${max > 0 ? (b.kwh / max * 100).toFixed(1) : 0}%"></i>`).join("")}</div><p class="dvx"><span>${HM(new Date(v.bars[0].from))}</span><span>Jetzt</span></p></section>`; }
+    const l = v.watt?.filter((x) => x != null) || [];
+    if (l.length || v.rows) {
+      const max = Math.max(...l, 1), min = Math.min(...l), n = v.watt?.length || 1; let path = "", area = "", open = null;
+      v.watt?.forEach((x, i) => { if (x == null) { if (open != null) area += `L${i} 100Z`; open = null; return; } const y = (100 - x / max * 94).toFixed(1); path += `${open == null ? "M" : "L"}${i} ${y}L${i + 1} ${y}`; area += `${open == null ? `M${i} 100L` : "L"}${i} ${y}L${i + 1} ${y}`; open = i; }); if (open != null) area += `L${n} 100Z`;
+      const T = v.to - v.from, last = v.on.at(-1), whole = last && last[0] <= v.from + 1000;
+      const since = on ? (last ? (whole ? "An seit mehr als 24 Stunden" : `An seit ${HM(new Date(last[0]))} Uhr`) : "") : last ? `Aus seit ${HM(new Date(last[1]))} Uhr` : "Aus seit mehr als 24 Stunden";
+      out += `<section class="dvc" data-key="dv-hist"><h3>${l.length ? "Leistung" : "Verlauf"}, letzte 24 Stunden${l.length ? `<span>${num(min, 0) === num(max, 0) ? "" : `${num(min, 0)} bis `}${num(max, 0)} W</span>` : ""}</h3>
+        ${l.length ? `<svg class="dvl" viewBox="0 0 ${n} 100" preserveAspectRatio="none" role="img" aria-label="Leistung zwischen ${num(min, 0)} und ${num(max, 0)} Watt"><path class="ar" d="${area}"/><path d="${path}"/></svg>` : ""}
+        ${v.rows ? `<div class="dvo" aria-hidden="true">${v.on.map(([x, y]) => `<i style="left:${((x - v.from) / T * 100).toFixed(2)}%;width:${((y - x) / T * 100).toFixed(2)}%"></i>`).join("")}</div>` : ""}<p class="dvx"><span>${esc(since)}</span></p></section>`;
+    }
+    return out;
+  }
+
+  /* ---- Fenster ---- */
+  function view(a) {
+    const id = a._dv?.id, s = id && S(a)[id]; if (!s) return `<div class="pop"></div>`;
+    const sw = kind(id) === "switch"; if (sw) load(a);
+    const on = s.state === "on", dead = DEAD.includes(s.state), area = a._hass.areas[a._areaOf(id)], name = label(a._hass, id, area), modes = s.attributes.supported_color_modes || [];
+    const bri = Math.round(held(a, "bri", (s.attributes.brightness ?? 255) / 2.55)), text = dead ? "Nicht erreichbar" : !on ? "Aus" : !sw && modes.some((m) => m !== "onoff") ? `${bri} %` : "An";
+    const tint = !sw && on ? ` style="background:${s.attributes.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "#f7c04f"};color:#2b2114"` : "";
+    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
+      <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead ? " disabled" : ""}>${ico("mdi:power")}${on ? "Ausschalten" : "Einschalten"}</button></div>
+      ${dead ? "" : sw ? "" : lamp(a, id, s, on)}${dead ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
+      <button class="wide" data-act="dvmore" data-e="${esc(id)}">Mehr in Home Assistant</button></div></div>`;
+  }
+
+  /* ---- Bedienung ---- */
+  async function set(a, minutes) {
+    const id = a._dv.id; a._dv.other = false;
+    try { await a._hass.callWS({ type: "home_panel/timer/set", entity: id, minutes }); } catch (x) { a._say(`Timer nicht gestellt: ${x?.message || "unbekannter Fehler"}`); }
+    a._queue();
+  }
+  function click(a, act, d) {
+    if (act === "dvclose") close(a);
+    else if (act === "dvmore") { close(a); a.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: d.e } })); }
+    else if (act === "dvtime") set(a, Number(d.v));
+    else if (act === "dvother") { a._dv.other = !a._dv.other; a._queue(); }
+    else if (act === "dvstart") { const n = Math.round(Number(a.shadowRoot.getElementById("dv-min")?.value)); if (n >= 1 && n <= 1440) set(a, n); else a._say("Bitte 1 bis 1440 Minuten eingeben"); }
+    else if (act === "dvcol") a._call("light", "turn_on", a._dv.id, { hs_color: [Number(d.v), 100] });
+    else return false;
+    return true;
+  }
+  // Wert eines Reglers uebernehmen. done = losgelassen, erst dann wird geschaltet
+  function put(a, k, v, done) {
+    const id = a._dv.id; (a._dv.drag ??= {})[k] = { v, until: done ? Date.now() + HOLD : null };
+    if (done) { setTimeout(() => a._queue(), HOLD + 50);
+      if (k === "ct") a._call("light", "turn_on", id, { color_temp_kelvin: Math.round(v) });
+      else if (v < 1) a._call("light", "turn_off", id); else a._call("light", "turn_on", id, { brightness_pct: Math.round(v) }); }
+    a._queue();
+  }
+  const at = (el, ev) => { const r = el.getBoundingClientRect(), f = el.classList.contains("up") ? (r.bottom - ev.clientY) / r.height : (ev.clientX - r.left) / r.width, lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); return lo + Math.min(1, Math.max(0, f)) * (hi - lo); };
+  function down(a, ev) {
+    const el = a._dv && ev.target.closest?.("[data-sl]"); if (!el || ev.button > 0) return;
+    ev.preventDefault(); el.focus({ preventScroll: true }); try { a.setPointerCapture(ev.pointerId); } catch { /* schon losgelassen */ }
+    a._sl = { el, k: el.dataset.sl, p: ev.pointerId }; put(a, a._sl.k, at(el, ev), false);
+  }
+  function move(a, ev) { if (a._sl?.p === ev.pointerId && a._dv) { a._resetIdle(); put(a, a._sl.k, at(a._sl.el, ev), false); } }
+  function up(a, ev) {
+    const s = a._sl; if (s?.p !== ev.pointerId) return; a._sl = null; if (!a._dv) return;
+    if (ev.type === "pointercancel") { delete a._dv.drag[s.k]; return a._queue(); }
+    put(a, s.k, at(s.el, ev), true);
+  }
+  function key(a, ev) {                               // Pfeiltasten auf einem Regler
+    const el = a._dv && ev.target.closest?.("[data-sl]"), dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!el || !dir) return;
+    ev.preventDefault(); const lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); put(a, el.dataset.sl, Math.min(hi, Math.max(lo, Number(el.getAttribute("aria-valuenow")) + dir * (hi - lo) / 20)), true);
+  }
+  const watch = (a) => (a._dv ? [a._dv.id, power(a, a._dv.id)] : []);
+  return { can, open, close, view, click, down, move, up, key, watch, switchOf };
+}
+
+export const DETAIL_CSS = `
+.dvb0{width:min(480px,100%);display:grid;gap:12px;align-content:start}.dvb0 header{margin:0}.dvb0 header small{font-size:15px}.dvb0>.wide{background:var(--card);margin:0}
+.dvh{display:flex;align-items:center;gap:14px}.dvh .ic{width:56px;height:56px;border-radius:18px;--mdc-icon-size:28px;--ha-icon-size:28px}.dvh .ic ha-icon{width:28px;height:28px}.dvh b{flex:1;font-size:26px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pw{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:24px;background:var(--card);box-shadow:var(--sh)}.opt.go{background:var(--acc);color:var(--card)}
+.sl{position:relative;cursor:pointer;touch-action:none;overflow:hidden;background:var(--card);box-shadow:var(--sh)}.sl.up{width:112px;height:min(260px,34vh);border-radius:34px;justify-self:center}.sl.up i{position:absolute;left:0;right:0;bottom:0;height:var(--v);background:var(--c)}.sl.up i::after{content:"";position:absolute;left:50%;top:8px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#0004}
+.sl.ct{height:44px;border-radius:22px;background:linear-gradient(90deg,#f6b25c,#f3dcc0 50%,#d6e4fb)}.sl.ct i{position:absolute;top:6px;bottom:6px;left:clamp(8px,var(--v),calc(100% - 14px));width:6px;border-radius:3px;background:#2b2114}
+.dvf{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}.dvf .sq{width:100%;height:auto;aspect-ratio:1}
+.dvc{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 16px}.dvc h3{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;min-height:0;margin:0;font-size:14px;font-weight:600;color:var(--mut)}.dvc h3 span{margin-inline-start:auto;font-weight:500}.dvc b{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.dvc .seg{margin-top:10px;gap:6px}.dvc .opt{padding:0 10px;font-size:15px}
+.dvt{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.dvt input[type]{width:76px;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600}
+.now1{display:flex;align-items:center;gap:14px}.now1>ha-icon{color:var(--acc)}.dv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dv3 .dvc{padding:12px 13px}.dv3 b{font-size:18px}
+.dvb{display:flex;align-items:flex-end;gap:3px;height:92px;margin-top:10px;border-bottom:1px solid var(--line)}.dvb i{flex:1;background:var(--acc);border-radius:3px 3px 0 0}.dvx{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--mut)}
+.dvl{height:92px;margin-top:10px;overflow:hidden}.dvl path{fill:none;stroke:var(--e-sol);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.dvl .ar{fill:var(--e-sol);stroke:none;opacity:.18}.dvo{position:relative;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden;margin-top:8px}.dvo i{position:absolute;top:0;bottom:0;background:var(--acc)}
+.phone .dv3{gap:8px}.phone .dv3 .dvc{padding:10px}.phone .dv3 b{font-size:16px}.phone .sl.up{height:min(240px,32vh)}
+`;
