@@ -88,8 +88,9 @@ export function makeSettings(H) {
       ["kacheln", "mdi:view-grid-outline", "Etagenübersicht", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`],
       ["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
-    ["strom", "mdi:lightning-bolt-outline", "Energie", "Anzeige, Speicher, Strompreis", [
+    ["strom", "mdi:lightning-bolt-outline", "Energie", "Anzeige, Speicher, Überschuss, Preis", [
       ["energie", "mdi:view-dashboard-outline", "Anzeige", (a) => (a._cfg.energy ? "Ein" : "Aus")], ["speicher", "mdi:home-battery-outline", "Speicher", (a) => akku.value(a), (a) => akku.section(a)],
+      ["ueberschuss", "mdi:solar-power-variant-outline", "Überschuss", (a) => H.SU.value(a), (a) => H.energy(a)?.sol.length],
       ["preis", "mdi:currency-eur", "Preis und Quellen", (a) => (a._cfg.energy_price ? `${H.num(a._cfg.energy_price * 100, 2)} ct` : "")]]],
     ["schutz", "mdi:shield-home-outline", "Sicherheit", "Rauchmelder und Meldungen", [
       ["rauch", "mdi:smoke-detector-variant", "Rauchmelder", (a) => H.SM.status(a)]]],
@@ -173,6 +174,7 @@ export function makeSettings(H) {
       return ["Anzeige", "Was das Panel über Strom, Solar und Speicher zeigt.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"')) +
         grp("Im Kopf neben Wetter und Personen", [["head_solar", "Solar", "Aktuelle Solarleistung", "solar"], ["head_grid", "Netz", "Bezug oder Einspeisung", "grid"], ["head_batt", "Speicher", "Leistung und Ladestand", "batt"]].filter(([, , , p]) => s?.power[p].length || p === "batt" && s?.soc.length).map(([k, t, x]) => toggle(t, x, a._cfg[k], `data-act="sbool" data-k="${k}"`)).join(""), "Ein Tipp darauf öffnet die Energieübersicht.")]; },
     speicher: (a) => ["Speicher", "Wie viel die Solarbank abgibt. Die Regel läuft in Home Assistant, auch wenn kein Panel geöffnet ist.", akku.section(a) || grp("", "", "Keine steuerbare Solarbank gefunden.")],
+    ueberschuss: (a) => H.SU.page(a, { grp, text, toggle }),
     preis: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
       const have = s && s.imp.length + s.sol.length;
       return ["Preis und Quellen", "", (have ? grp("Ersparnis durch Solarstrom", `<label class="sr">${text("Fixpreis", H.haPrice(a) != null ? `Leer: Preis aus Home Assistant, zurzeit ${H.num(H.haPrice(a) * 100, 2)} ct` : "Ohne Preis zeigt die Energie-Ansicht keine Ersparnis")}<span class="mtr"><input type="number" inputmode="decimal" step="0.01" min="0" max="200" id="f-eprice" data-act="eprice" value="${a._cfg.energy_price ? +(a._cfg.energy_price * 100).toFixed(4) : ""}" aria-label="Fixpreis in Cent je Kilowattstunde"/>ct je kWh</span></label>`,
@@ -277,7 +279,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
@@ -302,7 +304,7 @@ export function makeSettings(H) {
   }
   function change(a, act, d, value) {
     if (act === "eprice") { const v = Number(String(value).replace(",", ".")); if (value !== "" && !(v >= 0 && v <= 200)) a._queue(); else a._save({ energy_price: Math.round(v * 100) / 10000 }); return true; }
-    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value) || H.SU.change(a, act, d, value)) return true;
     if (act === "gadd") { if (value) a._save({ guests: { ...a._cfg.guests, [d.id]: [...(a._cfg.guests[d.id] || []), value] } }); return true; }
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern

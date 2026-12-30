@@ -9,21 +9,22 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.30.1";
-import * as R from "./raum.js?v=0.30.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.30.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.30.1";
-import { makeAutomations } from "./automationen.js?v=0.30.1";
-import { makeBattery } from "./akku.js?v=0.30.1";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.30.1";
-import { makeRules } from "./regeln.js?v=0.30.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.30.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.30.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.30.1";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.30.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.30.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.30.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.30.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.31.0";
+import * as R from "./raum.js?v=0.31.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.31.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.31.0";
+import { makeAutomations } from "./automationen.js?v=0.31.0";
+import { makeBattery } from "./akku.js?v=0.31.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.31.0";
+import { makeRules } from "./regeln.js?v=0.31.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.31.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.31.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.31.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.31.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.31.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.31.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.31.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.31.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -59,6 +60,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   smoke: {}, smoke_state: {},             // Rauchmelder: Massnahmen und Stand aus Home Assistant
   battery: {}, battery_state: {},         // Akku nach Prognose: Regel und Stand aus Home Assistant
   head_solar: true, head_grid: false, head_batt: false,      // im Kopf neben dem Wetter: Leistung von Solar, Netz, Speicher
+  surplus: {}, surplus_state: {},         // Hinweis bei PV-Ueberschuss und Solarprognose aus Home Assistant
   energy: true,                           // Ansicht "Energie" neben den Etagen
   side_picture: false,                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
@@ -217,10 +219,11 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const EN = makeEnergy({ esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
+const SU = makeSolar({ esc, ico, num, found: (a) => EN.found(a) });      // Solarprognose und Ueberschuss
+const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SM = makeSmoke({ esc, ico, DEAD });
-const SETTINGS = makeSettings({ SM, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ SM, SU, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -234,7 +237,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}${USAGE_CSS}${SMOKE_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}${USAGE_CSS}${SOLAR_CSS}${SMOKE_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}

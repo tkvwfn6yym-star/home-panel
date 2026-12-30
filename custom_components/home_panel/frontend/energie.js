@@ -70,7 +70,7 @@ export function scale(max) {
 export const saving = (part, price) => (part.solar + pos(part.batt - (part.gridBatt || 0))) * price;
 
 export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrauch.js
-  const { esc, ico, num, DEAD } = H;
+  const { esc, ico, num, DEAD, SU } = H;      // SU: Solarprognose und Ueberschuss aus solar.js
   const S = (a) => a._hass.states, st = (a) => (a._en ??= { span: "day", n: 0, mode: "use", at: null });
   const kwh = (v) => `${num(v, Math.abs(v) >= 100 ? 0 : 1)}\u00a0kWh`, watt = (v) => (Math.abs(v) >= 1e4 ? `${num(v / 1000, 1)} kW` : `${num(v, 0)} W`);
   const val = (a, id) => { const s = S(a)[id], v = Number(s?.state); return !s || DEAD.includes(s.state) || s.state === "" || isNaN(v) ? null : v; };
@@ -249,10 +249,10 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   function main(a) {
     const e = st(a); load(a);
     const d = e.data;
-    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d && !e.page ? users(a, d) : ""}</div>`;
+    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${e.page ? "" : SU.banner(a)}${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d && !e.page ? SU.days(a) + users(a, d) : ""}</div>`;
   }
   // Der Energiefluss steht im Fenster der Solarleistung. Ist die ausgeblendet, bleibt er hier
-  const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
+  const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${SU.days(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
 
   function click(a, act, d) {
     const e = st(a);
@@ -281,12 +281,13 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   const HEAD = [["head_solar", "solar"], ["head_grid", "grid"], ["head_batt", "batt"]];
   const headIds = (a) => { const s = a._enSrc; return s ? [...HEAD.filter(([k]) => a._cfg[k]).flatMap(([, p]) => s.power[p].flat(2)), ...(a._cfg.head_batt ? s.soc.map(([i]) => i) : [])] : []; };
   function chip(a) {
-    if (!a._enSrc || !HEAD.some(([k]) => a._cfg[k])) return "";
+    if (!a._enSrc || !SU.on(a) && !HEAD.some(([k]) => a._cfg[k])) return "";
     const n = now(a), c = a._cfg, out = [], say = [], put = (cls, icon, v, extra, words) => { out.push(`<span class="${cls}">${ico(icon)}${v}${extra ? `<small>${extra}</small>` : ""}</span>`); say.push(words); };
     if (c.head_solar && n.s != null) { const w = watt(pos(n.s)); put("sol", "mdi:solar-power-variant", w, "", `Solaranlage liefert ${w}`); }
     if (c.head_grid && n.g != null) { const w = watt(Math.abs(n.g)), out2 = n.g < -4; put("net", out2 ? "mdi:transmission-tower-import" : "mdi:transmission-tower", w, out2 ? "Einspeisung" : "", out2 ? `${w} gehen ins Netz` : `${w} kommen aus dem Netz`); }
     if (c.head_batt && (n.b != null || n.soc != null)) { const w = n.b != null ? watt(Math.abs(n.b)) : "", pc = n.soc != null ? `${num(n.soc, 0)}\u00a0%` : "", way = n.b < -4 ? "lädt mit" : n.b > 4 ? "gibt ab" : "ruht";
       put("bat", n.b < -4 ? "mdi:battery-arrow-up-outline" : n.b > 4 ? "mdi:battery-arrow-down-outline" : "mdi:battery-outline", w || pc, w ? pc : "", ["Speicher", pc, w && `${way}${way === "ruht" ? "" : ` ${w}`}`].filter(Boolean).join(" ")); }
+    if (SU.on(a)) put("suc", "mdi:weather-sunny", "Überschuss", "", "Solarstrom ist übrig");
     return out.length ? `<button class="chip pvc${out.length > 1 || a._cfg.head_batt ? " more" : ""}" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="${esc(say.join(", "))}, Energieübersicht zeigen">${out.join("")}</button>` : "";
   }
 
@@ -300,10 +301,10 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
     const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`;
     return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energieübersicht"><header><h2>Energieübersicht</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      ${flow(a, "")}<div class="ets">${box("use", "Verbrauch", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
+      ${SU.banner(a)}${flow(a, "")}<div class="ets">${box("use", "Verbrauch", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
         ${box("aut", "Autarkie", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
         ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `${kwh(left)} von ${kwh(all)}` : "") : ""}</div>
-      ${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
+      ${SU.days(a)}${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
     if (!shown(a) && !a._pv) return headIds(a);

@@ -106,9 +106,9 @@ async def bank(hass, freezer, hass_storage, monkeypatch):
     async def average(days):
         return b.need, 28
 
-    monkeypatch.setattr(manager, "_read_forecast", forecast)
-    monkeypatch.setattr(manager, "_read_average", average)
-    monkeypatch.setattr(manager, "_capacity", capacity)
+    monkeypatch.setattr(manager, "read_forecast", forecast)
+    monkeypatch.setattr(manager, "read_average", average)
+    monkeypatch.setattr(manager, "capacity", capacity)
     b.show()
     return b
 

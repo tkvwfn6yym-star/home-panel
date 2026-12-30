@@ -198,10 +198,10 @@ class BatteryManager:
         sunset = get_astral_event_date(self.hass, "sunset", now.date())
         late = sunset is not None and dt_util.utcnow() >= sunset
         date = now.date() + timedelta(days=1 if late else 0)
-        sun = await self._read_forecast()
+        sun = await self.read_forecast()
         day = [kwh for when, kwh in sun if dt_util.as_local(when).date() == date]
         forecast = round(sum(day), 2) if day else None
-        need, days = (rule["use"], 0) if rule["use"] else await self._read_average(rule["days"])
+        need, days = (rule["use"], 0) if rule["use"] else await self.read_average(rule["days"])
         out = {"day": "morgen" if late else "heute", "forecast": forecast, "need": need, "days": days,
                "limit": rule["limit"], "store": None, "sun": None}
         free = bool(self._run.get("free"))      # Merker, damit es an den Grenzen nicht staendig wechselt
@@ -210,7 +210,7 @@ class BatteryManager:
                     "reason": "forecast" if forecast is None else "average"}
         if rule["style"] == "dyn":
             # Verfuegbar in den naechsten 24 Stunden: Speicher ueber dem Mindestladestand und Sonne
-            capacity = await self._capacity()
+            capacity = await self.capacity()
             if capacity is None:
                 return {**out, "want": self._show.get("want"), "limit": self._show.get("limit") or rule["least"], "reason": "capacity"}
             store = max(0.0, soc - rule["min"]) / 100 * capacity
@@ -233,7 +233,7 @@ class BatteryManager:
         return {**out, "want": "full" if free else "save", "reason": reason}
 
     # ---- Prognose und Durchschnitt ----------------------------------------------
-    async def _capacity(self) -> float | None:
+    async def capacity(self) -> float | None:
         """Kapazitaet in kWh: aus dem Energie-Dashboard, sonst vom Geraet."""
         from homeassistant.components.energy.data import async_get_manager
 
@@ -242,7 +242,7 @@ class BatteryManager:
         ids = self.entities()
         return total or (self._number(ids["rated_energy"]) if "rated_energy" in ids else None) or None
 
-    async def _read_forecast(self) -> list[tuple[datetime, float]]:
+    async def read_forecast(self) -> list[tuple[datetime, float]]:
         """Solarprognose des Energie-Dashboards: Beginn und kWh je Abschnitt."""
         if self._forecast and dt_util.utcnow() - self._forecast[0] < FORECAST_AGE:
             return self._forecast[1]
@@ -264,7 +264,7 @@ class BatteryManager:
             self._forecast = (dt_util.utcnow(), total)
         return total
 
-    async def _read_average(self, days: int) -> tuple[float | None, int]:
+    async def read_average(self, days: int) -> tuple[float | None, int]:
         """Durchschnittlicher Tagesverbrauch der letzten vollen Tage, dazu die Zahl der Tage mit Werten."""
         if (a := self._average) and a[1] == days and dt_util.utcnow() - a[0] < AVERAGE_AGE and dt_util.as_local(a[0]).date() == dt_util.now().date():
             return a[2], a[3]

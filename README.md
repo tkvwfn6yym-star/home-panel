@@ -165,6 +165,14 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Fällt Home Assistant aus, bleibt laut Anker der letzte Wert bestehen.
 - Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
 
+## Solarprognose und Überschuss
+
+- Die Prognose kommt aus dem Energie-Dashboard (dort bei der Solaranlage eingerichtet). Wie viele Tage erscheinen, hängt vom Prognosedienst ab, höchstens sieben.
+- Einstellungen > Energie > Überschuss, Vorgabe: Aus. Der Hinweis erscheint, wenn fünf Minuten lang alles zutrifft: Speicher mindestens 90 %, Prognose der laufenden Stunde mindestens 500 W, restliche Prognose von heute mindestens 50 % eines Tagesverbrauchs, keiner der gewählten Verbraucher läuft (über 50 W, danach 30 Minuten Nachlauf). Die Grenzen sind einstellbar.
+- Steht der Hinweis, gelten etwas gelockerte Grenzen (Speicher 3 Prozentpunkte, Sonne 20 %), damit er nicht flackert.
+- Gerechnet wird mit der Prognose, weil eine Anlage ohne Einspeisung bei vollem Speicher abregelt.
+- Geschaltet wird nichts.
+
 ## Haus mit Balkon und Dach
 - Einstellungen > Grundriss und Einrichtung > Im Haus: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
@@ -191,6 +199,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/rauch.js` | Alarmbild, Statuskarte und Einstellungen dazu |
 | `battery.py` | Akku nach Prognose: Entscheidung und Steuerung der Anker Solarbank |
 | `frontend/akku.js` | Einstellungen dazu |
+| `surplus.py` | Solarprognose je Tag und Hinweis bei PV-Überschuss |
+| `frontend/solar.js` | Anzeige und Einstellungen dazu |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |
 | `frontend/detail.js` | Fenster für Lampen und Steckdosen |

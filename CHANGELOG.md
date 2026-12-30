@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.31.0 (31.12.2026)
+
+- Neu: Solarprognose für bis zu sieben Tage, in der Energieübersicht und in der Energie-Ansicht. Die Linie zeigt den durchschnittlichen Tagesverbrauch, dazu steht, was heute noch kommt.
+- Neu: Hinweis bei PV-Überschuss. Ist der Speicher voll genug und kommt genug Sonne, erscheint „Überschuss“ in der Kopfzeile und welche Geräte sich jetzt lohnen. Auf Wunsch dazu höchstens eine Mitteilung am Tag aufs Handy. Einstellungen > Energie > Überschuss, anfangs aus. Es wird nichts geschaltet.
+- Ersetzt die Template-Sensoren `pv_prognose_tag_1` bis `_5` und `pv_ueberschuss_verfuegbar`. Eine nicht erreichbare Steckdose blockiert den Hinweis nicht mehr.
+
 ## 0.30.1 (30.12.2026)
 
 - Personen: Akku, Verbindung und Adresse stehen als Zeilen über die ganze Breite und bei jeder Person gleich. Lange WLAN-Namen und Adressen passen hinein. Meldet das Handy etwas nicht, steht das dabei.

@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS
+from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -206,6 +206,15 @@ _SMOKE = {                                              # Rauchmelder (smoke.py)
     vol.Optional("service"): bool,
 }
 
+_SURPLUS = {                                            # Hinweis bei PV-Ueberschuss (surplus.py)
+    vol.Optional("on"): bool,
+    vol.Optional("soc"): vol.All(int, vol.Range(min=10, max=100)),
+    vol.Optional("power"): vol.All(int, vol.Range(min=100, max=10000)),
+    vol.Optional("share"): vol.All(int, vol.Range(min=0, max=200)),
+    vol.Optional("devices"): vol.All([vol.Match(r"^sensor\.[a-z0-9_]+$")], vol.Length(max=20)),
+    vol.Optional("phones"): vol.All([vol.Match(r"^mobile_app_[a-z0-9_]+$")], vol.Length(max=20)),
+}
+
 
 def _battery(rule: dict[str, Any]) -> dict[str, Any]:
     full = {**BATTERY_DEFAULTS, **rule}
@@ -311,6 +320,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("head_batt"): bool,
         vol.Optional("battery"): _BATTERY,
         vol.Optional("smoke"): _SMOKE,
+        vol.Optional("surplus"): _SURPLUS,
         vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
@@ -392,6 +402,8 @@ def ws_subscribe(
         config["smoke_state"] = hass.data[DOMAIN]["smoke"].describe()      # nur Anzeige
         config["battery"] = {**BATTERY_DEFAULTS, **config["battery"]}
         config["battery_state"] = hass.data[DOMAIN]["battery"].describe()  # nur Anzeige
+        config["surplus"] = {**SURPLUS_DEFAULTS, **config["surplus"]}
+        config["surplus_state"] = hass.data[DOMAIN]["surplus"].describe()  # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
         config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete

@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.30.1"
+VERSION = "0.31.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -104,6 +104,7 @@ DEFAULT_CONFIG = {
     "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
     "smoke": {},                      # Rauchmelder, siehe SMOKE_DEFAULTS
     "battery": {},                    # Akku nach Prognose, siehe BATTERY_DEFAULTS
+    "surplus": {},                    # Hinweis bei PV-Ueberschuss, siehe SURPLUS_DEFAULTS
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
     "head_grid": False,               # dazu die Leistung am Netzanschluss
     "head_batt": False,               # dazu Leistung und Ladestand des Speichers
@@ -195,6 +196,16 @@ BATTERY_DEFAULTS = {
     "high": 80,                       # fix: ab hier volle Leistung, bis low wieder erreicht ist
     "days": 30,                       # Durchschnittsverbrauch aus so vielen Tagen
     "use": 0,                         # eigener Tagesverbrauch in kWh, 0 = Durchschnitt aus der Statistik
+}
+
+# Vorgaben fuer den Hinweis bei PV-Ueberschuss (surplus.py). Gespeichert werden nur Abweichungen.
+SURPLUS_DEFAULTS = {
+    "on": False,                      # Hinweis eingeschaltet
+    "soc": 90,                        # Speicher mindestens so voll (%)
+    "power": 500,                     # Solarprognose der laufenden Stunde mindestens (W)
+    "share": 50,                      # Restprognose heute mindestens so viel vom Tagesverbrauch (%)
+    "devices": [],                    # Grossverbraucher: Leistungssensoren aus dem Energie-Dashboard
+    "phones": [],                     # Dienste wie mobile_app_iphone: einmal am Tag melden
 }
 
 # Vorgaben eines Reinigungsplans (plan.py)
