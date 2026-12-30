@@ -15,6 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .backup import ExportView, share_home, upgrade
+from .battery import BatteryManager
 from .cleaning import CleaningManager
 from .const import (
     DOMAIN,
@@ -60,6 +61,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "lights": LightManager(hass),
         "plans": PlanManager(hass),
         "timers": TimerManager(hass),
+        "battery": BatteryManager(hass),
         "start": StartPage(hass),
         "started": dt_util.utcnow().isoformat(),   # HA setzt beim Start alle Aenderungszeiten neu
     }
@@ -79,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.data[DOMAIN]["lights"].async_setup(entry)
     await hass.data[DOMAIN]["plans"].async_setup(entry)
     await hass.data[DOMAIN]["timers"].async_setup(entry)
+    await hass.data[DOMAIN]["battery"].async_setup(entry)
     await hass.data[DOMAIN]["start"].async_setup(entry)
     for path, title, icon, layout in PANELS:
         await panel_custom.async_register_panel(
@@ -112,5 +115,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[DOMAIN]["lights"].async_remove()
     await hass.data[DOMAIN]["plans"].async_remove()
     await hass.data[DOMAIN]["timers"].async_remove()
+    await hass.data[DOMAIN]["battery"].async_remove()
     await hass.data[DOMAIN]["start"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)

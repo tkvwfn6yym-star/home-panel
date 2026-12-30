@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.25.1"
+VERSION = "0.26.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -101,6 +101,7 @@ DEFAULT_CONFIG = {
     "badges": True,                   # Restzeit als Schild im Raumbild
     "energy": True,                   # Ansicht "Energie" (Quellen aus dem Energie-Dashboard)
     "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
+    "battery": {},                    # Akku nach Prognose, siehe BATTERY_DEFAULTS
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
     "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder
@@ -168,6 +169,16 @@ LIGHT_TIMES = {
     "day": "07:00", "day_bri": 90, "day_ct": 5500,
     "eve": "19:00", "eve_bri": 60, "eve_ct": 4000,
     "night": "23:00", "night_bri": 30, "night_ct": 2000,
+}
+
+# Vorgaben fuer den Akku nach Prognose (battery.py). Gespeichert werden nur Abweichungen.
+BATTERY_DEFAULTS = {
+    "mode": "off",                    # off | watch (nur anzeigen, nichts schalten) | on
+    "limit": 100,                     # gedrosselte Abgabeleistung in Watt
+    "low": 60,                        # bis zu diesem Ladestand (%) wird gedrosselt
+    "high": 80,                       # ab hier volle Leistung, bis low wieder erreicht ist
+    "days": 30,                       # Durchschnittsverbrauch aus so vielen Tagen
+    "use": 0,                         # eigener Tagesverbrauch in kWh, 0 = Durchschnitt aus der Statistik
 }
 
 # Vorgaben eines Reinigungsplans (plan.py)

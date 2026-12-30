@@ -138,6 +138,17 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Der laufende Zeitraum wird alle 5 Minuten neu geladen, die aktuelle Leistung läuft sofort mit.
 - Der Vergleich mit dem vorherigen Zeitraum reicht bis zur gleichen Stelle und erscheint nur, wenn dieser vollständig aufgezeichnet wurde.
 
+## Akku nach Prognose (Anker Solarbank)
+
+- Einstellungen > Übersicht > Energie > „Akku nach Prognose“. Erscheint nur mit der offiziellen Anker-Integration (`anker_solix_official`) und einer steuerbaren Solarbank. Vorgabe: Aus.
+- Prognose mindestens so hoch wie der Durchschnittsverbrauch: volle Leistung. Sonst gedrosselt, bis der Speicher die obere Grenze erreicht. Danach volle Leistung bis zur unteren Grenze.
+- Tagsüber zählt die Prognose für heute, ab Sonnenuntergang die für morgen. Prognose und Verbrauch kommen aus dem Energie-Dashboard.
+- Volle Leistung: Modus Eigenverbrauch, die Solarbank regelt selbst. Gedrosselt: Drittanbieter-Steuerung mit fester Leistung am Netzanschluss, alle 30 s an den Verbrauch angepasst.
+- „Nur anzeigen“ rechnet mit, schaltet aber nichts.
+- Aus dem Netz wird nicht geladen. Stellt jemand den Modus von Hand um, pausiert die Regel bis zum nächsten Tag.
+- Fällt Home Assistant aus, bleibt laut Anker der letzte Wert bestehen, also höchstens die gedrosselte Leistung.
+- Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
+
 ## Haus mit Balkon und Dach
 - Einstellungen > Grundriss und Einrichtung > Im Haus: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
@@ -160,6 +171,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
+| `battery.py` | Akku nach Prognose: Entscheidung und Steuerung der Anker Solarbank |
+| `frontend/akku.js` | Einstellungen dazu |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |
 | `frontend/detail.js` | Fenster für Lampen und Steckdosen |

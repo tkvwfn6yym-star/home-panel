@@ -4,10 +4,10 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "after_dependencies": ["automation", "scene"],
+  "after_dependencies": ["automation", "energy", "recorder", "scene"],
   "integration_type": "service",
   "iot_class": "calculated",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.25.1"
+  "version": "0.26.0"
 }

@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.26.0 (30.12.2026)
+
+- Neu: Einstellungen > Übersicht > Energie > „Akku nach Prognose“ für die Anker Solarbank. Kommt weniger Sonne als der durchschnittliche Tagesverbrauch, gibt sie nur wenig ab und der Speicher füllt sich auf 60 bis 80 %. Sonst gilt die volle Leistung. Grenzen, Leistung und Zeitraum sind einstellbar. Vorgabe: aus, zum Ausprobieren gibt es „Nur anzeigen“.
+
 ## 0.25.1 (30.12.2026)
 
 - Energie, Kachel „Speicher“: Der Ladestand steht groß oben, in derselben Schrift wie die Autarkie, ohne „SOC“. Darunter Entladen und Geladen.

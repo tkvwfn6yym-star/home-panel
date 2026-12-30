@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG
+from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -198,6 +198,25 @@ _PLAN = {                                      # Reinigungsplan, siehe PLAN_DEFA
     vol.Optional("away"): _ENTITIES,
 }
 
+def _battery(rule: dict[str, Any]) -> dict[str, Any]:
+    full = {**BATTERY_DEFAULTS, **rule}
+    if full["low"] >= full["high"]:
+        raise vol.Invalid("Die untere Grenze muss unter der oberen liegen")
+    return rule
+
+
+_BATTERY = vol.All(                                     # Akku nach Prognose (battery.py)
+    {
+        vol.Optional("mode"): vol.In(["off", "watch", "on"]),
+        vol.Optional("limit"): vol.All(int, vol.Range(min=50, max=2500)),
+        vol.Optional("low"): vol.All(int, vol.Range(min=5, max=95)),
+        vol.Optional("high"): vol.All(int, vol.Range(min=10, max=100)),
+        vol.Optional("days"): vol.In([7, 14, 30, 90]),
+        vol.Optional("use"): vol.All(vol.Any(int, float), vol.Range(min=0, max=200)),
+    },
+    _battery,
+)
+
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -275,6 +294,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("side_picture"): bool,
         vol.Optional("energy"): bool,
         vol.Optional("head_solar"): bool,
+        vol.Optional("battery"): _BATTERY,
         vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
@@ -326,6 +346,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_clean)
     websocket_api.async_register_command(hass, ws_shade)
     websocket_api.async_register_command(hass, ws_timer)
+    websocket_api.async_register_command(hass, ws_battery)
     websocket_api.async_register_command(hass, ws_start)
 
 
@@ -349,6 +370,8 @@ def ws_subscribe(
         config["light_state"] = hass.data[DOMAIN]["lights"].describe()    # nur Anzeige
         config["plan_defaults"] = PLAN_DEFAULTS
         config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
+        config["battery"] = {**BATTERY_DEFAULTS, **config["battery"]}
+        config["battery_state"] = hass.data[DOMAIN]["battery"].describe()  # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
         config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
@@ -546,6 +569,19 @@ def ws_timer(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "timer_failed", str(err))
         return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/battery/resume"})
+@websocket_api.require_admin
+@callback
+def ws_battery(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Akku: Pause nach einer Umstellung von Hand beenden."""
+    hass.data[DOMAIN]["battery"].async_resume()
     connection.send_result(msg["id"])
 
 
