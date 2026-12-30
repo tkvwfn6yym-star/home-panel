@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.14.1 (30.12.2026)
+
+- Geändert: Der Boden wird nicht mehr komplett in der Lichtfarbe eingefärbt. Jede brennende Leuchte hat ihren eigenen Schein am Schirm und einen weichen Lichtfleck auf dem Boden, in ihrer Farbe und Helligkeit. Brennt nur Licht, das nicht im Raum eingezeichnet ist, erscheint ein dezenter Fleck in der Raummitte.
+- Geändert: Offene Türen und Fenster haben keinen braunen Rahmen mehr.
+
 ## 0.14.0 (30.12.2026)
 
 - Neu: Doppeltipp auf einen Raum (im Haus oder auf der Kachel) fährt mit einer Animation in den Raum hinein. Er steht dann groß im Hauptbereich, daneben die Bedienung. Auf dem iPhone genügt im Haus ein Tipp.

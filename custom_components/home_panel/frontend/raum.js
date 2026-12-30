@@ -360,10 +360,10 @@ function itemSvg(P, it, cap, light, low) {
     const f = P, { x, y, z, w, d, h } = b, [cx, cy] = mid(b);
     g += poly([f(x, y + d, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .55)) + poly([f(x + w, y, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x + w, y, z + h)], tint(light, .35)) +
       poly([f(x, y, z + h), f(x + w, y, z + h), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .75));
-    if (it.t === "strip") halo += `<polyline points="${pts(w > d ? [f(x, y, z), f(x + w, y, z)] : [f(x, y, z), f(x, y + d, z)])}" class="beam" style="stroke:${tint(light, .2)}"/>`;
-    else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" || it.t === "xmas" ? 7 : Math.max(9, Math.max(w, h) * S * 2)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
+    if (it.t === "strip") for (const [bw, bo] of [28, 25, 22, 19.5, 17, 14.5, 12, 9.5, 7].map((n, i) => [n, .028 + i * .009])) halo += `<polyline points="${pts(w > d ? [f(x, y, z), f(x + w, y, z)] : [f(x, y, z), f(x, y + d, z)])}" class="beam" style="stroke:${tint(light, .2)};stroke-width:${bw};opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
+    else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" || it.t === "xmas" ? 7 : Math.max(12, Math.max(w, h) * S * 2.3)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
   }
-  if (halo && it.t !== "strip") halo = `<radialGradient id="${hid}"><stop offset=".15" stop-color="${tint(light, .2)}" stop-opacity="${(.3 + .5 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
+  if (halo && it.t !== "strip") halo = `<radialGradient id="${hid}"><stop offset=".1" stop-color="${tint(light, .25)}" stop-opacity="${(.35 + .45 * lv).toFixed(2)}"/><stop offset=".5" stop-color="${tint(light, .1)}" stop-opacity="${(.12 + .18 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
   return halo + g;
 }
 
@@ -463,6 +463,8 @@ export function manSpot(l, H = WALL, low = false) {
   }
   if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
 }
+// Radius des Lichtflecks auf dem Boden je Leuchte (Einheiten zu 0,3 m)
+const POOL = { lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
@@ -477,7 +479,6 @@ function roomParts(l, info, o) {
     ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `var(--fl-${floor})`, ` stroke="var(--fl-${floor})" stroke-width=".5"`);
     if (pat) for (let i = 1; i < seg(w); i++) { const x = i * w / seg(w); if (x > r.x && x < r.x + r.w) ground += `<polyline points="${pts([P(x, r.y), P(x, r.y + r.d)])}" class="plank"/>`; }
     if (pat === 2) for (let i = 1; i < seg(d); i++) { const y = i * d / seg(d); if (y > r.y && y < r.y + r.d) ground += `<polyline points="${pts([P(r.x, y), P(r.x + r.w, y)])}" class="plank"/>`; }
-    if (low && info.lit) ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `rgb(${info.color.join(",")})`, ` opacity="${(.3 + .4 * info.level).toFixed(2)}"`);
   }
   const parts = [], part = (x, y, pw, pd, svg) => parts.push({ x: x + ox, y: y + oy, w: pw, d: pd, svg });
 
@@ -515,7 +516,7 @@ function roomParts(l, info, o) {
       // nach aussen hinter eine Wand: so weit geoeffnet, dass das Blatt in der Oeffnung sichtbar bleibt
       const slim = away && q.back && hinge === b, far = hinge + dir * L * (slim ? .8 : .15), dep = L * (slim ? .5 : .85) * (away ? -1 : 1);
       if (N > 1) g += quad(hinge, hinge + dir * L, lo, hi, "var(--gap)");
-      const wing = poly([at(hinge, lo), at(far, lo, dep), at(far, hi, dep), at(hinge, hi)], col, open ? ' class="frame ajar"' : ' class="frame"');
+      const wing = poly([at(hinge, lo), at(far, lo, dep), at(far, hi, dep), at(hinge, hi)], col, leaf ? ' class="leafl"' : ' class="frame"');
       if (away && q.back) {            // geht hinter die Wand: nur durch die Oeffnung zu sehen
         const hole = pts([at(a, lo), at(b, lo), at(b, hi), at(a, hi)]), cid = "cp" + hole.replace(/[^0-9]/g, "_");
         g += `<clipPath id="${cid}"><polygon points="${hole}"/></clipPath><g clip-path="url(#${cid})">${wing}</g>`;
@@ -607,7 +608,26 @@ function roomParts(l, info, o) {
     const top = c.t === "pend" ? 0 : Math.max(0, ...itemBoxes(under.c, H, low).filter((b) => b.w > .5 && b.d > .5 && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.d).map((b) => b.z + b.h));
     under.p.svg += draw(n, { ...c, z: top });
   });
-  const B = G.big;
+  /* Lichtschein: nur dort, wo eine Leuchte brennt. Auf dem Boden ein weicher Fleck in ihrer Farbe,
+   * am Schirm der Schein aus itemSvg. Brennt nur Licht, das nicht im Raum eingezeichnet ist,
+   * gibt es einen dezenten Fleck in der Raummitte. */
+  const B = G.big, pools = [], pool = (x, y, R, c, k) => pools.push({ x, y, R, c, k });
+  placed.forEach((c) => {
+    const light = lightOf(c); if (!light) return;
+    const [iw, id] = sizeOf(c), cx = c.x + iw / 2, cy = c.y + id / 2, lv = light.level ?? 1, R = (POOL[c.t] || 3) * scaleOf(c);
+    if (c.t !== "fairy" && c.t !== "strip") return pool(cx, cy, R, light, .3 + .45 * lv);
+    const long = Math.max(iw, id), n = Math.max(1, Math.round(long / 2.6));                         // Lichterkette und LED-Streifen leuchten auf ganzer Laenge
+    for (let i = 0; i < n; i++) { const t = (i + .5) / n * long; pool(iw > id ? c.x + t : cx, iw > id ? cy : c.y + t, R, light, .16 + .2 * lv); }
+  });
+  if (info.lit && !pools.length) pool(B.x + B.w / 2, B.y + B.d / 2, Math.min(B.w, B.d) * .42, info.color, .2 + .25 * info.level);
+  if (pools.length) {
+    const cid = "fl" + G.rects.map((q) => P(q.x, q.y).map((n) => Math.round(n)).join("_") + "_" + Math.round(q.w * 9) + "_" + Math.round(q.d * 9)).join("_").replace(/-/g, "m"), grads = new Map();
+    const spots = pools.map((q) => {
+      const rgb = q.c.slice(0, 3).join(","), gid = "po" + rgb.replace(/,/g, "_"), [x, y] = P(q.x, q.y); grads.set(gid, rgb);
+      return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(q.R * 1.2247 * S).toFixed(1)}" ry="${(q.R * .7071 * S).toFixed(1)}" fill="url(#${gid})" opacity="${q.k.toFixed(2)}"/>`;
+    }).join("");
+    ground += `<defs><clipPath id="${cid}">${G.rects.map((q) => `<polygon points="${pts([P(q.x, q.y), P(q.x + q.w, q.y), P(q.x + q.w, q.y + q.d), P(q.x, q.y + q.d)])}"/>`).join("")}</clipPath>${[...grads].map(([k, c]) => `<radialGradient id="${k}"><stop offset="0" stop-color="rgb(${c})"/><stop offset=".45" stop-color="rgb(${c})" stop-opacity=".5"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`).join("")}</defs><g clip-path="url(#${cid})" class="pool">${spots}</g>`;
+  }
   // Person, wenn Bewegung oder Praesenz erkannt ist; beim Einrichten immer, damit man sie verschieben kann
   if (!out || info.motion) if (info.motion || (o.edit && info.motion != null)) {
     const [mx, my] = manSpot(l, H, low), [px, py] = P(mx, my).map((n) => +n.toFixed(1));
@@ -637,15 +657,7 @@ export function roomPicture(areaId, l, info, o = {}) {
   // Oberkante des Bildes: Wand und hohe Moebel muessen hineinpassen
   const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t, undefined, it).map((b) => b[2] + b[5])) * (it.t === "stairs" ? H / WALL : 1) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
   const top = Math.ceil(Math.max(out ? (o.edit ? 40 : 20) : H * S + 8, ...high.map((n) => n + 6)));
-  let glow = "", defs = "";
-  if (info.lit) {                      // Lichtschein in der echten Lampenfarbe
-    const c = info.color.join(","), [cx, cy] = P(B.x + B.w / 2, B.y + B.d / 2), k = (B.w + B.d) / 20;
-    defs = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(${c})" stop-opacity=".4"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient></defs>`;
-    glow = `<ellipse cx="${cx.toFixed(1)}" cy="${(cy - (out ? 0 : 9)).toFixed(1)}" rx="${(74 * k).toFixed(1)}" ry="${((out ? 40 : 58) * k).toFixed(1)}" fill="url(#${id})" opacity="${(.35 + .6 * info.level).toFixed(2)}" class="glow"/>`;
-  }
-  // Der Lichtschein liegt ueber Boden und Waenden, aber unter den Moebeln
-  const list = sorted(parts), flat = list.filter((p) => !p.w || !p.d), solid = list.filter((p) => p.w && p.d), simple = !shapeOf(l) && !geometry(l).walls.some((q) => !q.back && (wallStyle(l, q).h !== "keine" || flat.length > 2));
-  const body = simple ? flat.map((p) => p.svg).join("") + glow + solid.map((p) => p.svg).join("") : glow + list.map((p) => p.svg).join("");
+  const body = sorted(parts).map((p) => p.svg).join("");
   // Schrift beim Einrichten immer etwa gleich gross, egal wie gross der Raum ist
   const fs = Math.max(6, Math.min(18, 13.5 * Math.max(((w + d) * .866 * S + 16) / (o.fit?.[0] || 700), ((w + d) * .5 * S + top + 10) / (o.fit?.[1] || 400))));
   const names = labels.map(([t, [x, y]]) => `<text class="lbl" style="--ls:${fs.toFixed(1)}px" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t.replace(/[&<>]/g, "")}</text>`).join("");
@@ -655,7 +667,7 @@ export function roomPicture(areaId, l, info, o = {}) {
   const bs = Math.max(((w + d) * .866 * S + 16) * .047, ((w + d) * .5 * S + top + 10) * .055, ZOOM * .866 * S * .047);
   const signs = badges.map(([t, [x, y], c]) => { const bw = bs * (t.length * .56 + 1), bh = bs * 1.5; return `<g class="bdg ${c}"><rect x="${(x - bw / 2).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bh / 2).toFixed(1)}"/><text x="${x.toFixed(1)}" y="${(y + bs * .35).toFixed(1)}" style="font-size:${bs.toFixed(1)}px">${t.replace(/[&<>]/g, "")}</text></g>`; }).join("");
   const more = o.edit ? 0 : Math.max(0, ZOOM - w - d), px = more * .433 * S, py = more * .25 * S;      // gleichmaessiger Rand um kleine Raeume
-  return `<svg viewBox="${(-d * .866 * S - 8 - px).toFixed(1)} ${(-top - py).toFixed(1)} ${((w + d) * .866 * S + 16 + px * 2).toFixed(1)} ${((w + d) * .5 * S + top + 10 + py * 2).toFixed(1)}"${o.edit || o.tap ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${over}${signs}${names}${grip}</svg>`;
+  return `<svg viewBox="${(-d * .866 * S - 8 - px).toFixed(1)} ${(-top - py).toFixed(1)} ${((w + d) * .866 * S + 16 + px * 2).toFixed(1)} ${((w + d) * .5 * S + top + 10 + py * 2).toFixed(1)}"${o.edit || o.tap ? "" : ' aria-hidden="true"'}>${edge}${ground}${body}${over}${signs}${names}${grip}</svg>`;
 }
 // Anfasser an der inneren Ecke des Ausschnitts; dragCut rechnet eine neue Lage zurueck
 export function gripOf(l, n = 0) { const [x, y, w, d] = cutsOf(l)[n]; return [x > 0 ? x : x + w, y > 0 ? y : y + d]; }
