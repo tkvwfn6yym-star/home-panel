@@ -8,7 +8,7 @@
 export const TILE_INFO = { picture: "Raumbild", temp: "Temperatur", humidity: "Luftfeuchte", motion: "Bewegung und Präsenz", lights: "Licht",
   covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte", camera: "Kamerabild statt Raumbild" };
 export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Raum saugen", b_cover: "Beschattung öffnen und schließen" };
-export const DETAIL = { picture: "Raumbild", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
+export const DETAIL = { picture: "Raumbild (nur iPhone) und Haushaltsgeräte", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
   binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
   camera: "Kameras", vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
@@ -62,7 +62,7 @@ export function makeSettings(H) {
       ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"], ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
-    ["System", [["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => a._own ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
+    ["System", [["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => dev.owns(a) ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
 
   /* ---- Seiten ---- */
@@ -235,7 +235,7 @@ export function makeSettings(H) {
 
 export const SETTINGS_CSS = `
 .sets{grid-column:1/-1;height:100%;min-height:0;display:flex;flex-direction:column}.shead{display:flex;align-items:center;gap:14px;padding:22px 26px 14px}.shead h1{flex:1;font-size:32px}.sbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr)}
-.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.tablet .spage{display:block;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
+.snav,.spage{overscroll-behavior:contain}.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.tablet .spage{display:block;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
 .sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
 .sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
 .sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}

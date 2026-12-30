@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.14.2 (30.12.2026)
+
+- Behoben: Die Einstellungsseiten ließen sich auf Tablet und PC nicht mehr scrollen (Fehler seit 0.14.0).
+- Geändert: Der Bildschirmschoner wird immer für jedes Gerät einzeln gespeichert. Bis zur ersten Änderung gelten auf einem Gerät die bisherigen Werte.
+- Geändert: Auf Tablet und PC steht in der Seitenleiste kein Raumbild mehr. Auf dem iPhone bleibt es.
+
 ## 0.14.1 (30.12.2026)
 
 - Geändert: Der Boden wird nicht mehr komplett in der Lichtfarbe eingefärbt. Jede brennende Leuchte hat ihren eigenen Schein am Schirm und einen weichen Lichtfleck auf dem Boden, in ihrer Farbe und Helligkeit. Brennt nur Licht, das nicht im Raum eingezeichnet ist, erscheint ein dezenter Fleck in der Raummitte.

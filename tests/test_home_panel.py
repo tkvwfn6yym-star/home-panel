@@ -278,3 +278,10 @@ def test_saver_layout_class_is_unique():
     for file in base.glob("*.js"):
         if file.name != "home-panel.js":
             assert ".duo" not in file.read_text(encoding="utf-8"), file.name
+
+
+def test_settings_page_scrolls() -> None:
+    """Keine Regel fuer "main" darf die Einstellungsseite (main.spage) am Scrollen hindern."""
+    text = (Path(__file__).parents[1] / "custom_components" / DOMAIN / "frontend" / "home-panel.js").read_text(encoding="utf-8")
+    assert ".tablet main{overflow:hidden}" not in text
+    assert ".tablet main:not(.spage){overflow:hidden}" in text

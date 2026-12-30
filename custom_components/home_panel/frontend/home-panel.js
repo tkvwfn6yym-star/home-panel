@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.1";
-import * as R from "./raum.js?v=0.14.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.14.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.1";
-import { makeDevices, deviceId } from "./geraete.js?v=0.14.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.2";
+import * as R from "./raum.js?v=0.14.2";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.2";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.14.2";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.2";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.2";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN } from "./geraete.js?v=0.14.2";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.2";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -782,7 +782,7 @@ class HomePanelApp extends HTMLElement {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of this._detailShow(r.area_id)) {
-      if (k === "picture") { if (this._focus !== r.area_id) secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
+      if (k === "picture") { if (this._phone) secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
         if (info.machines.length) secs.push(`<section data-key="k-mach"><h3>Haushaltsgeräte</h3><ul class="rows">${info.machines.map((m) => `<li class="row mr${m.run ? " on" : ""}" data-key="ma-${esc(m.id)}"><button class="who" data-act="more" data-e="${esc(m.id)}"><span class="ic">${ico(R.MACHINES.dish.test(m.name) ? "mdi:dishwasher" : R.MACHINES.stove.test(m.name) ? "mdi:stove" : "mdi:washing-machine")}</span><span class="tx"><b>${esc(m.name)}</b><small>${esc([m.time ? `${m.word}, noch ${m.time}` : m.word, m.until && `fertig um ${m.until}`, m.prog].filter(Boolean).join(", "))}</small></span></button>${m.pct != null ? `<div class="mbar" role="img" aria-label="${Math.round(m.pct)} Prozent"><i style="width:${Math.min(100, m.pct)}%"></i></div>` : ""}</li>`).join("")}</ul></section>`);
         continue; }
       if (k === "clean") { secs.push(clean); continue; }
@@ -868,6 +868,15 @@ class HomePanelApp extends HTMLElement {
     const old = Object.fromEntries(Object.keys(part).map((k) => [k, this._cfg[k]]));
     if (!isUndo) this._undo.push(() => this._save(old, true));
     this._cfg = { ...this._cfg, ...part }; this._queue();   // sofort zeigen, HA bestaetigt gleich danach
+    // Bildschirmschoner: gilt nie fuer andere Geraete. Beim ersten Aendern bekommt das Geraet eigene Werte.
+    if (Object.keys(part).some((k) => ALWAYS_OWN.includes(k)) && !ALWAYS_OWN.every((k) => k in (this._own?.config || {}))) {
+      const id = ensureDevice(this), config = { ...this._own?.config, ...Object.fromEntries(ALWAYS_OWN.map((k) => [k, this._cfg[k]])), ...part };
+      try {
+        if (!id) throw new Error("Dieser Browser speichert nichts dauerhaft");
+        await this._hass.callWS({ type: "home_panel/device/save", device: id, data: { name: this._own?.name || guessName(), config } });
+      } catch (e) { this._cfg = { ...this._cfg, ...old }; if (!isUndo) this._undo.pop(); this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
+      return;
+    }
     // Jeder Wert geht dorthin, wo er herkommt: eigene Bereiche nur an dieses Geraet
     const own = this._own?.config || {}, all = {}, mine = {};
     for (const [k, v] of Object.entries(part)) (k in own ? mine : all)[k] = v;
@@ -1077,7 +1086,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.fbar{display:flex;align-items:center;gap:12px}.fbar b{flex:1;font-size:22px;font-weight:680;letter-spacing:-.01em}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main{overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.fbar{display:flex;align-items:center;gap:12px}.fbar b{flex:1;font-size:22px;font-weight:680;letter-spacing:-.01em}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main:not(.spage){overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

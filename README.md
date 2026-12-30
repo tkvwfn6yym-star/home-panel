@@ -75,6 +75,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Offene Aufträge stehen in `.storage/home_panel.jobs`.
 
 ## Bildschirmschoner, Termine und Listen
+- Die Einstellungen des Bildschirmschoners gelten immer nur für das Gerät, auf dem du sie änderst.
 - Der Bildschirmschoner läuft nur im Tablet-Layout, nicht auf dem iPhone. Der Inhalt verschiebt sich jede Minute leicht, um das Display zu schonen.
 - Kalender und Listen kommen aus Home Assistant (`calendar.*`, `todo.*`). Neue Kalender werden dort eingerichtet und dann im Panel ausgewählt.
 

@@ -23,17 +23,26 @@ const SHARED = ["grundriss", "fenster", "personen", "reinigung"];
 const KEY = "home_panel_geraet";
 export function deviceId() { try { return localStorage.getItem(KEY); } catch { return null; } }      // z. B. im privaten Modus gesperrt
 function keepId(id) { try { localStorage.setItem(KEY, id); return localStorage.getItem(KEY) === id; } catch { return false; } }
-function guessName() {
+export function guessName() {
   const u = navigator.userAgent;
   if (/iPhone/.test(u)) return "iPhone";
   if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return "iPad";       // iPads melden sich als Mac
   return /Android/.test(u) ? (/Mobile/.test(u) ? "Android-Handy" : "Android-Tablet") : /Windows/.test(u) ? "Windows-PC" : /Macintosh/.test(u) ? "Mac" : "Dieses Gerät";
 }
 
+// Der Bildschirmschoner gehoert immer zum einzelnen Geraet, ohne dass man etwas einschalten muss
+export const ALWAYS_OWN = GROUPS.schoner[2];
+export function ensureDevice(a) {        // Kennung dieses Geraets, bei Bedarf neu; null = Browser speichert nichts
+  if (a._dev) return a._dev;
+  const id = `g-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`;
+  return keepId(id) ? (a._dev = id) : null;
+}
+
 export function makeDevices(H, UI) {
   const { esc, ico } = H, { grp, text, toggle, link } = UI;
   const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
   const has = (dev, g) => !!dev && GROUPS[g][2].some((k) => k in dev.config);
+  const optional = Object.keys(GROUPS).filter((g) => g !== "schoner"), owns = (a) => optional.some((g) => has(a._own, g));
   const count = (dev) => Object.keys(GROUPS).filter((g) => has(dev, g)).length;
   const areas = (n) => (n === 1 ? "1 Bereich eigen" : `${n} Bereiche eigen`);
   const devices = (a) => a._base?.devices || {};
@@ -41,11 +50,11 @@ export function makeDevices(H, UI) {
 
   /* ---- Seiten ---- */
   function devicePage(a) {
-    const own = a._own, D = Object.entries(devices(a));
-    return ["Dieses Gerät", "Normalerweise gelten alle Einstellungen für jedes Gerät. Hier legst du fest, was nur auf diesem Gerät gelten soll.",
-      grp("", toggle("Eigene Einstellungen", own ? "Aus: es gilt wieder das Gemeinsame" : "Beginnt mit dem, was jetzt eingestellt ist", !!own, 'data-act="devown"') +
+    const own = a._own, on = owns(a), D = Object.entries(devices(a));
+    return ["Dieses Gerät", "Normalerweise gelten alle Einstellungen für jedes Gerät. Hier legst du fest, was nur auf diesem Gerät gelten soll. Der Bildschirmschoner ist immer für jedes Gerät einzeln einstellbar.",
+      grp("", toggle("Eigene Einstellungen", on ? "Aus: es gilt wieder das Gemeinsame" : "Beginnt mit dem, was jetzt eingestellt ist", on, 'data-act="devown"') +
         (own ? `<label class="sr">${text("Name", "")}<input id="f-dev" data-act="devname" maxlength="40" value="${esc(own.name)}"></label>` : "")) +
-      (own ? grp("Nur auf diesem Gerät", Object.entries(GROUPS).map(([g, [n, sub]]) => toggle(n, sub, has(own, g), `data-act="devgroup" data-id="${g}"`)).join(""),
+      (on ? grp("Nur auf diesem Gerät", optional.map((g) => [g, GROUPS[g]]).map(([g, [n, sub]]) => toggle(n, sub, has(own, g), `data-act="devgroup" data-id="${g}"`)).join(""),
         "Eingeschaltet: Änderungen in diesem Bereich bleiben auf diesem Gerät. Ausgeschaltet: Der Bereich ist überall gleich. Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle.") : "") +
       (D.length ? grp("Geräte mit eigenen Einstellungen", D.map(([i, d]) => link("mdi:tablet-cellphone", d.name, areas(count(d)), i === a._dev ? "Dieses Gerät" : "", "geraet/" + i)).join(""),
         own ? "" : "War dieses Gerät schon eingerichtet und wurde nicht erkannt, zum Beispiel nach dem Löschen der App-Daten? Dann öffne es hier und wähle „Auf diesem Gerät verwenden“.") : "")];
@@ -71,8 +80,8 @@ export function makeDevices(H, UI) {
   function scope(a, root, part) {
     if (SHARED.includes(root) || part === "bild") return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
     const g = PAGE_GROUP[root]; if (!g) return "";
-    const mine = has(a._own, g);
-    return `<button class="scope${mine ? " mine" : ""}" data-act="spage" data-id="geraet">${ico(mine ? "mdi:tablet-cellphone" : "mdi:devices")}${mine ? `Nur auf diesem Gerät (${esc(a._own.name)})` : "Gilt für alle Geräte"}</button>`;
+    const always = g === "schoner", mine = always || has(a._own, g);
+    return `<button class="scope${mine ? " mine" : ""}" data-act="spage" data-id="geraet">${ico(mine ? "mdi:tablet-cellphone" : "mdi:devices")}${mine ? `Nur auf diesem Gerät (${esc(a._own?.name || guessName())})` : "Gilt für alle Geräte"}</button>`;
   }
 
   /* ---- Bedienung ---- */
@@ -92,12 +101,15 @@ export function makeDevices(H, UI) {
     const own = a._own, D = devices(a), id = d.id;
     switch (act) {
       case "devown": {
-        if (own) { a._ask("Eigene Einstellungen dieses Geräts entfernen?", "Entfernen", () => a._saveDevice(a._dev, null)); return true; }
-        const key = a._dev || `g-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`;
-        if (!a._dev && !keepId(key)) { a._say("Dieser Browser speichert nichts dauerhaft, eigene Einstellungen sind hier nicht möglich"); return true; }
-        a._dev = key;                    // anfangs ist jeder waehlbare Bereich eigen
+        if (owns(a)) {                   // der Bildschirmschoner bleibt dabei erhalten
+          const saver = has(own, "schoner") ? { name: own.name, config: pick(a._cfg, ALWAYS_OWN) } : null;
+          a._ask("Eigene Einstellungen dieses Geräts entfernen? Der Bildschirmschoner bleibt, wie er ist.", "Entfernen", () => a._saveDevice(a._dev, saver)); return true;
+        }
+        const key = ensureDevice(a);
+        if (!key) { a._say("Dieser Browser speichert nichts dauerhaft, eigene Einstellungen sind hier nicht möglich"); return true; }
+        // anfangs ist jeder waehlbare Bereich eigen
         const keys = Object.keys(GROUPS).flatMap((g) => GROUPS[g][2]);
-        a._saveDevice(key, { name: guessName(), config: pick(a._cfg, keys) }); return true;
+        a._saveDevice(key, { name: own?.name || guessName(), config: pick(a._cfg, keys) }); return true;
       }
       case "devgroup": {
         const c = { ...own.config }, keys = GROUPS[id][2];
@@ -105,7 +117,7 @@ export function makeDevices(H, UI) {
         a._saveDevice(a._dev, { ...own, config: c }); return true;
       }
       case "devcopy": {
-        if (!own && !a._dev) { a._dev = `g-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`; if (!keepId(a._dev)) { a._dev = null; a._say("Dieser Browser speichert nichts dauerhaft"); return true; } }
+        if (!ensureDevice(a)) { a._say("Dieser Browser speichert nichts dauerhaft"); return true; }
         a._saveDevice(a._dev, { name: own?.name || guessName(), config: { ...D[id].config } }); a._show("settings", "geraet"); return true;
       }
       case "devuse": if (keepId(id)) { a._dev = id; a._undo = []; a._apply(); a._show("settings", "geraet"); } else a._say("Dieser Browser speichert nichts dauerhaft"); return true;
@@ -134,5 +146,5 @@ export function makeDevices(H, UI) {
     a._imp = { name: f.name, created: x.created, version: String(x.version || "unbekannt"), level: Number(x.level) || 0, config, devices: x.devices && typeof x.devices === "object" ? x.devices : {}, useConfig: true, useDevices: true };
     a._queue();
   }
-  return { devicePage, oneDevice, backupPage, scope, click, change, file, count };
+  return { devicePage, oneDevice, backupPage, scope, click, change, file, count, owns };
 }
