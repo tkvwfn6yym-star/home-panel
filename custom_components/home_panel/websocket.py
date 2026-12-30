@@ -158,6 +158,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("idle_minutes"): vol.All(int, vol.Range(min=0, max=60)),
         vol.Optional("area_order"): _IDS,
         vol.Optional("hidden_areas"): _IDS,
+        vol.Optional("hidden_kinds"): _KEYS,
         vol.Optional("hidden_entities"): _IDS,
         vol.Optional("locked_entities"): _IDS,
         vol.Optional("calendars"): _IDS,

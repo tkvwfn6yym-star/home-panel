@@ -9,15 +9,15 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.15.0";
-import * as R from "./raum.js?v=0.15.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.15.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.15.0";
-import { makeAutomations } from "./automationen.js?v=0.15.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.15.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.15.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.15.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.15.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.16.0";
+import * as R from "./raum.js?v=0.16.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.16.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.16.0";
+import { makeAutomations } from "./automationen.js?v=0.16.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.16.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.16.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.16.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.16.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -38,6 +38,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  hidden_kinds: [],                       // ganze Geraetearten, die nirgends erscheinen
   shades: {}, shade_defaults: {}, shades_state: {},      // Automationen: Regeln, Vorgaben und Stand aus Home Assistant
   side_picture: false,                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
@@ -147,7 +148,7 @@ function buildModel(hass, cfg) {
     if (areaId) (byArea[areaId] ??= []).push(id);
   }
   const rank = (id) => { const i = cfg.area_order.indexOf(id); return i < 0 ? 1e6 : i; };
-  const shown = (id) => !cfg.hidden_entities.includes(id);
+  const shown = (id) => !cfg.hidden_entities.includes(id) && !cfg.hidden_kinds.includes(kindOf(hass, id));
   const rooms = Object.values(hass.areas || {}).map((a, i) => {
     const all = (byArea[a.area_id] || []).sort((x, y) => label(hass, x, a).localeCompare(label(hass, y, a), "de"));
     const of = (k) => all.filter((id) => kindOf(hass, id) === k && shown(id));
@@ -477,14 +478,6 @@ class HomePanelApp extends HTMLElement {
   _place(st) { return st === "home" ? "Zuhause" : st === "not_home" ? "Unterwegs" : DEAD.includes(st) ? "Ort unbekannt" : st; }
   _presence(id) { return this._place(this._hass.states[id]?.state); }
   _absence(id) { const t = isoDay(new Date()); return this._cfg.absences.find((x) => x.person === id && x.to >= t); }
-  _personsView() {
-    const t = isoDay(new Date());
-    return this._side("Personen", "", `<ul class="rows wrap">${this._persons().map((id) => {
-      const s = this._hass.states[id], home = s.state === "home", x = this._absence(id), pic = s.attributes.entity_picture, e = esc(id);
-      const plan = x ? `${x.text || "Abwesend"} ${x.from <= t ? "" : `ab ${dayText(x.from)} `}bis ${dayText(x.to)}` : "";
-      return `<li class="row${home ? " on" : ""}" data-key="pe-${e}"><button class="who" data-act="person" data-id="${e}"><span class="ic">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span><span class="tx"><b>${esc(s.attributes.friendly_name || id)}</b><small>${esc([`${this._presence(id)}${DEAD.includes(s.state) ? "" : ` ${this._since(s.last_changed)}`}`.trim(), plan].filter(Boolean).join(", "))}</small></span>${ico("mdi:chevron-right")}</button></li>`;
-    }).join("")}</ul>`, "group-persons");
-  }
   async _setTrackers(id, list, old, isUndo) {   // aendert die Person in Home Assistant
     const p = this._hass.states[id];
     try {
@@ -657,7 +650,7 @@ class HomePanelApp extends HTMLElement {
 
   /* ---------- Raumreinigung ---------- */
   _robots() { return Object.keys(this._cfg.clean).filter((v) => this._hass.states[v] && !this._cfg.hidden_entities.includes(v) && !this._cfg.locked_entities.includes(v)); }
-  _botFor(area) { return this._robots().find((v) => this._cfg.clean[v].areas.includes(area)); }
+  _botFor(area) { return this._cfg.hidden_kinds.includes("vacuum") ? undefined : this._robots().find((v) => this._cfg.clean[v].areas.includes(area)); }
   _sib(v, key) { return this._hass.states[this._cfg.clean[v]?.entities[key]]; }
   _botBusy(v) {
     const c = this._cfg.clean[v];
@@ -763,19 +756,23 @@ class HomePanelApp extends HTMLElement {
     return `<div class="cards">${this._groups().map(([k, ic, t, sub, act]) =>
       `<button class="card${act ? " on" : ""}" data-key="g-${k}" data-act="group" data-id="${k}"><span class="ic">${ico(ic)}</span><span class="tx"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`;
   }
+  /* Portraet im Kopf: Rand und Zeichen zeigen, ob jemand da ist. Antippen oeffnet gleich die Details. */
+  _portrait(id) {
+    const s = this._hass.states[id], n = s.attributes.friendly_name || id, pic = s.attributes.entity_picture, sel = this._view?.type === "person" && this._view.id === id;
+    const mode = s.state === "home" ? "home" : DEAD.includes(s.state) ? "none" : "away";
+    const initials = n.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+    return `<button class="por ${mode}${sel ? " sel" : ""}" data-key="po-${esc(id)}" data-act="person" data-id="${esc(id)}" title="${esc(n)}" aria-label="${esc(`${n}: ${this._presence(id)}`)}"><span>${pic ? `<img src="${esc(pic)}" alt="">` : esc(initials)}</span><i>${ico({ home: "mdi:home", away: "mdi:walk", none: "mdi:help" }[mode])}</i></button>`;
+  }
   _head() {
     const S = this._hass.states, now = new Date();
     const wid = this._weatherId();
-    const w = S[wid], P = this._persons(), home = P.map((i) => S[i]).filter((s) => s.state === "home").map((s) => (s.attributes.friendly_name || "").split(" ")[0]);
-    // "Niemand da" nur, wenn HA das von allen sicher weiss
-    const unsure = P.some((i) => DEAD.includes(S[i].state));
-    const away = P.filter((i) => S[i].state !== "home" && !DEAD.includes(S[i].state)).length;
+    const w = S[wid], P = this._persons();
     return `<header class="head">
       <button class="rb menu" data-act="menu" aria-label="Menü von Home Assistant">${ico("mdi:menu")}</button>
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
       <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="weather">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
-        ${P.length ? `<button class="chip${home.length ? " on" : ""}" data-act="group" data-id="persons">${ico("mdi:account-multiple")}${esc(home.join(" und ") || (unsure ? [away && `${away} unterwegs`, `${P.length - away} unbekannt`].filter(Boolean).join(", ") : "Niemand da"))}</button>` : ""}
+        ${P.map((i) => this._portrait(i)).join("")}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
   }
@@ -803,7 +800,6 @@ class HomePanelApp extends HTMLElement {
     return this._side(r.name, [r.temp != null && `${num(r.temp)}°`, r.hum != null && `${num(r.hum, 0)} %`].filter(Boolean).join(", "), secs.join("") || `<p class="hint">Keine steuerbaren Geräte in diesem Raum.</p>`, "room-" + r.area_id);
   }
   _groupView(k) {
-    if (k === "persons") return this._personsView();
     const g = this._groups().find((x) => x[0] === k);
     if (!g) return "";
     if (k === "events") return this._eventsView();
@@ -939,7 +935,6 @@ class HomePanelApp extends HTMLElement {
     else if (this._wx) return WX.close(this);
     else if (this._camBig) this._camBig = null;
     else if (this._focus) return this._leave();
-    else if (this._view?.type === "person" && this._persons().length > 1) this._view = { type: "group", id: "persons" };   // zurueck zur Liste
     else this._view = null;
     this._queue();
   }
@@ -1066,13 +1061,13 @@ const CSS = `
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
  --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;
  --fl-holz:var(--floor);--fl-hell:#eed5ae;--fl-dunkel:#9a6b45;--fl-fliese:#e0e4e1;--fl-anthrazit:#7a8085;--fl-teppich:#b9c6cb;--fl-deck:var(--deck);--fl-rasen:#a3c48a;
- --wl-creme:var(--wall-1);--wl-weiss:#fcfcf9;--wl-grau:#dcdcd6;--wl-salbei:#cfddc8;--wl-himmel:#cfe1ea;--wl-rose:#f1d8ce;--wl-ocker:#f1dcae;
+ --wl-creme:var(--wall-1);--wl-weiss:#eeede7;--wl-grau:#dcdcd6;--wl-salbei:#cfddc8;--wl-himmel:#cfe1ea;--wl-rose:#f1d8ce;--wl-ocker:#f1dcae;
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
 #app.dark{--rain:#8cc4f0;--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
  --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
  --f-white-1:#e0e2dd;--f-white-2:#c4c7c1;--f-white-3:#a2a6a0;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
- --wl-creme:#bdb29a;--wl-weiss:#d2d2cd;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
+ --wl-creme:#bdb29a;--wl-weiss:#c2c2bc;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;flex:none;width:22px;height:22px}small{font-size:14px;color:var(--mut);display:block}
@@ -1080,6 +1075,8 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.ti{flex:1 1 220px}h1{font-size:36px;line-height:1.05;letter-spacing:-.03em;font-weight:750}
 .ti p{color:var(--mut);display:flex;gap:10px;margin-top:4px}time{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);box-shadow:var(--sh);font-weight:600}
+.por{position:relative;width:48px;height:48px;flex:none;border-radius:50%;--pc:var(--line)}.por.home{--pc:var(--acc)}.por.away{--pc:#e3a62c}.por span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;border:2px solid var(--card);background:var(--card);box-shadow:0 0 0 3px var(--pc),var(--sh);font-weight:700}.por img{width:100%;height:100%;object-fit:cover}.por.none img,.por.away img{filter:saturate(.45)}
+.por i{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--pc);color:var(--card);border:2px solid var(--card);--mdc-icon-size:13px;--ha-icon-size:13px}.por i ha-icon{width:13px;height:13px}.por.away i{color:#2b1d00}.por.none i{color:var(--ink)}.por.sel span{box-shadow:0 0 0 3px var(--pc),0 0 0 6px var(--ink)}.chips>.por{margin:0 5px}
 .chip.on{background:var(--on);color:var(--on-ink)}.chip:active,.card:active{transform:scale(.98)}
 .rb{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:var(--sh);flex:none}
 /* Tablet */

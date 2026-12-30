@@ -11,13 +11,13 @@ export const GROUPS = {
   farben: ["Farben", "Hell oder dunkel, Akzentfarbe, Hintergrund", ["theme", "accent", "tone"]],
   schoner: ["Bildschirmschoner", "Zeit, Farbe und Inhalte", ["saver_minutes", "saver_color", "saver_show"]],
   inhalte: ["Kacheln, Raumansicht und Statuskarten", "Was erscheint, Räume pro Zeile", ["tile_show", "detail_show", "cards", "columns", "columns_phone", "machines", "badges", "side_picture"]],
-  raeume: ["Räume und Geräte", "Reihenfolge, ausgeblendete Räume und Geräte", ["area_order", "hidden_areas", "hidden_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
+  raeume: ["Räume und Geräte", "Reihenfolge, ausgeblendete Räume und Geräte", ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
   listen: ["Kalender und Listen", "Welche Termine und Listen erscheinen", ["calendars", "todo_lists"]],
   kameras: ["Kameras", "Wie oft ein neues Bild geladen wird", ["cam_refresh", "cam_battery"]],
 };
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
-const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["grundriss", "fenster", "personen", "reinigung", "rolllaeden"];
+const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", klassen: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
+const SHARED = ["grundriss", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";
@@ -77,8 +77,8 @@ export function makeDevices(H, UI) {
       (prev ? grp("Stand davor", "", `Gesichert am ${when(prev)}, vor dem letzten Import oder Zurücksetzen.`) + `<button class="wide" data-act="impback">Zu diesem Stand zurückkehren</button>` : "")];
   }
   // Hinweis auf jeder Seite, fuer wen sie gilt
-  function scope(a, root, part) {
-    if (SHARED.includes(root) || part === "bild") return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
+  function scope(a, root) {
+    if (SHARED.includes(root)) return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
     const g = PAGE_GROUP[root]; if (!g) return "";
     const always = g === "schoner", mine = always || has(a._own, g);
     return `<button class="scope${mine ? " mine" : ""}" data-act="spage" data-id="geraet">${ico(mine ? "mdi:tablet-cellphone" : "mdi:devices")}${mine ? `Nur auf diesem Gerät (${esc(a._own?.name || guessName())})` : "Gilt für alle Geräte"}</button>`;

@@ -29,9 +29,9 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
 ## Räume einrichten und Grundriss
-- Einstellungen > Räume und Geräte > Raum > Raum einrichten: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
-- Einstellungen > Haus und Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
-- Einstellungen > Startbildschirm: Haus oder Etage.
+- Einstellungen > Grundriss und Einrichtung > Räume einrichten: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
+- Einstellungen > Grundriss und Einrichtung > Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
+- Einstellungen > Anzeige > Startbildschirm: Haus oder Etage.
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
@@ -45,8 +45,8 @@ Idee und Konzept: Thomas. Programmierung: Claude.
 
 ## Sicherung und Geräte
 
-- Einstellungen > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
-- Einstellungen > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
+- Einstellungen > System > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
+- Einstellungen > System > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
 - Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
 
 ## Fenster und Türen
@@ -58,7 +58,7 @@ Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öf
 | Außentür | alle übrigen Türen, z. B. Balkontür | ja |
 | Zimmertür | Name enthält „Zimmertür“ oder „Innentür“ | nein, einschaltbar |
 
-Ändern unter Einstellungen > Fenster und Türen.
+Ändern unter Einstellungen > Räume und Geräte > Fenster und Türen.
 
 ## Was außerhalb des Panels geändert wird
 Zwei Einstellungen speichert Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:

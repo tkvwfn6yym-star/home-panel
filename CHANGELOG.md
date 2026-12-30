@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.16.0 (30.12.2026)
+
+- Geändert: Die Einstellungen sind in sechs Bereiche gegliedert: Anzeige, Grundriss und Einrichtung, Räume und Geräte, Übersicht, Automationen, System. Auf Tablet und PC stehen die Seiten eines Bereichs als Reiter oben.
+- Neu: „Räume einrichten“ zeigt alle Räume als Bild und führt direkt zum Einrichten.
+- Neu: „Gerätearten“ blendet ganze Arten aus, zum Beispiel Szenen oder Steckdosen.
+- Neu: Personen erscheinen im Kopf als Porträts mit Rand und Zeichen für zu Hause, unterwegs oder unbekannt. Ein Tipp öffnet direkt die Details, die Liste dazwischen entfällt.
+- Geändert: Weiße Wände sind leicht gedeckt, damit sich Fensterrahmen und Möbel abheben.
+- Geändert: Die Seite eines Raums ist in Raum, Geräte, Ansicht und zusätzliche Werte aufgeteilt.
+
 ## 0.15.0 (30.12.2026)
 
 - Neu: Einstellungen > Automationen > Rollläden. Eine Regel je Rollladen ersetzt mehrere einzelne Automationen:

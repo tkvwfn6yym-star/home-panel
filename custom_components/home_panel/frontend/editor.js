@@ -131,7 +131,7 @@ export function makeEditor(H, UI) {
     a._box = pic.box;
     const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.overlaps(pos[r.area_id], pos[q.area_id])));
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
-      `<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="raeume/${esc(s)}/bild"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
+      `<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
       (hit ? `<p class="warn">${ico("mdi:alert-outline")}Die markierten Räume überlappen sich.</p>` : "") +
       (s ? grp(roomBy(a, s).name, wallSizes(s, l)) : "") +
       (f.rooms.some((r) => a._cfg.plan[r.area_id]) ? `<button class="wide" data-act="preset" data-id="${esc(fid)}">Automatisch anordnen</button>` : "")];

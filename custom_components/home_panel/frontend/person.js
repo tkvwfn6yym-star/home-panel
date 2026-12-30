@@ -89,7 +89,7 @@ export function makePerson(H) {
     if (plan) facts.push(fact("mdi:calendar-clock", plan.text || "Abwesend", `${plan.from <= t ? "" : `ab ${H.dayText(plan.from)} `}bis ${H.dayText(plan.to)}`, "", "plan"));
     // Haeufige Ursachen fuer einen fehlenden Ort beim Namen nennen
     const locked = list.length && list.every((x) => x.permission && !/^authorized|^always|^when/i.test(x.permission));
-    const why = mode !== "none" ? "" : !list.length ? "Dieser Person ist kein Gerät zugeordnet. Das geht unter Einstellungen, Personen und Anwesenheit."
+    const why = mode !== "none" ? "" : !list.length ? "Dieser Person ist kein Gerät zugeordnet. Das geht in den Einstellungen unter Räume und Geräte > Personen."
       : locked ? "Das Handy gibt der Home-Assistant-App den Standort nicht frei. Erlaube ihn auf dem Handy mit „Immer“, dann erscheint hier der Ort." : "Das zugeordnete Gerät meldet gerade keinen Ort.";
     const upd = d.tracker && S[d.tracker], age = upd && mode !== "none" ? a._since(upd.last_updated).replace(/^seit (\d+ min)$/, "vor $1").replace(/^seit (\d\d:\d\d)$/, "um $1 Uhr").replace(/^seit /, "am ") : "";
     return a._side(name, "", `${since ? `<p class="hint top">${esc(place === "Abwesend" ? "Unterwegs" : place)} ${esc(since)}</p>` : ""}${hero}
