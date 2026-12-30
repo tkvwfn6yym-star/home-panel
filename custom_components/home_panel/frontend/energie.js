@@ -37,7 +37,7 @@ export function sources(prefs, costs = {}) {
     else if (s.type === "battery") {
       if (s.stat_energy_from || s.stat_energy_to) { add(o.dis, s.stat_energy_from); add(o.chg, s.stat_energy_to); }
       else { add(o.dis, s.stat_energy_to_home, s.stat_energy_to_grid); add(o.chg, s.stat_energy_from_solar, s.stat_energy_from_grid); }
-      add(o.power.batt, rate(s)); if (s.stat_soc) o.soc.push([s.stat_soc, s.capacity || 1]);
+      add(o.power.batt, rate(s)); if (s.stat_soc) o.soc.push([s.stat_soc, s.capacity || 1, !!s.capacity]);
     }
   }
   o.devices = (prefs?.device_consumption || []).filter((d) => d.stat_consumption).map((d) => ({ id: d.stat_consumption, name: d.name, rate: d.stat_rate, part: d.included_in_stat }));
@@ -95,8 +95,8 @@ export function makeEnergy(H) {
     }
     return into;
   }
-  async function load(a) {
-    const e = st(a), src = a._enSrc, now = new Date(), { start, end, prev } = range(e.span, e.n, now), live = end > now;
+  async function load(a, e = st(a)) {    // e = gewaehlter Zeitraum samt Ergebnis
+    const src = a._enSrc, now = new Date(), { start, end, prev } = range(e.span, e.n, now), live = end > now;
     const key = [e.span, +start, live ? Math.floor((now - 2e4) / 3e5) : ""].join("|");      // laufender Zeitraum: alle 5 Minuten neu
     if (e.key === key || e.busy === key) return;
     e.busy = key;
@@ -223,6 +223,9 @@ export function makeEnergy(H) {
 
   function click(a, act, d) {
     const e = st(a);
+    if (act === "pvopen") { open(a); return true; }
+    if (act === "pvclose") { close(a); return true; }
+    if (act === "pvmore") { close(a); Object.assign(e, { span: "day", n: 0, at: null }); a._view = null; a._focus = null; if (a._phone) a._tab = "energy"; else a._floor = ENERGY; a._queue(); return true; }
     switch (act) {
       case "espan": Object.assign(e, { span: d.id, n: 0, at: null, all: false }); break;
       case "estep": e.n = Math.min(0, e.n + Number(d.v)); e.at = null; break;
@@ -246,21 +249,38 @@ export function makeEnergy(H) {
     const ids = solarIds(a), v = ids.map((i) => power(a, i)).filter((x) => x != null);
     if (!v.length) return "";
     const w = watt(pos(v.reduce((n, x) => n + x, 0)));
-    return `<span class="chip pvc" data-key="pvc" role="img" aria-label="Solaranlage liefert ${w}">${ico("mdi:solar-power-variant")}${w}</span>`;
+    return `<button class="chip pvc" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="Solaranlage liefert ${w}, Energie heute zeigen">${ico("mdi:solar-power-variant")}${w}</button>`;
+  }
+
+  /* ---- Popup der Kopfzeile: Energiefluss und die Summen von heute ---- */
+  function open(a) { a._pv = { span: "day", n: 0, ...a._pvLast }; a._pvBack = a.shadowRoot.activeElement; a._queue(); requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".pop.on [data-act=pvclose]")?.focus())); }
+  function close(a) { if (!a._pv) return; a._pvLast = { key: a._pv.key, data: a._pv.data }; a._pv = null; a._pvBack?.focus?.(); a._queue(); }
+  function popup(a) {
+    if (!a._pv || !a._enSrc) return `<div class="pop"></div>`;
+    load(a, a._pv);
+    const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? "Keine Daten" : "Lädt";
+    const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
+    const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energie"><header><h2>Energie</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
+      ${flow(a)}<div class="ets">${box("use", "Verbrauch heute", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar heute", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
+        ${box("aut", "Autarkie heute", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
+        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `rund ${num(left, 1)} von ${num(all, 1)} kWh` : "") : ""}</div>
+      ${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
-    if (!shown(a)) return solarIds(a);
+    if (!shown(a) && !a._pv) return solarIds(a);
     const s = a._enSrc, p = [...s.power.grid, ...s.power.solar, ...s.power.batt].flat(2);
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
   const found = (a) => a._enSrc;
-  return { setup, has, chip, shown, main, side, click, hover, watch, found };
+  return { setup, has, chip, popup, close, shown, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,
    je eine Reihe fuer hell und dunkel. */
 export const ENERGY_CSS = `
 #app{--e-net:#2a78c8;--e-sol:#cc8414;--e-bat:#b0408c}#app.dark{--e-net:#3987d8;--e-sol:#c98a22;--e-bat:#c85fa4}
+.pvb{width:min(480px,100%)}.pvb .ets{grid-template-columns:1fr 1fr;margin-top:12px}.pvb .et h3{display:flex;align-items:center;justify-content:flex-start;gap:7px}.pvb .et b{font-size:25px}.pvb>.wide{background:var(--card);margin-top:12px}.k.use{background:var(--ink)}.k.aut{background:linear-gradient(90deg,var(--e-sol) 50%,var(--e-bat) 50%)}
 .pvc{font-variant-numeric:tabular-nums;white-space:nowrap}.pvc ha-icon{color:var(--e-sol)}
 .energy{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;transition:opacity .2s}.energy.busy{opacity:.55}.tablet .energy{overflow-y:auto;margin:-10px -12px;padding:10px 12px 18px}
 .ebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.enav{display:flex;align-items:center;gap:8px}.enav b{min-width:150px;text-align:center;font-weight:650}.enav .rb:disabled{opacity:.4}

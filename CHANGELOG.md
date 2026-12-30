@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.19.0 (30.12.2026)
+
+- Neu: Ein Tipp auf die Solarleistung im Kopf öffnet ein Popup mit dem aktuellen Energiefluss, Verbrauch, Solarstrom und Autarkie von heute sowie dem Speicherstand. Von dort geht es zur Energie-Ansicht.
+- Geändert: Raumnamen stehen im Haus auf Schildern. Jedes Schild sucht sich einen freien Platz im eigenen Raum, möglichst nicht über Möbeln oder Wänden.
+- Neu: Brennt in einem Raum Licht, ist sein Schild im Haus warm hinterlegt und zeigt eine Lampe. Der Lichtschein auf dem Boden ist im Haus kräftiger.
+
 ## 0.18.0 (30.12.2026)
 
 - Neu: Ansicht „Energie“ neben den Etagen, auf dem iPhone in der unteren Leiste.

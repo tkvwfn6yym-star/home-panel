@@ -9,17 +9,17 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.18.0";
-import * as R from "./raum.js?v=0.18.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.18.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.18.0";
-import { makeAutomations } from "./automationen.js?v=0.18.0";
-import { makeRules } from "./regeln.js?v=0.18.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.18.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.18.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.18.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.18.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.18.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.19.0";
+import * as R from "./raum.js?v=0.19.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.19.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.19.0";
+import { makeAutomations } from "./automationen.js?v=0.19.0";
+import { makeRules } from "./regeln.js?v=0.19.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.19.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.19.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.19.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.19.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.19.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -272,7 +272,7 @@ class HomePanelApp extends HTMLElement {
   disconnectedCallback() {
     this._ro?.disconnect(); clearTimeout(this._clock); clearTimeout(this._idle); clearTimeout(this._saverT);
     for (const e of ["pointerdown", "keydown", "wheel"]) window.removeEventListener(e, this._poke, { capture: true });
-    WX.close(this); this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
+    WX.close(this); EN.close(this); this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
     this._unsub?.then?.((u) => u()).catch(() => {}); this._unsub = null;
   }
   _changed(a, b) {
@@ -348,7 +348,7 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver");
     el.classList.toggle("on", this._saver);
     try { on ? el.showPopover() : el.hidePopover(); } catch { /* aeltere Browser: normale Ebene genuegt */ }
-    if (on) { WX.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); }
+    if (on) { WX.close(this); EN.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); }
     this._queue();
   }
   _saverView() {
@@ -376,7 +376,7 @@ class HomePanelApp extends HTMLElement {
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
       if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
-      WX.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
+      WX.close(this); EN.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
     }, late ? 300000 : this._cfg.idle_minutes * 60000);
   }
   _goHome() {                            // Startbildschirm: Haus oder eine Etage
@@ -412,7 +412,7 @@ class HomePanelApp extends HTMLElement {
     next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
     next.setAttribute("style", schemeStyle(this._cfg.accent, this._cfg.tone, this._dark()));
-    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + WX.view(this) + this._dialog() +
+    next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + WX.view(this) + EN.popup(this) + this._dialog() +
       `<div class="toast${this._toast ? " on" : ""}" role="status">${esc(this._toast)}</div>`;
     morph(this.shadowRoot.getElementById("app"), next);
     CAMERA.pump(this);
@@ -960,6 +960,7 @@ class HomePanelApp extends HTMLElement {
   _back() {
     if (this._confirm) this._confirm = null;
     else if (this._wx) return WX.close(this);
+    else if (this._pv) return EN.close(this);
     else if (this._camBig) this._camBig = null;
     else if (this._focus) return this._leave();
     else this._view = null;
@@ -970,7 +971,7 @@ class HomePanelApp extends HTMLElement {
   _click(ev) {
     this._stamp = ev.timeStamp;
     if (ev.target.closest("#saver")) { this._setSaver(false); return this._resetIdle(); }   // Antippen weckt nur auf
-    if (ev.target.classList?.contains("pop")) return WX.close(this);      // Tipp neben das Wetter-Popup
+    if (ev.target.classList?.contains("pop")) { WX.close(this); return EN.close(this); }      // Tipp neben ein Popup
     const b = ev.target.closest("button[data-act],g[data-act]");
     if (b && !b.disabled) return this._run(b);
   }

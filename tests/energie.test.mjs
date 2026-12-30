@@ -22,7 +22,7 @@ test("Akku aus dem Netz laden zaehlt nicht als Verbrauch", () => { const p = spl
 test("Quellen im neuen und im aelteren Aufbau", () => {
   const neu = sources({ energy_sources: [{ type: "grid", stat_energy_from: "a", stat_energy_to: null, stat_cost: null, entity_energy_price: "p", power_config: { stat_rate_from: "x", stat_rate_to: "y" } },
     { type: "battery", stat_energy_to_home: "h", stat_energy_from_solar: "s", stat_soc: "soc" }] }, { a: "sensor.kosten" });
-  assert.deepEqual([neu.imp, neu.exp, neu.cost, neu.price, neu.power.grid, neu.dis, neu.chg, neu.soc], [["a"], [], ["sensor.kosten"], "p", [[["x"], ["y"]]], ["h"], ["s"], [["soc", 1]]]);
+  assert.deepEqual([neu.imp, neu.exp, neu.cost, neu.price, neu.power.grid, neu.dis, neu.chg, neu.soc], [["a"], [], ["sensor.kosten"], "p", [[["x"], ["y"]]], ["h"], ["s"], [["soc", 1, false]]]);
   const alt = sources({ energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "a" }, { stat_energy_from: "b" }], flow_to: [{ stat_energy_to: "c" }] }] });
   assert.deepEqual([alt.imp, alt.exp], [["a", "b"], ["c"]]);
 });

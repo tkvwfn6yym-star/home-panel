@@ -653,7 +653,7 @@ function roomParts(l, info, o) {
   /* Lichtschein: nur dort, wo eine Leuchte brennt. Auf dem Boden ein weicher Fleck in ihrer Farbe,
    * am Schirm der Schein aus itemSvg. Brennt nur Licht, das nicht im Raum eingezeichnet ist,
    * gibt es einen dezenten Fleck in der Raummitte. */
-  const B = G.big, pools = [], pool = (x, y, R, c, k) => pools.push({ x, y, R, c, k });
+  const B = G.big, pools = [], pool = (x, y, R, c, k) => pools.push(low ? { x, y, R: R * 1.2, c, k: Math.min(.95, k * 1.6 + .1) } : { x, y, R, c, k });      // im Haus kraeftiger, damit Licht auf einen Blick auffaellt
   placed.forEach((c) => {
     const light = lightOf(c); if (!light) return;
     const [iw, id] = sizeOf(c), cx = c.x + iw / 2, cy = c.y + id / 2, lv = light.level ?? 1, R = (POOL[c.t] || 3) * scaleOf(c);
@@ -774,12 +774,69 @@ export const overlaps = (a, b) => {     // beruecksichtigt Ausschnitte: Raeume d
 /* rooms: [{ id, name, note, warn, look, info }], pos aus layoutFloor
  * o.roof = Flaechen [{x,y,w,d}] des Flachdachs unter diesen Raeumen
  * o: { edit, sel, box, fit } - fit = Platz in Bildpunkten [b, h] fuer lesbare Namen; box haelt den Bildausschnitt waehrend des Ziehens fest */
+/* Namensschilder im Haus. Jedes Schild sucht sich einen Platz im eigenen Raum: auf freiem Boden,
+ * nahe der Mitte, nicht ueber Moebeln, nicht vor der Wand eines Nachbarraums, nicht uebereinander.
+ * Brennt Licht, ist das Schild warm hinterlegt und traegt eine Lampe. */
+const BULB = "M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9z";
+const SIGNS = new Map(); let pen;
+function textWidth(t, px, weight) {
+  pen ??= globalThis.document?.createElement("canvas").getContext("2d") || {};
+  if (!pen.measureText) return t.length * px * .56;
+  pen.font = `${weight} 100px Roboto, system-ui, sans-serif`; return pen.measureText(t).width * px / 100 * 1.03;
+}
+function signs(at, px, o, P, esc) {
+  const L = at.map((r) => {
+    const note = String(r.note || ""), below = note.length > 6, lit = !!r.info.lit && !o.edit, icon = lit ? px * 1.25 : 0, gap = px * .4;
+    const wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0, top = icon + wn + (note && !below ? gap + wt : 0);
+    return { r, note, below, lit, icon, wn, wt, top, w: Math.max(top, below ? wt : 0) + px * 1.3, h: px * (below ? 2.75 : 1.75) };
+  });
+  // Lage merken: sie haengt von Einrichtung, Grundriss und Schildgroesse ab, nicht von Licht oder Bewegung
+  const key = JSON.stringify([px, !!o.edit, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse]), L.map((q) => [Math.round((q.w - q.icon) / px * 2), q.below])]);
+  let spots = SIGNS.get(key); if (!spots) { spots = o.edit ? new Map(L.map((q) => { const B = geometry(q.r.look).big; return [q.r.id, P(q.r.x + B.x + B.w / 2, q.r.y + B.y + B.d / 2)]; })) : placeSigns(L, px, P); if (SIGNS.size > 60) SIGNS.clear(); SIGNS.set(key, spots); }
+  return L.map((q) => {
+    const [cx, cy] = spots.get(q.r.id), x0 = cx - q.top / 2, y1 = cy + (q.below ? -px * .18 : px * .35), f = (n) => n.toFixed(1);
+    return `<g class="sgn${q.lit ? " lit" : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
+  }).join("");
+}
+function placeSigns(L, px, P) {
+  const rooms = L.map(({ r }) => ({ r, G: geometry(r.look), H: wallUnits(r.look, r.info, true) })), done = [], spots = new Map();
+  // Bildflaechen aller Moebel; flache Teppiche stoeren nicht
+  const things = rooms.flatMap(({ r, H }) => r.look.items.flatMap((it) => itemBoxes(clampItem(it, r.look), H, true)).filter((b) => b.z + b.h > .15).map((b) => {
+    const x = r.x + b.x, y = r.y + b.y, l = P(x, y + b.d)[0], m = P(x + b.w, y)[0]; return [l, P(x, y, b.z + b.h)[1], m, P(x + b.w, y + b.d, b.z)[1]]; }));
+  // Hintere Waende verdecken den Boden des Raums dahinter
+  const walls = rooms.flatMap(({ r, G, H }) => (r.look.wall === "keine" ? [] : G.walls.filter((q) => q.back && wallStyle(r.look, q).h !== "keine").map((q) => ({ id: r.id, ax: q.ax, c: q.c + (q.ax === "x" ? r.x : r.y), a: q.a + (q.ax === "x" ? r.y : r.x), b: q.b + (q.ax === "x" ? r.y : r.x), h: wallStyle(r.look, q).h === "hoch" ? H : Math.min(1.3, H * .55) }))));
+  const hidden = (x, y) => walls.some((q) => { const [u, v] = q.ax === "x" ? [x, y] : [y, x], t = q.c - u; return t > .05 && t < q.h && v + t > q.a - .8 && v + t < q.b + .8; });
+  const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const order = L.map((q, i) => ({ q, G: rooms[i].G, H: rooms[i].H })).sort((a, b) => a.q.r.w * a.q.r.d - b.q.r.w * b.q.r.d);      // kleine Raeume haben weniger Auswahl
+  for (const { q, G, H } of order) {
+    const { r } = q, B = G.big, mid = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2), inside = (x, y) => G.rects.some((k) => x >= r.x + k.x && x <= r.x + k.x + k.w && y >= r.y + k.y && y <= r.y + k.y + k.d);
+    const [px0, py0] = manSpot(r.look, H, true), foot = P(r.x + px0, r.y + py0), man = [foot[0] - 8, foot[1] - 38, foot[0] + 8, foot[1] + 5], step = Math.max(.4, Math.sqrt(r.w * r.d) / 26), full = q.w * q.h;
+    let best = mid, low = 1e9;
+    for (const k of G.rects) for (let x = k.x + step / 2; x < k.x + k.w; x += step) for (let y = k.y + step / 2; y < k.y + k.d; y += step) {
+      const [cx, cy] = P(r.x + x, r.y + y), box = [cx - q.w / 2, cy - q.h / 2, cx + q.w / 2, cy + q.h / 2];
+      let s = Math.hypot(cx - mid[0], (cy - mid[1]) * 1.3) / S * .95;
+      for (const fx of [-.5, -.25, 0, .25, .5]) for (const fy of [-.5, .5]) {      // liegt das ganze Schild auf sichtbarem Boden dieses Raums?
+        const sx = (cx + fx * q.w) / (.866 * S), sy = (cy + fy * q.h) / (.5 * S), gx = (sx + sy) / 2, gy = (sy - sx) / 2;
+        if (!inside(gx, gy)) s += 1.6; else if (hidden(gx, gy)) s += 1.3;
+      }
+      if (hidden(r.x + x, r.y + y)) s += 9;
+      if (s >= low) continue;
+      const pad = px * .15, wide = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+      for (const t of things) s += area(box, t) / full * 9;
+      s += area(box, man) / full * 26; for (const t of done) s += area(wide, t) / full * 120;
+      if (s < low) { low = s; best = [cx, cy]; }
+    }
+    spots.set(r.id, best); done.push([best[0] - q.w / 2, best[1] - q.h / 2, best[0] + q.w / 2, best[1] + q.h / 2]);
+  }
+  return spots;
+}
+
 export function floorPicture(rooms, pos, o, esc) {
   const at = rooms.map((r) => ({ ...r, ...pos[r.id] })), m = o.edit ? 4 : 0;
   const roof = o.roof || [], b = o.box || [...at, ...roof].reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
   const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
-  const hook = (r, first) => o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
+  const hook = (r, first) => o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
   const near = (r) => at.filter((q) => q !== r && q.look.wall !== "keine").flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
   const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), bare: !!o.roof }) }));
   // Flachdach: Platte mit umlaufender Kante; innen liegende Kanten verschwinden unter den Nachbarflaechen
@@ -789,8 +846,8 @@ export function floorPicture(rooms, pos, o, esc) {
   const marks = at.filter((r) => o.sel === r.id || hit.has(r.id)).map((r) => geometry(r.look).walls.map((q) => { const p = wallPoint(q, q.a), n = wallPoint(q, q.b); return `<polyline points="${pts([P(r.x + p.x, r.y + p.y), P(r.x + n.x, r.y + n.y)])}" class="picked${hit.has(r.id) ? " bad" : ""}"/>`; }).join("")).join("");
   const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
-  const names = at.map((r) => { const B = geometry(r.look).big, [x, y] = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2); return `<text class="lbl" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan>${esc(r.name)}</tspan>${r.note ? `<tspan class="nt${r.warn ? " wn" : ""}" x="${x.toFixed(1)}" dy="1.15em">${esc(r.note)}</tspan>` : ""}</text>`; }).join("");
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
   const size = Math.max(9, Math.min(19, 13.5 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
+  const names = signs(at, Number(size), o, P, esc);
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }
