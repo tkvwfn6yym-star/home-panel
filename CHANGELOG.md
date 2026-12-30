@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.30.1 (30.12.2026)
+
+- Personen: Akku, Verbindung und Adresse stehen als Zeilen über die ganze Breite und bei jeder Person gleich. Lange WLAN-Namen und Adressen passen hinein. Meldet das Handy etwas nicht, steht das dabei.
+- Personen: Der Ort überlagert sich nicht mehr mit der Beschriftung der Karte.
+
 ## 0.30.0 (30.12.2026)
 
 - Neu: Rauchmelder (auch Gas- und CO-Melder). Schlägt einer an, erscheint der Alarm mit Raum und Etage auf jedem geöffneten Panel über allem, auch über dem Bildschirmschoner.

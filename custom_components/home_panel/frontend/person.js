@@ -1,7 +1,7 @@
 /* ============================================================================
  * Home-Panel - Ansicht einer Person: Ort, Karte, Akku und Verbindung
  * Die Angaben stammen von den Geraeten, die in Home Assistant der Person
- * zugeordnet sind (Home-Assistant-App). Fehlt ein Wert, fehlt auch die Kachel.
+ * zugeordnet sind (Home-Assistant-App). Fehlt ein Wert, steht das dabei.
  * Karte: Kacheln von OpenStreetMap ueber den Server von Home Assistant
  * ("map_tiles", ab 2026.12). Aeltere Versionen zeigen die Ansicht ohne Karte.
  * a = Panel, H = Hilfen aus home-panel.js
@@ -75,16 +75,21 @@ export function makePerson(H) {
     const hero = big
       ? `<div class="ph big" data-key="ph-big">${map(a, lat, lon, zoom, W, 440, .5, .5)}${pin}${osm}<div class="zoom"><button class="rb" data-act="mapzoom" data-v="1" aria-label="Karte vergrößern"${zoom >= 18 ? " disabled" : ""}>${ico("mdi:plus")}</button><button class="rb" data-act="mapzoom" data-v="-1" aria-label="Karte verkleinern"${zoom <= 5 ? " disabled" : ""}>${ico("mdi:minus")}</button></div></div>`
       : `<div class="ph${hasMap ? " withmap" : ""}" data-key="ph">${hasMap ? map(a, lat, lon, 15, W, 190, .82, .5) + pin + osm : ""}<div class="who2">${face}<div>${mode === "away" ? badge : ""}<b class="place">${esc(place)}</b></div></div></div>`;
-    const fact = (icon, t, sub, extra = "", key = t) => `<div class="fact" data-key="fa-${esc(key)}">${ico(icon)}<div><b>${esc(t)}</b><small>${esc(sub)}</small>${extra}</div></div>`;
-    const facts = [], d = main || {};
-    if (d.level != null && !isNaN(d.level)) {
-      const l = Math.round(d.level), c = CHARGE[String(d.charge).toLowerCase()];
-      facts.push(fact(c === "lädt" ? "mdi:battery-charging" : l <= 20 ? "mdi:battery-alert-variant-outline" : "mdi:battery", `${l} %`, ["Akku", c].filter(Boolean).join(", "), `<span class="lvl${l <= 20 ? " low" : ""}"><i style="width:${l}%"></i></span>`, "akku"));
+    /* Angaben als Zeilen ueber die ganze Breite. Akku, Verbindung und Adresse stehen bei jeder Person,
+       auch wenn das Handy sie nicht meldet. So sehen alle Personen gleich aus. */
+    const fact = (icon, t, sub, val = "", key = t, extra = "", off = false) => `<li class="${off ? "off" : ""}" data-key="fa-${esc(key)}">${ico(icon)}<div><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${extra}</div>${val ? `<span>${esc(val)}</span>` : ""}</li>`;
+    const facts = [], d = main || {}, NONE = "Vom Handy nicht gemeldet";
+    if (main) {
+      const l = d.level != null && !isNaN(d.level) ? Math.round(d.level) : null, c = CHARGE[String(d.charge).toLowerCase()];
+      facts.push(l == null ? fact("mdi:battery-unknown", "Akku", NONE, "", "akku", "", true) : fact(c === "lädt" ? "mdi:battery-charging" : l <= 20 ? "mdi:battery-alert-variant-outline" : "mdi:battery", "Akku", c ? c[0].toUpperCase() + c.slice(1) : "", `${l} %`, "akku", `<span class="lvl${l <= 20 ? " low" : ""}"><i style="width:${l}%"></i></span>`));
+      const cell = /cell|mobil/i.test(d.net), wifi = /wi-?fi|wlan/i.test(d.net);
+      facts.push(!d.net ? fact("mdi:wifi-strength-off-outline", "Verbindung", NONE, "", "netz", "", true) : fact(wifi ? "mdi:wifi" : "mdi:signal", wifi ? "WLAN" : cell ? "Mobilfunk" : d.net, wifi ? d.wifi || "Verbunden" : "Kein WLAN", "", "netz"));
     }
-    if (d.net) { const cell = /cell|mobil/i.test(d.net), wifi = /wi-?fi|wlan/i.test(d.net);
-      facts.push(fact(wifi ? "mdi:wifi" : "mdi:signal", wifi ? "WLAN" : cell ? "Mobilfunk" : d.net, wifi ? d.wifi || "Verbunden" : "Kein WLAN", "", "netz")); }
-    if (far != null) facts.push(fact("mdi:map-marker-distance", far < 1 ? `${Math.round(far * 100) * 10} m` : `${num(far)} km`, "Luftlinie bis nach Hause", "", "weg"));
-    if (d.address && mode !== "none") facts.push(fact("mdi:map-marker-outline", String(d.address).replace(/\s*\n\s*/g, ", "), "Adresse", "", "adresse"));
+    if (far != null) facts.push(fact("mdi:map-marker-distance", "Entfernung", "Luftlinie bis nach Hause", far < 1 ? `${Math.round(far * 100) * 10} m` : `${num(far)} km`, "weg"));
+    if (main && mode !== "none") {     // erste Zeile Strasse, darunter der Ort. Das eigene Land ist ueberfluessig
+      const [street, ...rest] = String(d.address || "").split(/\s*(?:\n|, )\s*/).filter((x) => x && x !== "Deutschland");
+      facts.push(street ? fact("mdi:map-marker-outline", street, rest.join(", ") || "Adresse", "", "adresse") : fact("mdi:map-marker-outline", "Adresse", NONE, "", "adresse", "", true));
+    }
     const plan = a._absence(id), t = H.isoDay(new Date());
     if (plan) facts.push(fact("mdi:calendar-clock", plan.text || "Abwesend", `${plan.from <= t ? "" : `ab ${H.dayText(plan.from)} `}bis ${H.dayText(plan.to)}`, "", "plan"));
     // Haeufige Ursachen fuer einen fehlenden Ort beim Namen nennen
@@ -94,7 +99,7 @@ export function makePerson(H) {
     const upd = d.tracker && S[d.tracker], age = upd && mode !== "none" ? a._since(upd.last_updated).replace(/^seit (\d+ min)$/, "vor $1").replace(/^seit (\d\d:\d\d)$/, "um $1 Uhr").replace(/^seit /, "am ") : "";
     return a._side(name, "", `${since ? `<p class="hint top">${esc(place === "Abwesend" ? "Unterwegs" : place)} ${esc(since)}</p>` : ""}${hero}
       ${why ? `<p class="warn">${ico("mdi:map-marker-off-outline")}<span>${why}</span></p>` : ""}
-      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}
+      ${facts.length ? `<ul class="facts">${facts.join("")}</ul>` : ""}
       ${upd ? `<p class="hint src">${ico("mdi:clock-outline")}<span>Daten von ${esc(upd.attributes.friendly_name || d.tracker)}${age ? `, ${esc(age)}` : ""}</span></p>` : ""}
       <div class="pair acts">${hasMap ? `<button class="wide" data-act="bigmap">${ico("mdi:map-outline")}${big ? "Karte schließen" : "Auf der Karte"}</button>` : ""}<button class="wide" data-act="more" data-e="${e}">${ico("mdi:dots-horizontal")}Mehr</button></div>`, "person-" + id);
   }
@@ -110,11 +115,12 @@ export function makePerson(H) {
 export const PERSON_CSS = `
 .hint.top{margin:0 0 12px}.ph{position:relative;overflow:hidden;border-radius:22px;background:var(--bg2);min-height:190px;display:flex;align-items:center;isolation:isolate}.ph.big{height:min(440px,56vh)}
 .map{position:absolute;inset:0;z-index:-2}.map img{position:absolute;width:256px;height:256px;max-width:none;user-select:none;-webkit-user-drag:none}.dark .map{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5)}
-.withmap::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--card) 38%,transparent 86%);opacity:.94}
+.withmap::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--card) 60%,transparent 88%);opacity:.96}
 .who2{display:flex;align-items:center;gap:16px;padding:18px;max-width:100%}.withmap .who2{max-width:84%}.face{width:104px;height:104px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--card);border:4px solid var(--card);box-shadow:0 0 0 4px var(--rc);--rc:var(--line);--mdc-icon-size:48px;--ha-icon-size:48px;color:var(--mut)}.face ha-icon{width:48px;height:48px}.face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.home{--rc:var(--acc)}.away{--rc:#e3a62c}.badge{display:inline-block;padding:4px 12px;border-radius:14px;font-size:14px;font-weight:650;background:var(--rc);color:var(--card);margin-bottom:6px}.badge.away{color:#2b1d00}.place{display:block;font-size:24px;line-height:1.12;letter-spacing:-.02em;overflow-wrap:break-word;hyphens:auto}
+.home{--rc:var(--acc)}.away{--rc:#e3a62c}.badge{display:inline-block;padding:4px 12px;border-radius:14px;font-size:14px;font-weight:650;background:var(--rc);color:var(--card);margin-bottom:6px}.badge.away{color:#2b1d00}.withmap .place{text-shadow:0 0 4px var(--card),0 0 4px var(--card),0 0 8px var(--card),0 0 12px var(--card)}.place{display:block;font-size:24px;line-height:1.12;letter-spacing:-.02em;overflow-wrap:break-word;hyphens:auto}
 .pin{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--rc);border:4px solid #fff;box-shadow:0 1px 8px #0007}.osm{position:absolute;right:8px;bottom:6px;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--card);color:var(--mut)}.zoom{position:absolute;right:12px;top:12px;display:grid;gap:8px}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;margin-top:14px}.fact{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--bg2);align-items:flex-start}.fact ha-icon{color:var(--mut);margin-top:1px}.fact>div{flex:1}.fact b{display:block;font-weight:680;line-height:1.25;overflow-wrap:break-word;hyphens:auto}.lvl{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.lvl i{display:block;height:100%;background:var(--acc)}.lvl.low i{background:#c9512f}
+.facts{list-style:none;margin:14px 0 0;padding:2px 16px;border-radius:18px;background:var(--bg2)}.facts li{display:flex;align-items:center;gap:14px;min-height:62px;padding:11px 0}.facts li+li{border-top:1px solid var(--line)}.facts ha-icon{color:var(--mut);flex:none}.facts li>div{flex:1;min-width:0}.facts b{display:block;font-weight:680;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}.facts small{overflow-wrap:anywhere}.facts li>span{font-weight:680;white-space:nowrap}.facts .off b{color:var(--mut);font-weight:600}
+.lvl{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.lvl i{display:block;height:100%;background:var(--acc)}.lvl.low i{background:#c9512f}
 .tablet .face{width:86px;height:86px}.tablet .who2{gap:12px;padding:16px;max-width:100%}.tablet .place{font-size:20px}.acts .wide{white-space:nowrap;padding:0 12px;flex:1}.acts .wide:first-child:not(:last-child){flex:1.6}
 .src{display:flex;gap:8px;align-items:center;margin:14px 2px}.side .warn{align-items:flex-start;margin:14px 2px 0}.pair .wide{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 `;
