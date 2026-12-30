@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, SIGNAL_CONFIG
+from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, SHADE_DEFAULTS, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -115,6 +115,38 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     ),
 }
 
+_PERCENT = vol.All(int, vol.Range(min=0, max=100))
+_CLOCK = vol.Match(r"^(|([01]\d|2[0-3]):[0-5]\d)$")   # Uhrzeit wie 08:00, leer = keine
+_ENTITY = vol.All(str, vol.Length(max=255))
+_WATT = vol.All(vol.Any(int, float), vol.Range(min=0, max=10000))
+_SHADE = {                                     # Regel eines Rollladens, siehe SHADE_DEFAULTS
+    vol.Optional("on"): bool,
+    vol.Optional("open"): _CLOCK,
+    vol.Optional("close"): _CLOCK,
+    vol.Optional("night"): _ENTITY,
+    vol.Optional("window"): _ENTITY,
+    vol.Optional("vent"): _PERCENT,
+    vol.Optional("back"): bool,
+    vol.Optional("sun"): bool,
+    vol.Optional("azimuth"): vol.All(int, vol.Range(min=0, max=359)),
+    vol.Optional("angle"): vol.All(int, vol.Range(min=10, max=90)),
+    vol.Optional("elevation"): vol.All(int, vol.Range(min=0, max=60)),
+    vol.Optional("temp_on"): vol.All(int, vol.Range(min=-10, max=45)),
+    vol.Optional("temp_off"): vol.All(int, vol.Range(min=-15, max=44)),
+    vol.Optional("sun_pos"): _PERCENT,
+    vol.Optional("storm"): vol.All(int, vol.Range(min=0, max=150)),
+    vol.Optional("presence"): vol.All([_ENTITY], vol.Length(max=20)),
+    vol.Optional("devices"): vol.All(
+        [{vol.Required("e"): _ENTITY, vol.Required("on"): _WATT, vol.Required("off"): _WATT}],
+        vol.Length(max=20),
+    ),
+    vol.Optional("use_pos"): _PERCENT,
+    vol.Optional("use_after"): vol.All(int, vol.Range(min=0, max=120)),
+    vol.Optional("use_day"): bool,
+    vol.Optional("use_sun"): bool,
+    vol.Optional("scene"): _ENTITY,
+}
+
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -167,6 +199,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_room"): _WALL,
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
+        vol.Optional("shades"): {vol.Match(r"^cover\.[a-z0-9_]+$"): _SHADE},
         vol.Optional("machines"): bool,
         vol.Optional("badges"): bool,
         vol.Optional("side_picture"): bool,
@@ -218,6 +251,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_device)
     websocket_api.async_register_command(hass, ws_replace)
     websocket_api.async_register_command(hass, ws_clean)
+    websocket_api.async_register_command(hass, ws_shade)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})
@@ -233,15 +267,19 @@ def ws_subscribe(
     def forward() -> None:
         config = {**DEFAULT_CONFIG, **hass.data[DOMAIN]["config"]}
         config["clean"] = hass.data[DOMAIN]["cleaning"].describe()   # nur Anzeige
+        config["shade_defaults"] = SHADE_DEFAULTS
+        config["shades_state"] = hass.data[DOMAIN]["shades"].describe()   # nur Anzeige
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
         previous = hass.data[DOMAIN]["previous"]
         config["previous"] = previous["created"] if previous else None
         config["started"] = hass.data[DOMAIN]["started"]   # Zeiten davor sind unzuverlaessig
         connection.send_message(websocket_api.event_message(msg["id"], config))
 
-    connection.subscriptions[msg["id"]] = async_dispatcher_connect(
-        hass, SIGNAL_CONFIG, forward
-    )
+    stop = [
+        async_dispatcher_connect(hass, signal, forward)
+        for signal in (SIGNAL_CONFIG, f"{SIGNAL_CONFIG}_state")     # Einstellungen, Stand der Regeln
+    ]
+    connection.subscriptions[msg["id"]] = lambda: [cancel() for cancel in stop]
     connection.send_result(msg["id"])
     forward()
 
@@ -384,3 +422,21 @@ async def ws_clean(
         connection.send_error(msg["id"], "clean_failed", str(err))
         return
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "home_panel/shade/resume", vol.Required("cover"): str}
+)
+@callback
+def ws_shade(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Handbedienung beenden: Die Regel des Rollladens gilt sofort wieder."""
+    if not connection.user.permissions.check_entity(msg["cover"], POLICY_CONTROL):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+    elif hass.data[DOMAIN]["shades"].async_resume(msg["cover"]):
+        connection.send_result(msg["id"])
+    else:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Die Regel ist nicht eingeschaltet")

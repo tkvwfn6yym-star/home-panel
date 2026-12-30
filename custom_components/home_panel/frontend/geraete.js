@@ -17,7 +17,7 @@ export const GROUPS = {
 };
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
 const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["grundriss", "fenster", "personen", "reinigung"];
+const SHARED = ["grundriss", "fenster", "personen", "reinigung", "rolllaeden"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";
@@ -55,7 +55,7 @@ export function makeDevices(H, UI) {
       grp("", toggle("Eigene Einstellungen", on ? "Aus: es gilt wieder das Gemeinsame" : "Beginnt mit dem, was jetzt eingestellt ist", on, 'data-act="devown"') +
         (own ? `<label class="sr">${text("Name", "")}<input id="f-dev" data-act="devname" maxlength="40" value="${esc(own.name)}"></label>` : "")) +
       (on ? grp("Nur auf diesem Gerät", optional.map((g) => [g, GROUPS[g]]).map(([g, [n, sub]]) => toggle(n, sub, has(own, g), `data-act="devgroup" data-id="${g}"`)).join(""),
-        "Eingeschaltet: Änderungen in diesem Bereich bleiben auf diesem Gerät. Ausgeschaltet: Der Bereich ist überall gleich. Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle.") : "") +
+        "Eingeschaltet: Änderungen in diesem Bereich bleiben auf diesem Gerät. Ausgeschaltet: Der Bereich ist überall gleich. Grundriss, Raumbilder, Automationen, Reinigung, Personen sowie Fenster und Türen gelten immer für alle.") : "") +
       (D.length ? grp("Geräte mit eigenen Einstellungen", D.map(([i, d]) => link("mdi:tablet-cellphone", d.name, areas(count(d)), i === a._dev ? "Dieses Gerät" : "", "geraet/" + i)).join(""),
         own ? "" : "War dieses Gerät schon eingerichtet und wurde nicht erkannt, zum Beispiel nach dem Löschen der App-Daten? Dann öffne es hier und wähle „Auf diesem Gerät verwenden“.") : "")];
   }
@@ -142,7 +142,7 @@ export function makeDevices(H, UI) {
     let x = null;
     try { if (f.size < 2e6) x = JSON.parse(await f.text()); } catch { /* keine JSON-Datei */ }
     if (x?.app !== "home-panel" || typeof x.config !== "object" || !x.config) { a._say("Das ist keine Sicherung von Home-Panel"); return; }
-    const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => k in H.DEFAULTS && k !== "clean"));      // Unbekanntes aus neueren Versionen weglassen
+    const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => k in H.DEFAULTS && !["clean", "shade_defaults", "shades_state"].includes(k)));      // Unbekanntes aus neueren Versionen weglassen
     a._imp = { name: f.name, created: x.created, version: String(x.version || "unbekannt"), level: Number(x.level) || 0, config, devices: x.devices && typeof x.devices === "object" ? x.devices : {}, useConfig: true, useDevices: true };
     a._queue();
   }

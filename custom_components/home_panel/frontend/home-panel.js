@@ -9,14 +9,15 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.4";
-import * as R from "./raum.js?v=0.14.4";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.4";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.14.4";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.4";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.4";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.14.4";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.4";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.15.0";
+import * as R from "./raum.js?v=0.15.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.15.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.15.0";
+import { makeAutomations } from "./automationen.js?v=0.15.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.15.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.15.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.15.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.15.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -37,6 +38,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  shades: {}, shade_defaults: {}, shades_state: {},      // Automationen: Regeln, Vorgaben und Stand aus Home Assistant
   side_picture: false,                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
@@ -190,7 +192,7 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -389,7 +391,7 @@ class HomePanelApp extends HTMLElement {
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
       ...this._m.rooms.map((r) => r.humidity_entity_id), ...Object.keys(this._cfg.sensors),
       ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
-      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : [])].filter(Boolean));
+      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : [])].filter(Boolean));
     if (this._floor !== HOUSE && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     // Der grosse Raum gilt nur, solange er auch daneben geoeffnet ist
     if (this._focus && (this._phone || this._view?.type !== "room" || this._view.id !== this._focus || !this._m.rooms.some((r) => r.area_id === this._focus))) this._focus = null;

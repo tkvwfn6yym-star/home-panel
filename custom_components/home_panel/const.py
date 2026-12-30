@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.14.4"
+VERSION = "0.15.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -83,6 +83,7 @@ DEFAULT_CONFIG = {
     "columns_phone": 2,               # Raeume pro Zeile (iPhone)
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
+    "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
     "machines": True,                 # Haushaltsgeraete mit Restzeit anzeigen
     "badges": True,                   # Restzeit als Schild im Raumbild
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
@@ -99,4 +100,30 @@ DEFAULT_CONFIG = {
     "quick_passes": 1,                # Durchgaenge fuer "Raum saugen"
     "clean_scripts": {},              # je Roboter ein eigenes Skript: laeuft es, startet
                                       # das Panel nichts ({"vacuum.x": "script.y"})
+}
+
+# Vorgaben einer Rollladen-Regel (shades.py). Gespeichert werden nur Abweichungen.
+SHADE_DEFAULTS = {
+    "on": False,                      # Regel eingeschaltet
+    "open": "08:00",                  # morgens oeffnen, leer = nie
+    "close": "18:00",                 # abends schliessen, leer = nie
+    "night": "",                      # Schalter, der ebenfalls "Nacht" bedeutet (z. B. Schlafmodus)
+    "window": "",                     # Fensterkontakt
+    "vent": 30,                       # Stellung bei offenem Fenster in der Nacht (%)
+    "back": True,                     # nach dem Schliessen des Fensters zurueckfahren
+    "sun": False,                     # Sonnenschutz
+    "azimuth": 180,                   # Fensterrichtung in Grad (Sued = 180)
+    "angle": 60,                      # so weit seitlich darf die Sonne stehen (Grad)
+    "elevation": 15,                  # Mindesthoehe der Sonne (Grad)
+    "temp_on": 21,                    # ab dieser Aussentemperatur (Grad Celsius)
+    "temp_off": 19,                   # Ende bei dieser Temperatur
+    "sun_pos": 44,                    # tiefste Stellung beim Sonnenschutz (%)
+    "storm": 0,                       # Sturm ab km/h, 0 = aus
+    "presence": [],                   # Melder: jemand ist im Raum
+    "devices": [],                    # Geraete: [{"e": Leistungssensor, "on": W, "off": W}]
+    "use_pos": 45,                    # Stellung, solange der Raum genutzt wird (%)
+    "use_after": 5,                   # Nachlauf in Minuten
+    "use_day": True,                  # nur bei Tag
+    "use_sun": False,                 # nur wenn die Sonne auf das Fenster scheint
+    "scene": "",                      # Lichtszene, solange ein Geraet laeuft
 }

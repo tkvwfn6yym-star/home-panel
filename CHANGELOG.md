@@ -1,5 +1,16 @@
 # Verlaufsprotokoll
 
+## 0.15.0 (30.12.2026)
+
+- Neu: Einstellungen > Automationen > Rollläden. Eine Regel je Rollladen ersetzt mehrere einzelne Automationen:
+  - morgens öffnen, abends schließen, zusätzlich ein Schalter wie der Schlafmodus
+  - Fensterkontakt mit Lüftungsspalt in der Nacht
+  - Sonnenschutz nach Sonnenstand, Temperatur und Wetter
+  - Beschattung, solange jemand im Raum ist oder ein Gerät läuft (Leistungsmessung), auf Wunsch mit Lichtszene
+  - Schließen bei Sturm
+- Die wichtigste Bedingung gewinnt: Sturm, Nacht, Fenster, Handbedienung, Nutzung, Sonnenschutz.
+- Neue Regeln sind ausgeschaltet. Beim Einschalten bietet das Panel an, vorhandene Automationen für denselben Rollladen auszuschalten. Gelöscht wird nichts.
+
 ## 0.14.4 (30.12.2026)
 
 - Geändert: Die Figur für Anwesenheit steht still und bewegt sich nicht mehr auf und ab.

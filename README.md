@@ -74,6 +74,14 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Mehrere Durchgänge gibt es nur bei Roborock (Befehl `app_segment_clean`).
 - Offene Aufträge stehen in `.storage/home_panel.jobs`.
 
+## Automationen: Rollläden
+- Einstellungen > Automationen > Rollläden > Rollladen > Regel anlegen. Neue Regeln sind ausgeschaltet.
+- Die Regeln laufen in Home Assistant (`shades.py`), nicht im Browser. Geprüft wird bei jeder Änderung und alle 30 Sekunden.
+- Reihenfolge: Sturm, Nacht, offenes Fenster, Handbedienung, Raum in Nutzung, Sonnenschutz, sonst offen.
+- Handbedienung gilt bis zum nächsten Wechsel zwischen Tag und Nacht oder bis „Automatik fortsetzen“.
+- Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
+- Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
+
 ## Bildschirmschoner, Termine und Listen
 - Die Einstellungen des Bildschirmschoners gelten immer nur für das Gerät, auf dem du sie änderst.
 - Der Bildschirmschoner läuft nur im Tablet-Layout, nicht auf dem iPhone. Der Inhalt verschiebt sich jede Minute leicht, um das Display zu schonen.
@@ -90,6 +98,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/home-panel.js` | Oberfläche: Räume, Reinigung, Termine, Bildschirmschoner |
 | `frontend/settings.js` | Einstellungsseite |
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
+| `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
+| `shades.py` | Rollladen-Regeln auswerten und fahren |
 | `frontend/geraete.js` | Eigene Einstellungen je Gerät, Export und Import |
 | `backup.py` | Exportdatei, Speichern, alte Stände anpassen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |

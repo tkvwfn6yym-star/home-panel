@@ -54,6 +54,8 @@ export function makeSettings(H) {
   const editor = H.makeEditor(H, { grp, text, select, pick, swatch });
   const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet, Export und Import (geraete.js)
 
+  const auto = H.makeAutomations(H, { grp, text, toggle, link, pick, drop });      // Regeln fuer Rolllaeden (automationen.js)
+
   /* ---- Navigation ---- */
   const NAV = [
     ["Anzeige", [["allgemein", "mdi:tune-variant", "Allgemein", (a) => a._cfg.title], ["start", "mdi:home-outline", "Startbildschirm", (a) => a._cfg.start === "haus" ? "Haus" : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || "Räume"], ["aussehen", "mdi:theme-light-dark", "Farben", (a) => H.ACCENTS[a._cfg.accent] || "Eigene"],
@@ -61,12 +63,14 @@ export function makeSettings(H) {
     ["Zuhause", [["raeume", "mdi:floor-plan", "Räume und Geräte", (a) => `${a._m.visible.length} sichtbar`], ["grundriss", "mdi:home-floor-g", "Haus und Grundriss"], ["kacheln", "mdi:view-grid-outline", "Raumkacheln", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"], ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }]]],
+    ["Automationen", [["rolllaeden", "mdi:window-shutter-auto", "Rollläden", (a) => auto.status(a), (a) => auto.covers(a).length]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
     ["System", [["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => dev.owns(a) ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
 
   /* ---- Seiten ---- */
   const PAGES = {
+    rolllaeden: auto.listPage,
     geraet: dev.devicePage, sicherung: dev.backupPage,
     allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
@@ -181,9 +185,9 @@ export function makeSettings(H) {
     const path = a._view.id || "", seg = path.split("/"), [root, sub, part] = seg, cur = path || (a._phone ? "" : "allgemein"), top = cur.split("/")[0];
     let page = null;
     if (part === "bild") page = editor.roomPage(a, sub); else if (root === "grundriss" && sub) page = editor.planPage(a, sub);
-    else if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[cur]?.(a);
+    else if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "rolllaeden" && sub) page = auto.coverPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[cur]?.(a);
     const parent = part ? a._m.rooms.find((r) => r.area_id === sub)?.name : sub ? NAV.flatMap((g) => g[1]).find((n) => n[0] === root)?.[2] : a._phone && path ? "Einstellungen" : "";
-    const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}</nav>`;
+    const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, all]) => [t, all.filter((n) => !n[4] || n[4](a))]).filter((g) => g[1].length).map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}</nav>`;
     return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? "Zurück" : "Einstellungen schließen"}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : "Einstellungen"}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}Rückgängig</button>` : ""}</header>
       <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${parent ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent)}</button>` : ""}<h2>${esc(page[0])}</h2>` : ""}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${dev.scope(a, top, part)}${page[2]}</main>` : ""}</div></div>`;
   }
@@ -193,7 +197,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; a._show("settings", (a._view.id || "").split("/").slice(0, -1).join("/")); return true;
@@ -213,7 +217,7 @@ export function makeSettings(H) {
     return false;
   }
   function change(a, act, d, value) {
-    if (editor.change(a, act, d, value) || dev.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value)) return true;
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };
@@ -231,7 +235,7 @@ export function makeSettings(H) {
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click, change, submit, editor, file: dev.file };
+  return { view, click, change, submit, editor, file: dev.file, watch: (a) => auto.watch(a, a._view.id) };
 }
 
 export const SETTINGS_CSS = `
