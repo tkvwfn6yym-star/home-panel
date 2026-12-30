@@ -44,7 +44,7 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln", "energie"):
+    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln", "energie", "akku"):
         assert f'"./{name}.js?v={VERSION}"' in script
         assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
@@ -353,3 +353,14 @@ async def test_tv_with_ambilight(hass, hass_ws_client):
     await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"looks": {"wohnzimmer": {"items": [tv]}}}})
     assert (await ws.receive_json())["success"]
     assert hass.data[DOMAIN]["config"]["looks"]["wohnzimmer"]["items"] == [tv]
+
+
+def test_license_text():
+    """Der Lizenztext im Panel entspricht der Datei LICENSE."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).parent.parent
+    code = (root / "custom_components/home_panel/frontend/settings.js").read_text()
+    shown = json.loads(code.split("const LICENSE = ", 1)[1].split("];", 1)[0] + "]")
+    assert " ".join(shown).split() == (root / "LICENSE").read_text().split()

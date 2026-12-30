@@ -41,7 +41,12 @@ Maße von Fenstern und Türen (Breite, Höhe, Brüstungshöhe, Abstand zur Ecke)
 Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person zugeordnet sind. Die Karte kommt von OpenStreetMap über den Server von Home Assistant (ab 2026.12). Mit älteren Versionen fehlt nur die Karte.
 
 ## Mitwirkende
-Idee und Konzept: Thomas. Programmierung: Claude.
+Idee, Konzept und Entwicklung: Thomas Lang, mit Unterstützung von Claude (Anthropic).
+
+## Lizenz und Haftung
+- MIT-Lizenz, © 2026 Thomas Lang. Der Text steht in der Datei `LICENSE` und im Panel unter Einstellungen > System > Über Home-Panel.
+- Privates Projekt ohne Gewähr. Es schaltet echte Geräte: Regeln selbst prüfen und sich bei Sicherheit, Alarm oder Heizung nicht allein darauf verlassen.
+- Genannte Marken gehören ihren jeweiligen Inhabern. Es besteht keine Verbindung zu ihnen.
 
 ## Sicherung und Geräte
 
@@ -140,7 +145,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Akku nach Prognose (Anker Solarbank)
 
-- Einstellungen > Übersicht > Energie > „Akku nach Prognose“. Erscheint nur mit der offiziellen Anker-Integration (`anker_solix_official`) und einer steuerbaren Solarbank. Vorgabe: Aus.
+- Einstellungen > Energie > Speicher > „Akku nach Prognose“. Erscheint nur mit der offiziellen Anker-Integration (`anker_solix_official`) und einer steuerbaren Solarbank. Vorgabe: Aus.
 - Prognose mindestens so hoch wie der Durchschnittsverbrauch: volle Leistung. Sonst gilt „Abgabe bei wenig Sonne“: fest oder dynamisch.
 - Fest: gedrosselt auf eine feste Leistung, bis der Speicher die obere Grenze erreicht. Danach volle Leistung bis zur unteren Grenze.
 - Tagsüber zählt die Prognose für heute, ab Sonnenuntergang die für morgen. Prognose und Verbrauch kommen aus dem Energie-Dashboard.

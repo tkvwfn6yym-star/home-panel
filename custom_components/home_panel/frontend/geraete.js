@@ -10,14 +10,14 @@ export const GROUPS = {
   anzeige: ["Allgemein und Startbildschirm", "Titel, Wetter, Rückkehr zur Übersicht, Etage beim Öffnen", ["title", "weather", "idle_minutes", "start", "start_floor"]],
   farben: ["Farben", "Hell oder dunkel, Akzentfarbe, Hintergrund", ["theme", "accent", "tone"]],
   schoner: ["Bildschirmschoner", "Zeit, Farbe und Inhalte", ["saver_minutes", "saver_color", "saver_show"]],
-  inhalte: ["Kacheln, Raumansicht und Statuskarten", "Was erscheint, Räume pro Zeile", ["tile_show", "detail_show", "cards", "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "sign_text", "presence"]],
+  inhalte: ["Kacheln, Raumansicht und Statuskarten", "Was erscheint, Räume pro Zeile", ["tile_show", "detail_show", "cards", "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "head_grid", "head_batt", "sign_text", "presence"]],
   raeume: ["Räume und Geräte", "Reihenfolge, ausgeblendete Räume und Geräte", ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
   listen: ["Kalender und Listen", "Welche Termine und Listen erscheinen", ["calendars", "todo_lists"]],
   kameras: ["Kameras", "Wie oft ein neues Bild geladen wird", ["cam_refresh", "cam_battery"]],
 };
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
 const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", energie: "inhalte", raeume: "raeume", klassen: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["grundriss", "haus", "standard", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden", "licht", "putzplan"];
+const SHARED = ["speicher", "preis", "grundriss", "haus", "standard", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden", "licht", "putzplan"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";

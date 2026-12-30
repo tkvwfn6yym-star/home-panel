@@ -1,5 +1,5 @@
 /* ============================================================================
- * Home-Panel - Einstellungen > Übersicht > Energie: Akku nach Prognose
+ * Home-Panel - Einstellungen > Energie > Speicher: Akku nach Prognose
  * Entschieden und geschaltet wird in Home Assistant (battery.py), hier stehen nur
  * Einstellungen und Anzeige. Erscheint nur mit einer steuerbaren Anker Solarbank.
  * Tasten "ba...", gespeichert unter "battery".
@@ -42,6 +42,8 @@ export function makeBattery(H, UI) {
         `<label class="sr">${text("Eigener Tagesverbrauch", "Leer: Durchschnitt aus der Statistik")}<span class="mtr"><input type="number" inputmode="decimal" step="0.1" min="0" max="200" id="ba-use" data-act="bause" value="${own ? r.use : ""}" aria-label="Eigener Tagesverbrauch in Kilowattstunden"/>kWh</span></label>`,
         (dyn ? "Verteilt wird, was über dem Mindestladestand im Speicher ist, dazu die Sonne der nächsten 24 Stunden. Reicht das für einen ganzen Tag, gilt die volle Leistung. " : "") + "Volle Leistung gilt, sobald die Prognose mindestens so hoch ist wie der Tagesverbrauch. Ab Sonnenuntergang zählt die Prognose für morgen. Bei voller Leistung regelt die Solarbank selbst nach deinem Verbrauch. Eine Begrenzung in der Anker-App muss dafür aufgehoben sein.");
   }
+  // Kurzer Stand fuer die Liste der Seiten
+  const value = (a) => ({ off: "Aus", watch: "Nur anzeigen", on: "Ein" }[rule(a)?.mode] || "");
   function click(a, act, d) {
     if (act === "bastep") { put(a, d, Number(rule(a)[d.id]) + Number(d.v)); return true; }
     if (act === "bago") { a._hass.callWS({ type: "home_panel/battery/resume" }).catch((e) => a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`)); return true; }
@@ -58,5 +60,5 @@ export function makeBattery(H, UI) {
     else return false;
     return true;
   }
-  return { section, click, change };
+  return { section, value, click, change };
 }

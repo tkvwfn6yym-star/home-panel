@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.28.0"
+VERSION = "0.29.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -35,7 +35,7 @@ LEVEL = 1                             # 1 = Kamera
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "sign_text", "presence",
+    "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
     "area_order", "hidden_areas", "hidden_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
@@ -104,6 +104,8 @@ DEFAULT_CONFIG = {
     "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
     "battery": {},                    # Akku nach Prognose, siehe BATTERY_DEFAULTS
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
+    "head_grid": False,               # dazu die Leistung am Netzanschluss
+    "head_batt": False,               # dazu Leistung und Ladestand des Speichers
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
     "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder
     "wall_house": 1.4,                # Wandhoehe in Metern: Haus und Grundriss

@@ -277,13 +277,17 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const b = ev.target.closest?.('[data-act="ebar"]'), e = st(a), at = b ? Number(b.dataset.id) : e.over ? null : e.at;
     e.over = !!b; if (at !== e.at) { e.at = at; a._queue(); }
   }
-  // Kopfzeile: aktuelle Solarleistung, nur Anzeige. Ohne Messwert bleibt der Platz leer
-  const solarIds = (a) => (a._cfg.head_solar && a._enSrc ? a._enSrc.power.solar.flat(2) : []);
+  // Kopfzeile: Solar, Netz und Speicher, einzeln waehlbar, zusammen in einem Feld. Ohne Messwert bleibt der Platz leer
+  const HEAD = [["head_solar", "solar"], ["head_grid", "grid"], ["head_batt", "batt"]];
+  const headIds = (a) => { const s = a._enSrc; return s ? [...HEAD.filter(([k]) => a._cfg[k]).flatMap(([, p]) => s.power[p].flat(2)), ...(a._cfg.head_batt ? s.soc.map(([i]) => i) : [])] : []; };
   function chip(a) {
-    const ids = solarIds(a), v = ids.map((i) => power(a, i)).filter((x) => x != null);
-    if (!v.length) return "";
-    const w = watt(pos(v.reduce((n, x) => n + x, 0)));
-    return `<button class="chip pvc" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="Solaranlage liefert ${w}, Energie heute zeigen">${ico("mdi:solar-power-variant")}${w}</button>`;
+    if (!a._enSrc || !HEAD.some(([k]) => a._cfg[k])) return "";
+    const n = now(a), c = a._cfg, out = [], say = [], put = (cls, icon, v, extra, words) => { out.push(`<span class="${cls}">${ico(icon)}${v}${extra ? `<small>${extra}</small>` : ""}</span>`); say.push(words); };
+    if (c.head_solar && n.s != null) { const w = watt(pos(n.s)); put("sol", "mdi:solar-power-variant", w, "", `Solaranlage liefert ${w}`); }
+    if (c.head_grid && n.g != null) { const w = watt(Math.abs(n.g)), out2 = n.g < -4; put("net", out2 ? "mdi:transmission-tower-import" : "mdi:transmission-tower", w, out2 ? "Einspeisung" : "", out2 ? `${w} gehen ins Netz` : `${w} kommen aus dem Netz`); }
+    if (c.head_batt && (n.b != null || n.soc != null)) { const w = n.b != null ? watt(Math.abs(n.b)) : "", pc = n.soc != null ? `${num(n.soc, 0)}\u00a0%` : "", way = n.b < -4 ? "lädt mit" : n.b > 4 ? "gibt ab" : "ruht";
+      put("bat", n.b < -4 ? "mdi:battery-arrow-up-outline" : n.b > 4 ? "mdi:battery-arrow-down-outline" : "mdi:battery-outline", w || pc, w ? pc : "", ["Speicher", pc, w && `${way}${way === "ruht" ? "" : ` ${w}`}`].filter(Boolean).join(" ")); }
+    return out.length ? `<button class="chip pvc${out.length > 1 || a._cfg.head_batt ? " more" : ""}" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="${esc(say.join(", "))}, Energieübersicht zeigen">${out.join("")}</button>` : "";
   }
 
   /* ---- Popup der Kopfzeile: Energiefluss und die Summen von heute ---- */
@@ -302,7 +306,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
       ${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
-    if (!shown(a) && !a._pv) return solarIds(a);
+    if (!shown(a) && !a._pv) return headIds(a);
     const s = a._enSrc, p = [...s.power.grid, ...s.power.solar, ...s.power.batt].flat(2);
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
@@ -317,7 +321,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
 export const ENERGY_CSS = `
 #app{--e-net:#2a78c8;--e-sol:#cc8414;--e-bat:#b0408c}#app.dark{--e-net:#3987d8;--e-sol:#c98a22;--e-bat:#c85fa4}
 .pvb{width:min(480px,100%)}.pvb .ets{grid-template-columns:1fr 1fr;margin-top:12px}.pvb .et h3{display:flex;align-items:center;justify-content:flex-start;gap:7px}.pvb .et b{font-size:25px}.pvb>.wide{background:var(--card);margin-top:12px}.k.use{background:var(--ink)}.k.aut{background:linear-gradient(90deg,var(--e-sol) 50%,var(--e-bat) 50%)}
-.pvc{font-variant-numeric:tabular-nums;white-space:nowrap}.pvc ha-icon{color:var(--e-sol)}
+.pvc{font-variant-numeric:tabular-nums;white-space:nowrap}.pvc span{display:flex;align-items:center;gap:7px}.pvc.more{gap:14px}.phone .pvc.more{order:9;flex:1 0 100%;justify-content:space-around}.pvc.more span{gap:5px}.pvc small{font-size:.82em;color:var(--mut);font-weight:600}.pvc .sol ha-icon{color:var(--e-sol)}.pvc .net ha-icon{color:var(--e-net)}.pvc .bat ha-icon{color:var(--e-bat)}
 .energy{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;transition:opacity .2s}.energy.busy{opacity:.55}.tablet .energy{overflow-y:auto;margin:0 -12px;padding:0 12px 18px}
 .ebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.enav{display:flex;align-items:center;gap:8px}.enav b{min-width:150px;text-align:center;font-weight:650}.enav .rb:disabled{opacity:.4}
 .eseg{display:inline-flex;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:4px}.eseg button{text-align:center;min-height:40px;padding:0 16px;border-radius:20px;font-weight:600;color:var(--mut)}.eseg .on{background:var(--ink);color:var(--bg)}

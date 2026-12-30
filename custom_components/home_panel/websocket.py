@@ -298,6 +298,8 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("side_picture"): bool,
         vol.Optional("energy"): bool,
         vol.Optional("head_solar"): bool,
+        vol.Optional("head_grid"): bool,
+        vol.Optional("head_batt"): bool,
         vol.Optional("battery"): _BATTERY,
         vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),

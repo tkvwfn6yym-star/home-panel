@@ -13,6 +13,15 @@ export const DETAIL = { picture: "Raumbild und Haushaltsgeräte", camera: "Kamer
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
   camera: "Kameras", vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
 
+// Derselbe Text wie in der Datei LICENSE (durch Test abgesichert)
+const LICENSE = [
+  "MIT License",
+  "Copyright (c) 2026 Thomas Lang",
+  "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+  "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+  "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+];
+
 export function makeSettings(H) {
   const { esc, ico, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION } = H;
   const name = (a, id) => a._hass.states[id]?.attributes.friendly_name || id;
@@ -60,7 +69,7 @@ export function makeSettings(H) {
   const rules = H.makeRules(H, { grp, text, toggle, link, pick, drop });            // Licht bei Bewegung und Reinigungsplan (regeln.js)
 
   /* ---- Navigation ---- */
-  /* Sechs Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
+  /* Sieben Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
      Seiten als Reiter oben. iPhone: Bereich -> Seite.
      Seite: [Kennung, Symbol, Name, Wert, nur zeigen wenn]. Die Kennungen stehen auch in PAGES. */
   const NAV = [
@@ -75,11 +84,13 @@ export function makeSettings(H) {
       ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["kameras", "mdi:cctv", "Kameras", (a) => { const n = new Set(a._m.visible.flatMap((r) => r.of("camera"))).size; return n ? String(n) : "Keine"; }],
       ["personen", "mdi:account-multiple", "Personen", (a) => String(a._persons().length)]]],
-    ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Statuskarten, Energie", [
+    ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Statuskarten, Kalender", [
       ["kacheln", "mdi:view-grid-outline", "Etagenübersicht", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`],
-      ["energie", "mdi:lightning-bolt-outline", "Energie", (a) => (a._cfg.energy ? "Ein" : "Aus")],
       ["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
+    ["strom", "mdi:lightning-bolt-outline", "Energie", "Anzeige, Speicher, Strompreis", [
+      ["energie", "mdi:view-dashboard-outline", "Anzeige", (a) => (a._cfg.energy ? "Ein" : "Aus")], ["speicher", "mdi:home-battery-outline", "Speicher", (a) => akku.value(a), (a) => akku.section(a)],
+      ["preis", "mdi:currency-eur", "Preis und Quellen", (a) => (a._cfg.energy_price ? `${H.num(a._cfg.energy_price * 100, 2)} ct` : "")]]],
     ["auto", "mdi:window-shutter-auto", "Automationen", "Beschattung, Licht und Reinigung", [
       ["rolllaeden", "mdi:window-shutter-auto", "Beschattung", (a) => auto.status(a), (a) => auto.covers(a).length],
       ["licht", "mdi:lightbulb-auto-outline", "Licht", (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
@@ -154,12 +165,15 @@ export function makeSettings(H) {
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show")) +
       grp("Tablet und PC", toggle("Raumbild in der Bedienung", "Kleines Bild des Raums oben in der rechten Spalte", a._cfg.side_picture, 'data-act="sbool" data-k="side_picture"'), "Per Doppeltipp auf einen Raum siehst du ihn immer groß.")],
 
-    energie: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
+    // Bereich Energie: was erscheint, Akku nach Prognose, Preis und Quellen
+    energie: (a) => { const s = H.energy(a);
+      return ["Anzeige", "Was das Panel über Strom, Solar und Speicher zeigt.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"')) +
+        grp("Im Kopf neben Wetter und Personen", [["head_solar", "Solar", "Aktuelle Solarleistung", "solar"], ["head_grid", "Netz", "Bezug oder Einspeisung", "grid"], ["head_batt", "Speicher", "Leistung und Ladestand", "batt"]].filter(([, , , p]) => s?.power[p].length || p === "batt" && s?.soc.length).map(([k, t, x]) => toggle(t, x, a._cfg[k], `data-act="sbool" data-k="${k}"`)).join(""), "Ein Tipp darauf öffnet die Energieübersicht.")]; },
+    speicher: (a) => ["Speicher", "Wie viel die Solarbank abgibt. Die Regel läuft in Home Assistant, auch wenn kein Panel geöffnet ist.", akku.section(a) || grp("", "", "Keine steuerbare Solarbank gefunden.")],
+    preis: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
       const have = s && s.imp.length + s.sol.length;
-      return ["Energie", "Stromverbrauch, Solarstrom, Akku und größte Verbraucher.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"') + toggle("Solarleistung im Kopf", "Neben Wetter und Personen", a._cfg.head_solar, 'data-act="sbool" data-k="head_solar"')) +
-        (have ? grp("Ersparnis durch Solarstrom", `<label class="sr">${text("Fixpreis", H.haPrice(a) != null ? `Leer: Preis aus Home Assistant, zurzeit ${H.num(H.haPrice(a) * 100, 2)} ct` : "Ohne Preis zeigt die Energie-Ansicht keine Ersparnis")}<span class="mtr"><input type="number" inputmode="decimal" step="0.01" min="0" max="200" id="f-eprice" data-act="eprice" value="${a._cfg.energy_price ? +(a._cfg.energy_price * 100).toFixed(4) : ""}" aria-label="Fixpreis in Cent je Kilowattstunde"/>ct je kWh</span></label>`,
+      return ["Preis und Quellen", "", (have ? grp("Ersparnis durch Solarstrom", `<label class="sr">${text("Fixpreis", H.haPrice(a) != null ? `Leer: Preis aus Home Assistant, zurzeit ${H.num(H.haPrice(a) * 100, 2)} ct` : "Ohne Preis zeigt die Energie-Ansicht keine Ersparnis")}<span class="mtr"><input type="number" inputmode="decimal" step="0.01" min="0" max="200" id="f-eprice" data-act="eprice" value="${a._cfg.energy_price ? +(a._cfg.energy_price * 100).toFixed(4) : ""}" aria-label="Fixpreis in Cent je Kilowattstunde"/>ct je kWh</span></label>`,
           "Gerechnet wird der Solarstrom, den du selbst verbraucht hast, direkt und über den Akku. Der Preis gilt für alle Zeiträume, auch für zurückliegende. Die Stromkosten kommen weiter aus Home Assistant.") : "") +
-        akku.section(a) +
         (have ? grp("Gefundene Quellen", [["mdi:transmission-tower", "Netzbezug", n(s.imp)], ["mdi:transmission-tower-export", "Einspeisung", n(s.exp)], ["mdi:solar-power-variant", "Solarstrom", n(s.sol)], ["mdi:home-battery-outline", "Akku", n([...s.dis, ...s.chg])], ["mdi:power-socket-de", "Einzelne Geräte", `${s.devices.length}`]].map(([i, t, x]) => `<div class="sr"><span class="ic">${ico(i)}</span>${text(t, x)}</div>`).join(""), "Die Quellen stammen aus dem Energie-Dashboard von Home Assistant und werden dort geändert. Danach das Panel neu laden.")
           : grp("", "", "Im Energie-Dashboard von Home Assistant ist noch kein Netzbezug und kein Solarstrom eingerichtet. Solange erscheint hier nichts."))]; },
 
@@ -196,8 +210,11 @@ export function makeSettings(H) {
     listen: (a) => { const l = ids(a, "todo"); return ["Listen", "Zum Beispiel deine Einkaufsliste. Einträge lassen sich im Panel abhaken und hinzufügen.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), l.length ? "" : "In Home Assistant gibt es noch keine Liste.")]; },
 
     info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return ["Über Home-Panel", "", grp("", row("Version", VERSION) + row("Home Assistant", a._hass.config?.version || "Unbekannt") + row("Räume im Panel", a._m.visible.length) + row("Geräte im Panel", a._m.visible.reduce((n, r) => n + r.own.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
-      grp("Mitwirkende", row("Idee und Konzept", "Thomas") + row("Programmierung", "Claude")) +
-      grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Der jetzige Stand wird vorher gesichert. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>`]; },
+      grp("Urheber", row("Idee, Konzept und Entwicklung", "Thomas Lang") + row("Mit Unterstützung von", "Claude (Anthropic)")) +
+      grp("Lizenz", row("© 2026 Thomas Lang", "MIT-Lizenz"), "Du darfst Home-Panel nutzen, ändern und weitergeben, solange Urheberhinweis und Lizenztext dabei bleiben. Verbindlich ist der englische Text am Ende dieser Seite.") +
+      grp("Haftungsausschluss", "", "Home-Panel ist ein privates Projekt und wird ohne Gewähr bereitgestellt. Es schaltet echte Geräte wie Licht, Rollläden, Saugroboter und Speicher. Prüfe neue Regeln deshalb selbst und verlasse dich bei Sicherheit, Alarm oder Heizung nicht allein darauf. Für Schäden wird im gesetzlich zulässigen Rahmen nicht gehaftet.") +
+      grp("Marken", "", "Home Assistant, Anker SOLIX, Roborock und andere genannte Namen gehören ihren jeweiligen Inhabern. Home-Panel steht mit ihnen in keiner Verbindung und wird von ihnen weder geprüft noch unterstützt.") +
+      grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Der jetzige Stand wird vorher gesichert. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>` + `<section class="sg lic" lang="en" data-key="lic"><h3 lang="de">Lizenztext</h3>${LICENSE.map((t) => `<p class="hint">${esc(t)}</p>`).join("")}</section>`]; },
   };
 
   function roomPage(a, id, part) {
@@ -307,7 +324,7 @@ export function makeSettings(H) {
 export const SETTINGS_CSS = `
 .sets{grid-column:1/-1;height:100%;min-height:0;display:flex;flex-direction:column}.shead{display:flex;align-items:center;gap:14px;padding:22px 26px 14px}.shead h1{flex:1;font-size:32px}.sbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr)}
 .snav,.spage{overscroll-behavior:contain}.snav{overflow-y:auto;padding:0 14px 30px 26px}.snav h3{margin:18px 6px 8px;color:var(--mut);font-size:15px}.snav h3:first-child{margin-top:4px}.spage{overflow-y:auto;padding:4px 26px 40px 22px}.tablet .spage{display:block;padding:4px 26px 40px 22px}.spage>*{max-width:760px}.spage h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}.lead{color:var(--mut);max-width:62ch;margin-bottom:18px}.crumb{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 2px -6px}
-.sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
+.sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.lic{margin-top:28px}.lic .hint{font-size:13px}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
 .sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
 .sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}
 .snav .tx small{white-space:normal}.snav .val:empty{display:none}.stabs{margin:10px 0 18px}.spage>.stabs{max-width:none}.stabs .opt{background:var(--card);box-shadow:var(--sh)}.stabs .opt.on{background:var(--ink);color:var(--bg);box-shadow:none}

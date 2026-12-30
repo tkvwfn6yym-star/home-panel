@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.29.0 (30.12.2026)
+
+- Kopfzeile: neben der Solarleistung jetzt auch Netz (Bezug oder Einspeisung) und Speicher (Leistung und Ladestand), einzeln einschaltbar unter Einstellungen > Energie, auch je Gerät.
+- Einstellungen: „Energie“ ist jetzt ein eigener Bereich mit den Seiten Anzeige, Speicher sowie Preis und Quellen.
+- „Über Home-Panel“ mit Urheber, MIT-Lizenz, Haftungsausschluss und Hinweis zu Marken. Neue Datei `LICENSE`.
+
 ## 0.28.0 (30.12.2026)
 
 - Akku nach Prognose: „Abgabe bei wenig Sonne“ ist jetzt „Fest“ oder „Dynamisch“. Dynamisch verteilt den Speicher über dem Mindestladestand (Vorgabe 25 %) und die Sonne der nächsten 24 Stunden gleichmäßig. Ab dem Mindestladestand abwärts gibt es nur das Minimum (Vorgabe 50 W).
