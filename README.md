@@ -97,6 +97,12 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Eigene Automationen, die ein Skript statt des Roboters aufrufen, erkennt das Panel nicht immer.
 - Der Stand liegt in `.storage/home_panel.plans`.
 
+## Energie
+- Quellen sind die Einstellungen des Energie-Dashboards von Home Assistant und dessen Langzeitstatistik. Ist dort nichts eingerichtet, erscheint die Ansicht nicht.
+- Aufteilung wie im Energie-Dashboard: Solarstrom lädt zuerst den Akku, dann geht er ins Netz, der Rest wird im Haus verbraucht.
+- Der laufende Zeitraum wird alle 5 Minuten neu geladen, die aktuelle Leistung läuft sofort mit.
+- Der Vergleich mit dem vorherigen Zeitraum reicht bis zur gleichen Stelle und erscheint nur, wenn dieser vollständig aufgezeichnet wurde.
+
 ## Haus mit Balkon und Dach
 - Einstellungen > Grundriss und Einrichtung > Im Haus: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
@@ -122,6 +128,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `plan.py` | Geplante Reinigungen starten |
+| `frontend/energie.js` | Ansicht Energie |
 | `frontend/geraete.js` | Eigene Einstellungen je Gerät, Export und Import |
 | `backup.py` | Exportdatei, Speichern, alte Stände anpassen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |

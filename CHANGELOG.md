@@ -1,5 +1,18 @@
 # Verlaufsprotokoll
 
+## 0.18.0 (30.12.2026)
+
+- Neu: Ansicht „Energie“ neben den Etagen, auf dem iPhone in der unteren Leiste.
+  - Gerade jetzt: Leistung und Fluss zwischen Solar, Netz, Akku und Haus
+  - Tag, Woche, Monat und Jahr mit Zurückblättern
+  - Verbrauch, Stromkosten, Solarstrom, Autarkie, Akku und Netzbezug mit Zählerstand
+  - Diagramm für Verbrauch oder Solarstrom mit Prognose, auch als Tabelle
+  - Größte Verbraucher und der Anteil, der nicht einzeln gemessen wird
+- Die Quellen kommen aus dem Energie-Dashboard von Home Assistant. Das Panel liest nur.
+- Neu: Die aktuelle Solarleistung steht im Kopf neben Wetter und Personen.
+- Behoben: Wurde eine Rollladen-Regel eingeschaltet, während der Rollladen fuhr, konnte das als Bedienung von Hand gelten.
+- Neu: Einstellungen > Übersicht > Energie zum Ein- und Ausblenden, je Gerät möglich.
+
 ## 0.17.0 (30.12.2026)
 
 - Neu: Einstellungen > Grundriss und Einrichtung > „Im Haus“. Je Raum wählbar, auf welcher Etage er in der Hausansicht erscheint, auch auf einem Flachdach.

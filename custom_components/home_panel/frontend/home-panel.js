@@ -9,16 +9,17 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.17.0";
-import * as R from "./raum.js?v=0.17.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.17.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.17.0";
-import { makeAutomations } from "./automationen.js?v=0.17.0";
-import { makeRules } from "./regeln.js?v=0.17.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.17.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.17.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.17.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.17.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.18.0";
+import * as R from "./raum.js?v=0.18.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.18.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.18.0";
+import { makeAutomations } from "./automationen.js?v=0.18.0";
+import { makeRules } from "./regeln.js?v=0.18.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.18.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.18.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.18.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.18.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.18.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -45,6 +46,8 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   shades: {}, shade_defaults: {}, shades_state: {},      // Automationen: Regeln, Vorgaben und Stand aus Home Assistant
   light_rules: {}, light_defaults: {}, light_times: {}, light_state: {},      // Licht bei Bewegung
   clean_plans: {}, plan_defaults: {}, plan_state: {},                          // Reinigungsplan
+  head_solar: true,                       // aktuelle Solarleistung im Kopf neben dem Wetter
+  energy: true,                           // Ansicht "Energie" neben den Etagen
   side_picture: false,                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
@@ -198,7 +201,8 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, makeRules, ACCENTS, TONES, palette });
+const EN = makeEnergy({ esc, ico, num, DEAD });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -211,7 +215,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}
@@ -224,6 +228,7 @@ class HomePanelApp extends HTMLElement {
     const root = this.shadowRoot;
     root.addEventListener("click", (e) => this._click(e));
     root.addEventListener("change", (e) => this._change(e));
+    root.addEventListener("pointerover", (e) => EN.hover(this, e));
     root.addEventListener("input", (e) => this._input(e));
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape") this._back();
@@ -287,6 +292,7 @@ class HomePanelApp extends HTMLElement {
       },
       { type: "home_panel/config/subscribe" });
     this._unsub.catch(() => this._say("Einstellungen konnten nicht geladen werden"));
+    EN.setup(this);                    // Quellen des Energie-Dashboards
   }
   // Es gelten: Vorgaben, darueber das Gemeinsame, darueber die eigenen Werte dieses Geraets
   _apply() { this._own = this._base.devices?.[this._dev] || null; this._cfg = { ...DEFAULTS, ...this._base, ...this._own?.config }; this._queue(); }
@@ -398,8 +404,8 @@ class HomePanelApp extends HTMLElement {
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
       ...this._m.rooms.map((r) => r.humidity_entity_id), ...this._m.visible.map((r) => this._valueId(r)), ...Object.keys(this._cfg.sensors),
       ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
-      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : [])].filter(Boolean));
-    if (this._floor !== HOUSE && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
+      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : []), ...EN.watch(this)].filter(Boolean));
+    if (this._floor !== HOUSE && !(this._floor === ENERGY && EN.has(this)) && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     // Der grosse Raum gilt nur, solange er auch daneben geoeffnet ist
     if (this._focus && (this._phone || this._view?.type !== "room" || this._view.id !== this._focus || !this._m.rooms.some((r) => r.area_id === this._focus))) this._focus = null;
     const next = document.createElement("div");
@@ -788,6 +794,7 @@ class HomePanelApp extends HTMLElement {
       <div class="ti"><h1>${esc(this._cfg.title)}</h1>
         <p><time>${now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</time><span>${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</span></p></div>
       <div class="chips">${w && w.attributes.temperature != null ? `<button class="chip" data-act="weather">${ico((WEATHER[w.state] || WEATHER.cloudy)[0])}${num(w.attributes.temperature)}°</button>` : ""}
+        ${EN.chip(this)}
         ${P.map((i) => this._portrait(i)).join("")}
         ${this._hass.user?.is_admin && !this._phone ? `<button class="rb" data-act="settings" aria-label="Einstellungen">${ico("mdi:cog-outline")}</button>` : ""}</div>
     </header>`;
@@ -856,16 +863,16 @@ class HomePanelApp extends HTMLElement {
     const f = this._m.floors.find((x) => x.floor_id === this._floor), house = this._floor === HOUSE;
     const lit = (x) => x.rooms.some((r) => r.of("light").some((i) => this._isOn(i)));
     return `<main>${this._head()}
-      <nav class="floors" aria-label="Etagen"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">Haus</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${lit(x) ? `<i class="dot" title="Licht an"></i>` : ""}</button>`).join("")}</nav>
-      ${this._focus ? this._focusView() : house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
-      <aside>${this._detail() || this._groupCards()}</aside>`;
+      <nav class="floors" aria-label="Etagen"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">Haus</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${lit(x) ? `<i class="dot" title="Licht an"></i>` : ""}</button>`).join("")}${EN.has(this) ? `<button data-key="f-energie" data-act="floor" data-id="${ENERGY}" aria-pressed="${this._floor === ENERGY}" class="${this._floor === ENERGY ? "on" : ""}">Energie</button>` : ""}</nav>
+      ${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
+      <aside>${this._detail() || (EN.shown(this) ? EN.side(this) : this._groupCards())}</aside>`;
   }
   _phoneView() {
     const d = this._detail();
     const rooms = this._m.floors.map((f) => `<section data-key="p-${esc(f.floor_id)}"><h2 class="fl">${esc(f.name)}</h2><div class="grid${this._cfg.columns_phone > 2 ? " tiny" : ""}" style="${this._gridStyle()}">${f.rooms.map((r) => this._tile(r)).join("")}</div></section>`).join("");
     const tab = (id, ic, t) => `<button data-act="tab" data-id="${id}" aria-pressed="${this._tab === id}" class="${this._tab === id ? "on" : ""}">${ico(ic)}<span>${t}</span></button>`;
-    return `<main>${this._head()}${this._tab === "status" ? this._groupCards() : this._tab === "house" ? this._houseView() : rooms}</main>
-      <nav class="tabs">${tab("house", "mdi:home-outline", "Haus")}${tab("rooms", "mdi:floor-plan", "Räume")}${tab("status", "mdi:home-analytics", "Status")}${this._hass.user?.is_admin ? `<button data-act="settings">${ico("mdi:cog-outline")}<span>Einstellungen</span></button>` : ""}</nav>
+    return `<main>${this._head()}${this._tab === "status" ? this._groupCards() : this._tab === "house" ? this._houseView() : EN.shown(this) ? EN.main(this) : rooms}</main>
+      <nav class="tabs">${tab("house", "mdi:home-outline", "Haus")}${tab("rooms", "mdi:floor-plan", "Räume")}${EN.has(this) ? tab("energy", "mdi:lightning-bolt-outline", "Energie") : ""}${tab("status", "mdi:home-analytics", "Status")}${this._hass.user?.is_admin ? `<button data-act="settings">${ico("mdi:cog-outline")}<span>Einstellungen</span></button>` : ""}</nav>
       <div class="sheet${d ? " on" : ""}">${d}</div>`;
   }
   _dialog() {
@@ -975,7 +982,7 @@ class HomePanelApp extends HTMLElement {
       const a = s.attributes, st = a.target_temp_step || .5;
       this._call("climate", "set_temperature", e, { temperature: Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, a.temperature + d * st)) });
     };
-    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset) || WX.click(this, act)) return;
+    if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset) || WX.click(this, act) || EN.click(this, act, b.dataset)) return;
     switch (act) {
       case "room": {                   // einmal tippen: Details daneben; doppelt: in den Raum hineinfahren
         // Zeit des Tipps, nicht der Verarbeitung: sonst zaehlt auf langsamen Geraeten das Zeichnen mit

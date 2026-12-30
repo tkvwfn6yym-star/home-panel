@@ -44,7 +44,7 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln"):
+    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln", "energie"):
         assert f'"./{name}.js?v={VERSION}"' in script
         assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
@@ -170,6 +170,7 @@ async def test_house_sizes_and_rules(hass, hass_ws_client):
     await _setup(hass)
     ws = await hass_ws_client(hass)
     good = {
+        "energy": False, "head_solar": False,
         "house_rooms": {"balkon": "og", "pv": "__dach", "schuppen": "-"},
         "op_std": {"win": {"w": 1.2, "h": 1.3, "u": 0.9, "c": "white", "n": 2}, "door": {"c": ""}},
         "looks": {"balkon": {"rail": 1, "items": [{"t": "tub", "x": 0, "y": 0, "iw": 1.7, "id": 0.75, "ih": 0.6, "iz": 0}]}},

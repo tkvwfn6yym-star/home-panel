@@ -74,9 +74,10 @@ export function makeSettings(H) {
       ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }],
       ["personen", "mdi:account-multiple", "Personen", (a) => String(a._persons().length)]]],
-    ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Raumansicht, Statuskarten", [
+    ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Statuskarten, Energie", [
       ["kacheln", "mdi:view-grid-outline", "Etagenübersicht", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`],
+      ["energie", "mdi:lightning-bolt-outline", "Energie", (a) => (a._cfg.energy ? "Ein" : "Aus")],
       ["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
     ["auto", "mdi:window-shutter-auto", "Automationen", "Rollläden, Licht und Reinigung", [
       ["rolllaeden", "mdi:window-shutter-auto", "Rollläden", (a) => auto.status(a), (a) => auto.covers(a).length],
@@ -148,6 +149,12 @@ export function makeSettings(H) {
         select("iPhone", "", "f-colsp", [1, 2, 3].map((n) => [n, String(n)]), a._cfg.columns_phone, cfg("columns_phone"))) + grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Status", toggle("Haushaltsgeräte", "Wasch- oder Spülmaschine mit Restzeit, auf Kachel und in der Raumansicht", a._cfg.machines, 'data-act="sbool" data-k="machines"') + toggle("Restzeit im Raumbild", "Schild über der Wasch- oder Spülmaschine", a._cfg.badges, 'data-act="sbool" data-k="badges"')) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show")) +
       grp("Tablet und PC", toggle("Raumbild in der Bedienung", "Kleines Bild des Raums oben in der rechten Spalte", a._cfg.side_picture, 'data-act="sbool" data-k="side_picture"'), "Per Doppeltipp auf einen Raum siehst du ihn immer groß.")],
+
+    energie: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
+      const have = s && s.imp.length + s.sol.length;
+      return ["Energie", "Stromverbrauch, Solarstrom, Akku und größte Verbraucher.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"') + toggle("Solarleistung im Kopf", "Neben Wetter und Personen", a._cfg.head_solar, 'data-act="sbool" data-k="head_solar"')) +
+        (have ? grp("Gefundene Quellen", [["mdi:transmission-tower", "Netzbezug", n(s.imp)], ["mdi:transmission-tower-export", "Einspeisung", n(s.exp)], ["mdi:solar-power-variant", "Solarstrom", n(s.sol)], ["mdi:home-battery-outline", "Akku", n([...s.dis, ...s.chg])], ["mdi:power-socket-de", "Einzelne Geräte", `${s.devices.length}`]].map(([i, t, x]) => `<div class="sr"><span class="ic">${ico(i)}</span>${text(t, x)}</div>`).join(""), "Die Quellen stammen aus dem Energie-Dashboard von Home Assistant und werden dort geändert. Danach das Panel neu laden.")
+          : grp("", "", "Im Energie-Dashboard von Home Assistant ist noch kein Netzbezug und kein Solarstrom eingerichtet. Solange erscheint hier nichts."))]; },
 
     fenster: (a) => {
       const S = a._hass.states, state = (i) => DEAD.includes(S[i].state) ? "Nicht erreichbar" : a._isOn(i) ? "Offen" : "Geschlossen";

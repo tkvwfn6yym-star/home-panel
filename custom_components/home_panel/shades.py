@@ -348,6 +348,9 @@ class ShadeManager:
         current = int(current)
         moving = state.state in ("opening", "closing")
         fresh = cover not in self._run
+        if fresh and moving:
+            self._wake(cover, "start", SETTLE)
+            return                             # faehrt beim Einschalten noch: erst danach beginnen
         run = self._run.setdefault(cover, {
             "reason": None, "goal": None, "target": current, "held": None, "night": None,
             "storm": False, "sun": False, "lights": False, "src": {}, "cmd": None, "from": None, "tries": 0,

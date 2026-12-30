@@ -353,3 +353,16 @@ def test_night_times():
     assert shades.is_night(rule("08:00", "18:00"), t("07:59")) and not shades.is_night(rule("08:00", "18:00"), t("08:00"))
     assert shades.is_night(rule("08:00", "00:30"), t("01:00")) and not shades.is_night(rule("08:00", "00:30"), t("23:00"))
     assert not shades.is_night(rule("", "18:00"), t("20:00"))
+
+
+async def test_enabled_while_moving(haus):
+    """Regel eingeschaltet, waehrend der Rollladen noch faehrt: zaehlt nicht als Handbedienung."""
+    haus.pos(80, "opening")
+    await haus.rule()
+    await haus.wait(5)
+    haus.pos(100)
+    await haus.wait(30)
+    assert haus.state()["held"] is None
+    await haus.set(PC, "200")
+    await haus.wait(50)
+    assert haus.now() == 45
