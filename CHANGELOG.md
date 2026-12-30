@@ -6,6 +6,7 @@
 - Neu: Möbel „Fernseher mit Ambilight“, auf dem Lowboard oder an der Wand. Fernseher und Licht sind ein Element: Lampe wählen, fertig. Das Licht erscheint hinter dem Bildschirm in der echten Farbe.
 - Neu: Fernseher können im Raumbild ein Bild zeigen, solange sie laufen, erkannt an einem Mediengerät oder am Stromverbrauch (über 30 W).
 - Vorhandene Fernseher lassen sich umstellen, ohne sie neu zu platzieren.
+- Fenster der Solarleistung heißt „Energieflussübersicht (heute)“, die Beschriftungen darin sind kürzer. Der Speicherstand steht in einer Zeile, zum Beispiel „2,6 kWh von 12,8 kWh“.
 
 ## 0.24.0 (30.12.2026)
 

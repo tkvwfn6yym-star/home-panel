@@ -220,14 +220,14 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const g = sum(P.grid), s = sum(P.solar), b = sum(P.batt), cap = a._enSrc.soc.filter(([i]) => val(a, i) != null), soc = cap.length ? cap.reduce((n, [i, c]) => n + val(a, i) * c, 0) / cap.reduce((n, [, c]) => n + c, 0) : null;
     return { g, s, b, soc, home: g == null ? null : pos(g + pos(s) + (b || 0)), x: split({ imp: pos(g), exp: pos(-(g || 0)), sol: pos(s), dis: pos(b), chg: pos(-(b || 0)) }) };
   }
-  function flow(a) {
+  function flow(a, title = "Gerade jetzt") {      // ohne Titel im Popup, dort steht er schon im Kopf
     const n = now(a), src = a._enSrc, x = n.x, on = (v) => v >= 5;      // unter 5 W gilt als still
     if (n.g === undefined && n.s === undefined) return "";
     // Lage der Punkte in Prozent, Linien im selben Raster
     const L = [["solar", "M50 13C50 42 62 49 84 49", "sol"], ["grid", "M16 49L84 49", "net"], ["batt", "M50 86C50 57 62 49 84 49", "bat"], ["solBatt", "M50 13L50 86", "sol"], ["solGrid", "M50 13C50 42 38 49 16 49", "sol"], ["gridBatt", "M16 49C38 49 50 57 50 86", "net"], ["battGrid", "M50 86C50 57 38 49 16 49", "bat"]];
     const node = (k, l, t, icon, name, v, sub) => `<div class="en ${k}" style="left:${l}%;top:${t}%"><span>${ico(icon)}</span><b>${v == null ? "Keine Daten" : watt(Math.abs(v))}</b><small>${esc([name, sub].filter(Boolean).join(", "))}</small></div>`;
     const say = [["solar", "Solar ins Haus"], ["grid", "Netz ins Haus"], ["batt", "Akku ins Haus"], ["solBatt", "Solar in den Akku"], ["solGrid", "Solar ins Netz"], ["gridBatt", "Netz in den Akku"], ["battGrid", "Akku ins Netz"]].filter(([k]) => on(x[k])).map(([k, t]) => `${t} ${watt(x[k])}`).join(", ");
-    return `<section class="ecard" data-key="eflow"><h3>Gerade jetzt</h3><div class="efl" role="img" aria-label="${esc(say || "Zurzeit fließt fast kein Strom")}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${L.map(([k, p, c]) => (on(x[k]) ? `<path class="ln ${c}" d="${p}"/><path class="mv ${c}" d="${p}"/>` : k === "solar" && n.s !== undefined || k === "grid" && n.g !== undefined || k === "batt" && n.b !== undefined ? `<path class="ln" d="${p}"/>` : "")).join("")}</svg>
+    return `<section class="ecard" data-key="eflow">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="efl" role="img" aria-label="${esc(say || "Zurzeit fließt fast kein Strom")}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${L.map(([k, p, c]) => (on(x[k]) ? `<path class="ln ${c}" d="${p}"/><path class="mv ${c}" d="${p}"/>` : k === "solar" && n.s !== undefined || k === "grid" && n.g !== undefined || k === "batt" && n.b !== undefined ? `<path class="ln" d="${p}"/>` : "")).join("")}</svg>
       ${n.s !== undefined ? node("sol", 50, 13, "mdi:solar-power-variant", "Solar", n.s) : ""}${n.g !== undefined ? node("net", 16, 49, "mdi:transmission-tower", n.g < -4 ? "Einspeisung" : "Netz", n.g) : ""}
       ${node("hom", 84, 49, "mdi:home-lightning-bolt-outline", "Haus", n.home)}${n.b !== undefined || n.soc != null ? node("bat", 50, 86, "mdi:home-battery-outline", n.b < -4 ? "Akku lädt" : n.b > 4 ? "Akku entlädt" : "Akku", n.b, n.soc != null ? `${num(n.soc, 0)} %` : "") : ""}</div></section>`;
   }
@@ -295,10 +295,10 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? "Keine Daten" : "Lädt";
     const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
     const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`;
-    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energie"><header><h2>Energie</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      ${flow(a)}<div class="ets">${box("use", "Verbrauch heute", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar heute", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
-        ${box("aut", "Autarkie heute", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
-        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? [`rund ${kwh(left)}`, `von ${kwh(all)}`] : "") : ""}</div>
+    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energieflussübersicht heute"><header><h2>Energieflussübersicht (heute)</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
+      ${flow(a, "")}<div class="ets">${box("use", "Verbrauch", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
+        ${box("aut", "Autarkie", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
+        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `${kwh(left)} von ${kwh(all)}` : "") : ""}</div>
       ${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
