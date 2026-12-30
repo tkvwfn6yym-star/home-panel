@@ -31,7 +31,7 @@ export function makeEditor(H, UI) {
   function sizeOp(a, id, k, value) {     // k = w Breite, p Abstand, h Hoehe, u Unterkante
     const l = look(a, id), on = selected(a, "op"), lim = (n, lo, hi) => Math.round(Math.max(lo, Math.min(hi, n)) * 10) / 10;
     if (!Number.isFinite(value)) { a._queue(); return; }
-    a._save(withLook(a, id, { ops: opsNow(a, id, l).map((o, i) => {
+    a._save(withLook(a, id, { rad: 1, ops: opsNow(a, id, l).map((o, i) => {
       const p = R.placeOp(o, l), m = opMeters(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n;
       if (k === "h") return { ...n, h: lim(value, .3, R.ROOM_H - m.u) };
       if (k === "u") { const u = lim(value, 0, R.ROOM_H - .3); return { ...n, u, h: lim(m.h, .3, R.ROOM_H - u) }; }
@@ -39,6 +39,9 @@ export function makeEditor(H, UI) {
       return { ...n, w: w / R.UNIT, ...R.wallPoint(p.q, p.q.a + (at + w / 2) / R.UNIT) };
     }) }));
   }
+  // Raeume derselben Etage und der Sensor ihrer Zimmertuer
+  const near = (a, r) => a._m.visible.filter((q) => q !== r && q.floor_id === r.floor_id);
+  const doorOf = (a, q) => q.of("binary_sensor").find((i) => a._openKind(i) === "zimmertuer") || "";
   function roomPage(a, id) {
     const r = roomBy(a, id); if (!r) return null;
     const l = look(a, id), info = a._info(r), e = esc(id), G = R.geometry(l), ops = R.opsOf(l, info), none = l.wall === "keine";
@@ -55,10 +58,11 @@ export function makeEditor(H, UI) {
       if (op.e && !C.some(([i]) => i === op.e)) C.push([op.e, op.e]);
       tools = `<b>${R.OPS[op.t][0]}</b>${btn("odel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}`;
       extra = select("Art", "", "ot-" + id, Object.entries(R.OPS).map(([k, v]) => [k, v[0]]), op.t, `data-act="oset" data-id="${e}" data-k="t"`) +
-        swatch(glass || op.t === "gap" ? "Farbe des Rahmens" : "Farbe der Tür", "", "oc-" + id, paints, op.c || R.OPS[op.t][5], `data-act="oset" data-id="${e}" data-k="c"`) +
-        (op.t === "gap" ? "" : select("Sensor", "Zeigt offen und geschlossen", "oe-" + id, C, op.e || "", `data-act="oset" data-id="${e}" data-k="e"`)) +
+        swatch(glass || op.t === "gap" ? "Farbe des Rahmens" : op.t === "rad" ? "Farbe" : "Farbe der Tür", op.t === "rad" ? "Orange, solange die Heizung läuft" : "", "oc-" + id, paints, op.c || R.OPS[op.t][5], `data-act="oset" data-id="${e}" data-k="c"`) +
+        (["door", "exit", "gap"].includes(op.t) ? select("Führt nach", "Der Raum hinter der Tür", "od-" + id, [["", "Keine Angabe"], ...near(a, r).map((q) => [q.area_id, q.name])], op.to || "", `data-act="oset" data-id="${e}" data-k="to"`) : "") +
+        (op.t === "gap" || op.t === "rad" ? "" : select("Sensor", "Zeigt offen und geschlossen", "oe-" + id, C, op.e || "", `data-act="oset" data-id="${e}" data-k="e"`)) +
         (glass ? select("Rollladen", "", "ob-" + id, [["", "Aus diesem Raum"], ["-", "Keiner"], ...Object.keys(a._hass.states).filter((i) => i.startsWith("cover.")).map((i) => [i, a._hass.states[i].attributes.friendly_name || i])], op.b || "", `data-act="oset" data-id="${e}" data-k="b"`) : "") +
-        measure(e, "w", "Breite", "", m.w, .3, m.maxW) + measure(e, "h", "Höhe", "", m.h, .3, R.ROOM_H - m.u) + (op.t === "win" ? measure(e, "u", "Brüstungshöhe", "Vom Boden bis zur Unterkante", m.u, 0, R.ROOM_H - .3) : "") +
+        measure(e, "w", "Breite", "", m.w, .3, m.maxW) + measure(e, "h", "Höhe", "", m.h, .3, R.ROOM_H - m.u) + (op.t === "win" || op.t === "rad" ? measure(e, "u", op.t === "rad" ? "Abstand zum Boden" : "Brüstungshöhe", "Vom Boden bis zur Unterkante", m.u, 0, R.ROOM_H - .3) : "") +
         measure(e, "p", "Abstand zur Ecke", "Von der hinteren Ecke gemessen", m.p, 0, m.maxP);
     } else if (wall) {
       const st = R.wallStyle(l, wall);
@@ -66,17 +70,20 @@ export function makeEditor(H, UI) {
       extra = pick("Höhe", wall.back ? "" : "Hohe Wände vorn sind durchsichtig", "wh-" + id, Object.entries(R.HEIGHTS), st.h, `data-act="wset" data-id="${e}" data-k="h"`) +
         swatch("Farbe", "", "wc-" + id, [["", "Wie der Raum", `var(--wl-${l.wall})`, "", "mdi:home-outline"], ...walls], st.own?.c || "", `data-act="wcol" data-id="${e}"`);
     }
+    const doors = near(a, r).filter((q) => !ops.some((o) => o.to === q.area_id));
     const cat = R.ITEM_GROUPS[a._cat] ? a._cat : "Wohnen", lost = none ? [] : r.of("binary_sensor").filter((i) => !ops.some((o) => o.e === i));
-    return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
+    return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel, fit: [a._phone ? (a._w || 390) - 60 : 720, a._phone ? 330 : 400] })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
       grp("Form und Größe", `<div class="forms" role="radiogroup" aria-label="Raumform">${Object.entries(R.SHAPES).map(([k, n]) => { const cur = (shape?.k || "") === k; return `<button class="${cur ? "on" : ""}" role="radio" aria-checked="${cur}" data-act="shape" data-id="${e}" data-v="${k}">${R.shapeIcon(k, cur ? shape?.r : 0)}${n}</button>`; }).join("")}</div>` +
-        (shape ? `<div class="sr">${text("Ausrichtung", "Dreht den Ausschnitt")}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}Drehen</button></div>` + stepper(e, "scut", "cw", "Ausschnitt breit", shape.cw, 1, 28) + stepper(e, "scut", "cd", "Ausschnitt tief", shape.cd, 1, 28) : "") +
+        (shape ? `<div class="sr">${text("Ausrichtung", "Dreht den Ausschnitt")}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}Drehen</button></div>` + (shape.k === "f" ? [["cw", "Ausschnitt 1 breit"], ["cd", "Ausschnitt 1 tief"], ["cw2", "Ausschnitt 2 breit"], ["cd2", "Ausschnitt 2 tief"]] : [["cw", "Ausschnitt breit"], ["cd", "Ausschnitt tief"]]).map(([k, n]) => stepper(e, "scut", k, n, shape[k], 1, 28)).join("") : "") +
         step(id, "w", "Länge der rechten Wand", l.w) + step(id, "d", "Länge der linken Wand", l.d), "Wände lassen sich auch direkt im Bild ziehen. Die Maße gelten auch für den Grundriss im Haus.") +
-      (none ? "" : grp("Fenster und Türen", (ops.length ? pick("Bearbeiten", "Auch wenn ein Möbel davor steht", "op-" + id, ops.map((o, i) => {
+      (none ? "" : grp("Fenster, Türen und Heizkörper", (ops.length ? pick("Bearbeiten", "Auch wenn ein Möbel davor steht", "op-" + id, ops.map((o, i) => {
+          if (o.to && roomBy(a, o.to)) return [i, `Tür ${roomBy(a, o.to).name}`];
           const same = ops.filter((q) => q.t === o.t), S = a._hass.states;              // gleiche Arten unterscheidbar benennen
           return [i, same.length < 2 ? R.OPS[o.t][0] : `${R.OPS[o.t][0]} ${o.e && S[o.e] && a._roomOf(o.e) && a._roomOf(o.e) !== r ? a._roomOf(o.e).name : same.indexOf(o) + 1}`];
         }), on, `data-act="opick" data-id="${e}"`) : "") + `<div class="sr col">${text("Einfügen", "")}<div class="cats in wrap2">${Object.entries(R.OPS).map(([k, v]) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="${k}">${ico("mdi:plus")}${v[0]}</button>`).join("")}</div></div>` +
+        (doors.length ? `<div class="sr col">${text("Tür zu einem anderen Raum", "Mit dem Türsensor des Raums, falls es einen gibt. Danach an die richtige Wand ziehen.")}<div class="cats in wrap2">${doors.map((q) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="door" data-to="${esc(q.area_id)}" data-e="${esc(doorOf(a, q))}">${ico("mdi:plus")}${esc(q.name)}</button>`).join("")}</div></div>` : "") +
         lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), "Sensor ohne Platz im Raumbild")}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}Einfügen</button></div>`).join("") +
-        (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text("Automatisch anordnen", "Setzt alle Fenster und Türen zurück")}${ico("mdi:auto-fix")}</button>` : ""), "Ziehen verschiebt sie auch an eine andere Wand.")) +
+        (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text("Automatisch anordnen", "Setzt Fenster, Türen und Heizkörper zurück")}${ico("mdi:auto-fix")}</button>` : ""), "Ziehen verschiebt sie auch an eine andere Wand.")) +
       grp("Möbel und Wände im Raum", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
@@ -119,7 +126,10 @@ export function makeEditor(H, UI) {
     const on = selected(a, "op"), wq = R.geometry(l).walls[selected(a, "wall")];
     const items = (n) => a._cfg.looks[id]?.items ? { items: l.items.map((i) => R.clampItem(i, n)) } : {};
     switch (act) {
-      case "shape": { a._sel = null; const n = { ...l, shape: v ? { k: v, r: 0, cw: v === "l" || v === "u" ? l.w * .4 : l.w * .3, cd: l.d * .5 } : null }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
+      case "shape": { a._sel = null;
+        const hall = v === "f" && R.hallFromL(l), at = a._cfg.plan[id];
+        if (hall) { a._save({ ...withLook(a, id, hall.look), ...(at ? { plan: { ...a._cfg.plan, [id]: [at[0] + hall.shift[0], at[1] + hall.shift[1]] } } : {}) }); break; }
+        const n = { ...l, shape: v === "f" ? { k: v, r: 0 } : v ? { k: v, r: 0, cw: v === "l" || v === "u" ? l.w * .4 : l.w * .3, cd: l.d * .5 } : null }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "sturn": { a._sel = null; const n = { ...l, shape: { ...l.shape, r: ((l.shape.r || 0) + 1) % 4 } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "scut": { const q = R.shapeOf(l), n = { ...l, shape: { ...q, [k]: q[k] + Number(v) } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "oadd": {
@@ -129,11 +139,11 @@ export function makeEditor(H, UI) {
           const m = (q.a + q.b) / 2 + Math.ceil(i / 2) * .5 * (i % 2 ? 1 : -1); if (m - w / 2 < q.a + .1 || m + w / 2 > q.b - .1) continue;
           if (!P.some((p) => p.q === q && m - w / 2 < p.b + .2 && m + w / 2 > p.a - .2)) spot = R.wallPoint(q, m);
         }
-        spot ||= R.wallPoint(walls[0]); put({ ops: [...list, { t: v, ...spot, w, ...(d.e ? { e: d.e } : {}) }] }); a._sel = "op" + list.length; show(a); break;
+        spot ||= R.wallPoint(walls[0]); put({ rad: 1, ops: [...list, { t: v, ...spot, w, ...(d.e ? { e: d.e } : {}), ...(d.to ? { to: d.to } : {}) }] }); a._sel = "op" + list.length; show(a); break;
       }
-      case "odel": a._sel = null; put({ ops: ops().filter((_, i) => i !== on) }); break;
+      case "odel": a._sel = null; put({ rad: 1, ops: ops().filter((_, i) => i !== on) }); break;
       case "osize": { const o = ops()[on]; if (o) sizeOp(a, id, k, opMeters(o, l)[k] + Number(v)); break; }
-      case "oauto": a._sel = null; put({ ops: null }); break;
+      case "oauto": a._sel = null; put({ ops: null, rad: 0 }); break;
       case "wset": case "wreset": {
         if (!wq) break; const st = R.wallStyle(l, wq), rest = (l.walls || []).filter((w) => w !== st.own);
         put({ walls: act === "wreset" ? rest : [...rest, { ...st.own, ...R.wallPoint(wq), [k]: v }] }); break;
@@ -174,8 +184,8 @@ export function makeEditor(H, UI) {
     }
     if (act === "oset") {
       const l = look(a, d.id), on = selected(a, "op");
-      const list = opsNow(a, d.id, l).map((o, i) => { const p = R.placeOp(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n; if (value) n[d.k] = value; else delete n[d.k]; if (d.k === "t") { n.w = R.OPS[value][1]; delete n.c; delete n.h; delete n.u; } return n; });
-      a._save(withLook(a, d.id, { ops: list })); return true;
+      const list = opsNow(a, d.id, l).map((o, i) => { const p = R.placeOp(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n; if (value) n[d.k] = value; else delete n[d.k]; if (d.k === "to" && value && !n.e) { const s = doorOf(a, roomBy(a, value)); if (s) n.e = s; } if (d.k === "t") { n.w = R.OPS[value][1]; delete n.c; delete n.h; delete n.u; if (value === "rad") { delete n.e; delete n.to; } } return n; });
+      a._save(withLook(a, d.id, { rad: 1, ops: list })); return true;
     }
     if (act === "wcol") {
       const l = look(a, d.id), q = R.geometry(l).walls[selected(a, "wall")]; if (!q) return true;
@@ -205,7 +215,7 @@ export function makeEditor(H, UI) {
       const l = D.look = look(a, room);
       if (kind === "op") { D.ops = opsNow(a, room, l).map((o) => { const p = R.placeOp(o, l); return { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; }); }
       if (kind === "wall") D.wall = R.geometry(l).walls[id];
-      if (kind === "cut") D.grip = R.gripOf(l);
+      if (kind === "cut") D.grip = R.gripOf(l, id);
     }
     try { a.setPointerCapture(ev.pointerId); } catch { /* aeltere Browser */ }
     a._queue();
@@ -221,13 +231,13 @@ export function makeEditor(H, UI) {
     if (D.kind === "item") part = withLook({ _cfg: D.old }, D.room, { items: D.look.items.map((it, i) => i === D.id ? R.clampItem({ ...it, x: half(it.x + mx), y: half(it.y + my) }, D.look) : it) });
     else if (D.kind === "op") {            // folgt dem Finger und rastet an der naechsten Wand ein
       const l = D.look, o = D.ops[D.id], p = R.placeOp({ ...o, x: o.x + mx, y: o.y + my }, l);
-      part = withLook({ _cfg: D.old }, D.room, { ops: D.ops.map((q, i) => (i === D.id ? { ...o, ...R.wallPoint(p.q, Math.max(p.q.a + p.w / 2, Math.min(p.q.b - p.w / 2, p.q.a + Math.round((p.a - p.q.a) * R.UNIT * 10) / 10 / R.UNIT + p.w / 2))) } : q)) });
+      part = withLook({ _cfg: D.old }, D.room, { rad: 1, ops: D.ops.map((q, i) => (i === D.id ? { ...o, ...R.wallPoint(p.q, Math.max(p.q.a + p.w / 2, Math.min(p.q.b - p.w / 2, p.q.a + Math.round((p.a - p.q.a) * R.UNIT * 10) / 10 / R.UNIT + p.w / 2))) } : q)) });
     } else if (D.kind === "wall") {
       const { look: n, shift } = R.dragWall(D.look, D.wall, Math.round((D.wall.ax === "x" ? mx : my) * 2) / 2), at = D.old.plan[D.room];
       part = withLook({ _cfg: D.old }, D.room, slim({ _cfg: D.old }, D.room, n));
       if (at && (shift[0] || shift[1])) part.plan = { ...D.old.plan, [D.room]: [at[0] + shift[0], at[1] + shift[1]] };
     } else if (D.kind === "cut") {
-      const n = { ...D.look, shape: R.dragCut(D.look, D.grip[0] + mx, D.grip[1] + my) }; n.shape = R.shapeOf(n);
+      const n = { ...D.look, shape: R.dragCut(D.look, D.grip[0] + mx, D.grip[1] + my, D.id) }; n.shape = R.shapeOf(n);
       part = withLook({ _cfg: D.old }, D.room, { shape: n.shape, ...(D.old.looks[D.room]?.items ? { items: D.look.items.map((i) => R.clampItem(i, n)) } : {}) });
     }
     else {

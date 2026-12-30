@@ -117,8 +117,8 @@ export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Zie
 export const FLOORS = { holz: ["Holz", 1], hell: ["Helles Holz", 1], dunkel: ["Dunkles Holz", 1], fliese: ["Helle Fliesen", 2], anthrazit: ["Dunkle Fliesen", 2], teppich: ["Teppichboden", 0], deck: ["Terrassendielen", 1], rasen: ["Rasen", 0] };
 export const WALLS = { creme: "Creme", weiss: "Weiß", grau: "Grau", salbei: "Salbei", himmel: "Himmelblau", rose: "Rosé", ocker: "Ocker", keine: "Keine Wände (im Freien)" };
 // Oeffnungen in der Wand: Name, Breite, unten, oben, Art der Fuellung, Farbe (Tuerblatt oder Rahmen)
-export const OPS = { win: ["Fenster", 4, 2.5, 4.7, "glass", "white"], french: ["Balkontür", 11 / 3, 0, 4.7, "glass", "white"], exit: ["Haustür", 8 / 3, 0, 4.4, "wood", "wood"], door: ["Zimmertür", 2, 0, 4.2, "white", "white"], gap: ["Durchgang", 3, 0, 4.4, "none", "white"] };
-export const SHAPES = { "": "Rechteck", l: "L-Form", t: "T-Form", u: "U-Form", z: "Z-Form" };
+export const OPS = { win: ["Fenster", 4, 2.5, 4.7, "glass", "white"], french: ["Balkontür", 11 / 3, 0, 4.7, "glass", "white"], exit: ["Haustür", 8 / 3, 0, 4.4, "wood", "wood"], door: ["Zimmertür", 2, 0, 4.2, "white", "white"], gap: ["Durchgang", 3, 0, 4.4, "none", "white"], rad: ["Heizkörper", 8 / 3, .63, 2.3, "rad", "white"] };
+export const SHAPES = { "": "Rechteck", l: "L-Form", t: "T-Form", u: "U-Form", z: "Z-Form", f: "Flur-Form" };
 export const HEIGHTS = { hoch: "Hoch", niedrig: "Niedrig", keine: "Offen" };
 
 /* ---------- Vorlagen: passen sich nach Name oder Symbol des Raums an ------- */
@@ -163,10 +163,16 @@ export const sizeOf = (i) => { const [w, d] = dimsOf(i); return i.r % 2 ? [d, w]
 
 /* ---------- Raumform --------------------------------------------------------
  * Ein Raum ist ein Rechteck w x d, aus dem Ecken oder Buchten ausgeschnitten sind.
- * shape = { k: Form, cw/cd: Groesse des Ausschnitts, r: Drehung 0 bis 3 }            */
+ * shape = { k: Form, cw/cd: Groesse des Ausschnitts, r: Drehung 0 bis 3 }
+ * Flur-Form: langer Gang mit je einem Stueck an beiden Enden, nach entgegengesetzten
+ * Seiten. Dafuer gibt es einen zweiten, unabhaengigen Ausschnitt cw2/cd2.           */
 const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v * 2) / 2));
 export function shapeOf(l) {           // Masse des Ausschnitts auf den Raum begrenzen
   const { k, r = 0 } = l.shape || {}; if (!k || !SHAPES[k]) return null;
+  if (k === "f") {                     // zwischen beiden Ausschnitten bleibt ein Gang
+    const { w: W, d: D } = l, cw = lim(l.shape.cw ?? W * .28, 1, Math.max(1, W - 2.5));
+    return { k, r, cw, cd: lim(l.shape.cd ?? D * .7, 1, Math.max(1, D - 1.5)), cw2: lim(l.shape.cw2 ?? W * .4, 1, Math.max(1, W - 1.5 - cw)), cd2: lim(l.shape.cd2 ?? D * .7, 1, Math.max(1, D - 1.5)) };
+  }
   const turned = r % 2 && (k === "t" || k === "u"), along = turned ? l.d : l.w, into = turned ? l.w : l.d;
   const maxW = k === "l" ? along - 1.5 : k === "u" ? along - 3 : (along - 1.5) / 2;
   return { k, r, cw: lim(l.shape.cw ?? along * .5, 1, Math.max(1, maxW)), cd: lim(l.shape.cd ?? into * .5, 1, Math.max(1, into - 1.5)) };
@@ -175,6 +181,7 @@ export function cutsOf(l) {
   const q = shapeOf(l), { w: W, d: D } = l; if (!q) return [];
   const { k, r, cw, cd } = q, corner = (i, a, b) => [[W - a, D - b, a, b], [0, D - b, a, b], [0, 0, a, b], [W - a, 0, a, b]][i % 4];
   if (k === "l") return [corner(r, cw, cd)];
+  if (k === "f") return [corner(r, cw, cd), corner(r + 2, q.cw2, q.cd2)];
   if (k === "z") return [corner(r + 1, cw, cd), corner(r + 3, cw, cd)];
   // T und U: Seite 0 = vorn links (y gross), 1 = hinten links (x = 0), 2 = hinten rechts (y = 0), 3 = vorn rechts
   const side = (a) => [[a, D - cd, cw, cd], [0, a, cd, cw], [a, 0, cw, cd], [W - cd, a, cd, cw]][r], full = r % 2 ? D : W;
@@ -324,7 +331,18 @@ export function autoOps(l, info) {
   if (l.inner && !of("zimmertuer").length) add("door", "", "r", .9);
   return out.map(({ t, x, y, w, e }) => ({ t, x, y, w, ...(e ? { e } : {}) }));
 }
-export const opsOf = (l, info) => (l.ops ? l.ops.filter((o) => OPS[o.t]) : autoOps(l, info));
+/* Heizkoerper: erscheint von allein, wenn der Raum ein Thermostat hat. Sobald er verschoben
+ * oder entfernt wurde, steht er in ops (l.rad = 1) und die Automatik haelt sich heraus. */
+function autoRad(l, ops) {
+  const q = geometry(l).walls.filter((x) => x.back && x.ax === "x" && wallStyle(l, x).h === "hoch").sort((a, b) => (b.b - b.a) - (a.b - a.a))[0]; if (!q) return [];
+  const w = Math.min(OPS.rad[1], q.b - q.a - .4), P = ops.filter((o) => o.t !== "win").map((o) => placeOp(o, l)).filter((p) => p.q === q); let m = q.b - .4 - w / 2;
+  for (let n = m; n - w / 2 >= q.a + .1; n -= .5) if (!P.some((p) => n - w / 2 < p.b + .1 && n + w / 2 > p.a - .1)) { m = n; break; }
+  return [{ t: "rad", ...wallPoint(q, m), w }];
+}
+export function opsOf(l, info) {
+  const list = l.ops ? l.ops.filter((o) => OPS[o.t]) : autoOps(l, info);
+  return info.heat == null || l.rad || l.wall === "keine" ? list : [...list, ...autoRad(l, list)];
+}
 
 /* ---------- Ein Raum als Liste von Teilen -----------------------------------
  * Boeden zuerst, danach Waende, Moebel, Personen und Roboter gemeinsam von hinten
@@ -336,7 +354,10 @@ function roomParts(l, info, o) {
   const seg = (n) => Math.max(2, Math.round(n / 1.7)), H = low ? 2.2 : WALL, ox = o.ox || 0, oy = o.oy || 0;
   const line = (q, t, z, dep = 0) => q.ax === "x" ? P(q.c + dep, t, z) : P(t, q.c + dep, z);       // Punkt an der Wand; dep = in den Raum hinein
   let edge = "", ground = "";
-  for (const q of G.walls) if (!q.back) edge += poly([line(q, q.a, 0), line(q, q.b, 0), line(q, q.b, -.7), line(q, q.a, -.7)], `var(--edge-${q.ax === "x" ? 2 : 1})`);
+  for (const q of G.walls) if (!q.back) {        // Kante in der Farbe des Bodens, abgedunkelt
+    const f = [line(q, q.a, 0), line(q, q.b, 0), line(q, q.b, -.7), line(q, q.a, -.7)];
+    edge += poly(f, `var(--fl-${floor})`) + poly(f, q.ax === "x" ? "#1c140c70" : "#1c140c48");
+  }
   for (const r of G.rects) {
     ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `var(--fl-${floor})`, ` stroke="var(--fl-${floor})" stroke-width=".5"`);
     if (pat) for (let i = 1; i < seg(w); i++) { const x = i * w / seg(w); if (x > r.x && x < r.x + r.w) ground += `<polyline points="${pts([P(x, r.y), P(x, r.y + r.d)])}" class="plank"/>`; }
@@ -347,7 +368,21 @@ function roomParts(l, info, o) {
 
   /* Waende mit ihren Fenstern und Tueren */
   const ops = out ? [] : opsOf(l, info).map((op, n) => ({ op, n, ...placeOp(op, l) }));
+  // Heizkoerper: flacher Kasten mit Rippen; orange, solange die Heizung laeuft
+  const radiator = ({ op, n, q, a, b }) => {
+    if (low) return "";
+    const { lo, hi } = opHeight(op), inn = q.back ? 1 : -1, at = (t, z, dep = .34) => line(q, t, z, dep * inn), own = COLORS[op.c] ? op.c : "white", col = (k) => info.heat ? "var(--heat)" : `var(--f-${own}-${k})`;
+    const front = [at(a, lo), at(b, lo), at(b, hi), at(a, hi)], ribs = Math.max(3, Math.round((b - a) / .42)); let g = "";
+    g += poly([at(b, lo, 0), at(b, lo), at(b, hi), at(b, hi, 0)], col(3), ' class="radl"') + (info.heat ? poly([at(b, lo, 0), at(b, lo), at(b, hi), at(b, hi, 0)], "#0003") : "");
+    g += poly(front, col(2), ' class="radl"') + poly([at(a, hi, 0), at(b, hi, 0), at(b, hi), at(a, hi)], col(1), ' class="radl"') + (info.heat ? poly([at(a, hi, 0), at(b, hi, 0), at(b, hi), at(a, hi)], "#fff5") : "");
+    for (let i = 1; i < ribs; i++) { const t = a + (b - a) * i / ribs; g += `<polyline points="${pts([at(t, lo + .15), at(t, hi - .15)])}" class="rib"/>`; }
+    if (o.edit) g = `<g class="mv" data-drag="op" data-id="${n}">${g}${poly(front, "transparent", o.sel === "op" + n ? ' class="picked"' : "")}</g>`;
+    return q.back ? g : `<g opacity=".5">${g}</g>`;
+  };
+  const labels = [];                   // Namen der Raeume hinter den Tueren, nur beim Einrichten
   const opening = ({ op, n, q, a, b }) => {
+    if (op.t === "rad") return radiator({ op, n, q, a, b });
+    if (o.edit && op.to && info.nameOf?.(op.to)) labels.push([info.nameOf(op.to), line(q, (a + b) / 2, opHeight(op).hi + .35)]);
     const fill = OPS[op.t][4], size = opHeight(op), open = !!(op.e && info.isOpen?.(op.e)), inn = q.back ? 1 : -1, W = b - a;
     const lo = size.lo * H / WALL, hi = size.hi * H / WALL, at = (t, z, dep = 0) => line(q, t, z, dep * inn);
     const quad = (t1, t2, z1, z2, c, x = ' class="frame"') => poly([at(t1, z1), at(t2, z1), at(t2, z2), at(t1, z2)], c, x);
@@ -381,9 +416,6 @@ function roomParts(l, info, o) {
     if (low && !q.back && !h) return;
     if (g || mine) q.ax === "x" ? part(q.c, q.a, 0, q.b - q.a, g + mine) : part(q.a, q.c, q.b - q.a, 0, g + mine);
   });
-  // Heizkoerper nur, wenn es ein Thermostat gibt; orange = heizt gerade
-  const hw = [...G.walls].filter((q) => q.back && q.ax === "x").sort((a, b) => b.b - a.b)[0];
-  if (info.heat != null && !out && !low && hw && wallStyle(l, hw).h === "hoch") part(hw.c, hw.b - 2, 0, 1.6, poly([P(hw.c, hw.b - 2, .6), P(hw.c, hw.b - .4, .6), P(hw.c, hw.b - .4, 2.2), P(hw.c, hw.b - 2, 2.2)], info.heat ? "var(--heat)" : "var(--f-white-3)"));
 
   /* Moebel: flache Teppiche gehoeren zum Boden, Wandleuchten zur Wand,
    * Tischlampen und Haengeleuchten zu dem Moebel, auf oder ueber dem sie sind */
@@ -422,7 +454,7 @@ function roomParts(l, info, o) {
     const [rx, ry] = P(x0, y0, .1).map((n) => +n.toFixed(1));
     part(x0 - .8, y0 - .8, 1.6, way + 1.6, `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`);
   }
-  return { edge, ground, parts };
+  return { edge, ground, parts, labels };
 }
 
 // Reihenfolge merken: sie haengt nur von der Lage ab, nicht von Licht oder Bewegung
@@ -435,7 +467,7 @@ function sorted(parts) {
 
 export function roomPicture(areaId, l, info, o = {}) {
   const out = l.wall === "keine", top = out ? (o.edit ? 40 : 20) : 54, { w, d } = l, P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
-  const { edge, ground, parts } = roomParts(l, info, o);
+  const { edge, ground, parts, labels } = roomParts(l, info, o);
   let glow = "", defs = "", lamp = "";
   if (info.lit) {                      // Lichtschein in der echten Lampenfarbe
     const c = info.color.join(","), [cx, cy] = P(B.x + B.w / 2, B.y + B.d / 2), k = (B.w + B.d) / 20;
@@ -449,15 +481,19 @@ export function roomPicture(areaId, l, info, o = {}) {
   // Der Lichtschein liegt ueber Boden und Waenden, aber unter den Moebeln
   const list = sorted(parts), flat = list.filter((p) => !p.w || !p.d), solid = list.filter((p) => p.w && p.d), simple = !shapeOf(l) && !geometry(l).walls.some((q) => !q.back && (wallStyle(l, q).h !== "keine" || flat.length > 2));
   const body = simple ? flat.map((p) => p.svg).join("") + glow + solid.map((p) => p.svg).join("") : glow + list.map((p) => p.svg).join("");
+  // Schrift beim Einrichten immer etwa gleich gross, egal wie gross der Raum ist
+  const fs = Math.max(6, Math.min(18, 13.5 * Math.max(((w + d) * .866 * S + 16) / (o.fit?.[0] || 700), ((w + d) * .5 * S + top + 10) / (o.fit?.[1] || 400))));
+  const names = labels.map(([t, [x, y]]) => `<text class="lbl" style="--ls:${fs.toFixed(1)}px" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t.replace(/[&<>]/g, "")}</text>`).join("");
   let grip = "";
-  if (o.edit && shapeOf(l)) { const [gx, gy] = P(...gripOf(l)); grip = `<g class="mv" data-drag="cut" data-id="0"><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="11" fill="transparent"/><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="4.5" class="grip"/></g>`; }
-  return `<svg viewBox="${(-d * .866 * S - 8).toFixed(1)} ${-top} ${((w + d) * .866 * S + 16).toFixed(1)} ${((w + d) * .5 * S + top + 10).toFixed(1)}"${o.edit ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${lamp}${grip}</svg>`;
+  if (o.edit && shapeOf(l)) for (const i of shapeOf(l).k === "f" ? [0, 1] : [0]) { const [gx, gy] = P(...gripOf(l, i)); grip += `<g class="mv" data-drag="cut" data-id="${i}"><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="11" fill="transparent"/><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="4.5" class="grip"/></g>`; }
+  return `<svg viewBox="${(-d * .866 * S - 8).toFixed(1)} ${-top} ${((w + d) * .866 * S + 16).toFixed(1)} ${((w + d) * .5 * S + top + 10).toFixed(1)}"${o.edit ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${lamp}${names}${grip}</svg>`;
 }
 // Anfasser an der inneren Ecke des Ausschnitts; dragCut rechnet eine neue Lage zurueck
-export function gripOf(l) { const [x, y, w, d] = cutsOf(l)[0]; return [x > 0 ? x : x + w, y > 0 ? y : y + d]; }
-export function dragCut(l, gx, gy) {
-  const q = shapeOf(l), { w: W, d: D } = l, turned = q.r % 2 && (q.k === "t" || q.k === "u"), [x0, y0] = cutsOf(l)[0];
+export function gripOf(l, n = 0) { const [x, y, w, d] = cutsOf(l)[n]; return [x > 0 ? x : x + w, y > 0 ? y : y + d]; }
+export function dragCut(l, gx, gy, n = 0) {     // n = welcher Ausschnitt (nur Flur-Form hat zwei)
+  const q = shapeOf(l), { w: W, d: D } = l, turned = q.r % 2 && (q.k === "t" || q.k === "u"), [x0, y0] = cutsOf(l)[n];
   const ex = x0 > 0 ? W - gx : gx, ey = y0 > 0 ? D - gy : gy;                      // Abstand von der aeusseren Ecke
+  if (q.k === "f") return n ? { ...q, cw2: ex, cd2: ey } : { ...q, cw: ex, cd: ey };
   if (q.k === "u") return turned ? { ...q, cd: ex, cw: 2 * Math.abs(gy - D / 2) } : { ...q, cw: 2 * Math.abs(gx - W / 2), cd: ey };
   return turned ? { ...q, cd: ex, cw: ey } : { ...q, cw: ex, cd: ey };
 }
@@ -472,12 +508,23 @@ export function dragWall(l, q, delta) {
     n.items = (q.c ? l.items : l.items.map((i) => ({ ...i, [ax]: i[ax] + by }))).map((i) => clampItem(i, n));
     return { look: n, shift: q.c ? [0, 0] : x ? [-by, 0] : [0, -by] };
   }
-  const [gx, gy] = gripOf(l), g = x ? gx : gy, to = Math.abs(q.c - g) < .1 ? g + delta : g - delta;       // gespiegelte Wand bei T, U und Z
-  return { look: { ...l, shape: dragCut(l, x ? to : gx, x ? gy : to) }, shift: [0, 0] };
+  // Flur-Form: zu welchem der beiden Ausschnitte gehoert die Wand?
+  const mid = (q.a + q.b) / 2, m = shapeOf(l).k === "f" ? Math.max(0, cutsOf(l).findIndex((c, i) => Math.abs(gripOf(l, i)[x ? 0 : 1] - q.c) < .1 && mid > c[x ? 1 : 0] && mid < c[x ? 1 : 0] + c[x ? 3 : 2])) : 0;
+  const [gx, gy] = gripOf(l, m), g = x ? gx : gy, to = Math.abs(q.c - g) < .1 ? g + delta : g - delta;       // gespiegelte Wand bei T, U und Z
+  return { look: { ...l, shape: dragCut(l, x ? to : gx, x ? gy : to, m) }, shift: [0, 0] };
 }
 export function shapeIcon(k, r = 0) {  // kleine Draufsicht fuer die Auswahl
-  const l = { w: 10, d: 10, shape: k ? { k, r, cw: k === "u" ? 4 : k === "l" ? 6 : 3, cd: 5 } : null };
+  const l = { w: 10, d: 10, shape: k === "f" ? { k, r, cw: 3, cd: 7, cw2: 4, cd2: 7 } : k ? { k, r, cw: k === "u" ? 4 : k === "l" ? 6 : 3, cd: 5 } : null };
   return `<svg viewBox="-96 -8 192 112" aria-hidden="true">${geometry(l).rects.map((q) => poly([[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.d], [q.x, q.y + q.d]].map(([x, y]) => projector()(x, y)), "currentColor", ' stroke="currentColor" stroke-width="1"')).join("")}</svg>`;
+}
+
+/* Aus einem L wird die Flur-Form: der Gang bleibt, wie er ist, am vorderen Ende kommt
+ * hinten herum ein Stueck dazu (3,3 x 1,8 m). Moebel, Fenster und Tueren wandern mit.
+ * Rueckgabe: geaenderte Einrichtung und Versatz im Grundriss, null = passt nicht */
+export function hallFromL(l) {
+  const q = shapeOf(l), aw = Math.min(11, 30 - l.w), ad = Math.min(6, 30 - l.d); if (q?.k !== "l" || q.r || aw < 3 || ad < 3) return null;
+  const move = (list) => list?.map((o) => ({ ...o, x: o.x + aw }));
+  return { look: { w: l.w + aw, d: l.d + ad, shape: { k: "f", r: 0, cw: q.cw, cd: q.cd + ad, cw2: aw, cd2: l.d }, items: move(l.items), ...(l.ops ? { ops: move(l.ops) } : {}), ...(l.walls ? { walls: move(l.walls) } : {}) }, shift: [-aw, 0] };
 }
 
 /* ---------- Haus: eine Etage aus allen Raeumen ----------------------------- */

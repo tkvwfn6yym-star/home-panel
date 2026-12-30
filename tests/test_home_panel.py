@@ -44,7 +44,7 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter"):
+    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete"):
         assert f'"./{name}.js?v={VERSION}"' in script
         assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
@@ -72,7 +72,7 @@ async def test_config_save(hass, hass_ws_client, hass_storage):
     await ws.send_json({"id": 2, "type": "home_panel/config/save", "config": {"hidden_areas": ["wc"]}})
     got = [await ws.receive_json(), await ws.receive_json()]
     assert any(m.get("event", {}).get("hidden_areas") == ["wc"] for m in got)
-    assert hass_storage["home_panel.config"]["data"] == {"hidden_areas": ["wc"], "level": 1}
+    assert hass_storage["home_panel.config"]["data"] == {"hidden_areas": ["wc"], "level": 1, "devices": {}}
     await ws.send_json({"id": 3, "type": "home_panel/config/save", "config": {"theme": "rosa"}})
     assert not (await ws.receive_json())["success"]
 
@@ -171,3 +171,81 @@ async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_toke
     ws = await hass_ws_client(hass, hass_read_only_access_token)
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": {"title": "x"}})
     assert (await ws.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_devices_have_their_own_settings(hass, hass_ws_client):
+    """Eigene Werte eines Geraets aendern das Gemeinsame nicht."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+
+    async def send(**msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    save = {"type": "home_panel/config/save"}
+    dev = "tablet-1234"
+    assert not (await send(**save, device=dev, config={"title": "X"}))["success"]      # unbekannt
+    own = {"name": "Wandtablet", "config": {"accent": "#112233"}}
+    assert (await send(type="home_panel/device/save", device=dev, data=own))["success"]
+    assert (await send(**save, device=dev, config={"title": "Flur"}))["success"]
+    assert (await send(**save, config={"title": "Alle"}))["success"]
+    data = hass.data[DOMAIN]
+    assert data["config"]["title"] == "Alle" and "accent" not in data["config"]
+    assert data["devices"][dev] == {"name": "Wandtablet", "config": {"accent": "#112233", "title": "Flur"}}
+    # Was das Zuhause beschreibt, gilt immer fuer alle
+    assert not (await send(**save, device=dev, config={"quick_passes": 2}))["success"]
+    bad = {"name": "X", "config": {"absences": []}}
+    assert not (await send(type="home_panel/device/save", device=dev, data=bad))["success"]
+    assert (await send(type="home_panel/device/save", device=dev, data=None))["success"]
+    assert data["devices"] == {}
+
+
+async def test_export_import_and_way_back(hass, hass_client, hass_ws_client, hass_storage):
+    """Export ergibt eine Datei, die sich wieder einspielen laesst; der alte Stand bleibt."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+
+    async def send(**msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    look = {"shape": {"k": "f", "cw": 6, "cd": 20, "cw2": 11, "cd2": 21, "r": 0}, "rad": 1,
+            "ops": [{"t": "door", "x": 3, "y": 0, "w": 3, "to": "bad"}, {"t": "rad", "x": 0, "y": 3, "w": 3}]}
+    config = {"title": "Vorher", "looks": {"flur": look}}
+    assert (await send(type="home_panel/config/save", config=config))["success"]
+    device = {"name": "iPhone", "config": {"columns_phone": 1}}
+    assert (await send(type="home_panel/device/save", device="iphone-1", data=device))["success"]
+    res = await (await hass_client()).get("/api/home_panel/export")
+    assert res.status == 200 and "attachment" in res.headers["Content-Disposition"]
+    file = json.loads(await res.text())
+    assert file["app"] == "home-panel" and file["version"] == VERSION
+    assert file["config"] == config and file["devices"] == {"iphone-1": device}
+
+    replace = {"type": "home_panel/config/replace"}
+    assert (await send(**replace, config={}, devices={}))["success"]                   # zuruecksetzen
+    data = hass.data[DOMAIN]
+    assert data["config"] == {"level": 1} and data["devices"] == {}
+    parts = {k: file[k] for k in ("config", "level", "devices")}
+    assert (await send(**replace, **parts))["success"]
+    assert data["config"]["looks"] == {"flur": look} and data["devices"] == {"iphone-1": device}
+    assert hass_storage["home_panel.config"]["data"]["devices"] == {"iphone-1": device}
+    # Fehlerhafte Datei: nichts aendert sich
+    assert not (await send(**replace, config={"title": 5}))["success"]
+    assert data["config"]["title"] == "Vorher"
+    # Zurueck zum Stand vor dem letzten Import (hier: leer) und wieder vor
+    assert (await send(**replace, previous=True))["success"]
+    assert "title" not in data["config"]
+    assert (await send(**replace, previous=True))["success"]
+    assert data["config"]["title"] == "Vorher"
+
+
+async def test_only_admins_export_and_import(hass, hass_client, hass_ws_client, hass_read_only_access_token):
+    """Normale Benutzer duerfen weder exportieren noch Einstellungen ersetzen."""
+    await _setup(hass)
+    client = await hass_client(hass_read_only_access_token)
+    assert (await client.get("/api/home_panel/export")).status == 401
+    ws = await hass_ws_client(hass, hass_read_only_access_token)
+    for msg in ({"type": "home_panel/config/replace", "config": {}},
+                {"type": "home_panel/device/save", "device": "tablet-1", "data": None}):
+        await ws.send_json_auto_id(msg)
+        assert not (await ws.receive_json())["success"]

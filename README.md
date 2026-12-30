@@ -43,6 +43,12 @@ Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person 
 ## Mitwirkende
 Idee und Konzept: Thomas. Programmierung: Claude.
 
+## Sicherung und Geräte
+
+- Einstellungen > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
+- Einstellungen > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
+- Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
+
 ## Fenster und Türen
 Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öffnung oder Garagentor). Das Panel unterscheidet:
 
@@ -83,6 +89,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/home-panel.js` | Oberfläche: Räume, Reinigung, Termine, Bildschirmschoner |
 | `frontend/settings.js` | Einstellungsseite |
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
+| `frontend/geraete.js` | Eigene Einstellungen je Gerät, Export und Import |
+| `backup.py` | Exportdatei, Speichern, alte Stände anpassen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |
 | `frontend/person.js` | Ansicht einer Person mit Karte |
 | `frontend/farben.js` | Farbschema |

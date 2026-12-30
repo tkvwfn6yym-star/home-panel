@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -19,12 +19,24 @@ PANELS = (
 )
 
 STORAGE_KEY = f"{DOMAIN}.config"      # Datei in .storage (Teil jedes HA-Backups)
+STORAGE_KEY_PREVIOUS = f"{DOMAIN}.vorher"   # Stand vor dem letzten Import oder Zuruecksetzen
 STORAGE_VERSION = 1
 SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 
 # Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
 # ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
 LEVEL = 1                             # 1 = Kamera
+
+# Diese Felder darf ein Geraet (Tablet, iPhone, PC) mit eigenen Werten ueberschreiben. Die
+# Gruppen dazu stehen in frontend/geraete.js. Reinigung, Abwesenheiten und die Art der
+# Kontakte gelten immer fuer alle, weil sie das Zuhause beschreiben und nicht die Anzeige.
+DEVICE_KEYS = frozenset({
+    "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
+    "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
+    "columns", "columns_phone", "area_order", "hidden_areas", "hidden_entities",
+    "locked_entities", "quiet_entities", "rooms", "sensors", "looks", "plan", "house_floors",
+    "calendars", "todo_lists", "cam_refresh", "cam_battery",
+})
 
 # Startwerte. Es werden nur Abweichungen von Home Assistant gespeichert:
 # Raeume, Etagen und Geraete selbst kommen immer live aus HA.

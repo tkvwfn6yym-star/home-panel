@@ -9,13 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.10.0";
-import * as R from "./raum.js?v=0.10.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.10.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.10.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.10.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.10.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.10.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.0";
+import * as R from "./raum.js?v=0.11.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.11.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.0";
+import { makeDevices, deviceId } from "./geraete.js?v=0.11.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -121,6 +122,12 @@ function morph(from, to) {
   if (picked != null) from.value = picked;
 }
 
+// Manche Sensoren liefern °F, obwohl Home Assistant auf °C steht (oder umgekehrt)
+function inUnit(s, hass) {
+  const from = s.attributes.unit_of_measurement, to = hass.config?.unit_system?.temperature || "°C", v = Number(s.state);
+  return isNaN(v) || from === to ? s.state : from === "°F" && to === "°C" ? (v - 32) / 1.8 : from === "°C" && to === "°F" ? v * 1.8 + 32 : s.state;
+}
+
 /* ---------- 2 Datenmodell: Etagen > Raeume > Geraete ---------------------- */
 function buildModel(hass, cfg) {
   const byArea = {};
@@ -145,7 +152,7 @@ function buildModel(hass, cfg) {
     const climate = of("climate");
     // Temperatur: zuerst der in HA beim Bereich hinterlegte Sensor, sonst das Thermostat.
     const sensor = hass.states[a.temperature_entity_id];
-    const raw = sensor && !DEAD.includes(sensor.state) ? sensor.state
+    const raw = sensor && !DEAD.includes(sensor.state) ? inUnit(sensor, hass)
       : climate.map((id) => hass.states[id].attributes.current_temperature).find((v) => v != null);
     const hs = hass.states[a.humidity_entity_id]?.state;
     return { ...a, i, all, of, loud, hum: hs == null || isNaN(hs) ? null : Number(hs), temp: raw == null || isNaN(raw) ? null : Number(raw),
@@ -180,7 +187,7 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -195,6 +202,7 @@ class HomePanelApp extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
+    this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
     this._opt = {};                  // gewaehlte Reinigung je Roboter
@@ -261,13 +269,15 @@ class HomePanelApp extends HTMLElement {
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = this._hass.connection.subscribeMessage(
       (c) => {
-        this._cfg = { ...DEFAULTS, ...c };
+        this._base = c; this._apply();
         if (!this._ready) { this._ready = true; this._goHome(); }        // beim Oeffnen: Startbildschirm
         this._resetIdle(); this._queue();
       },
       { type: "home_panel/config/subscribe" });
     this._unsub.catch(() => this._say("Einstellungen konnten nicht geladen werden"));
   }
+  // Es gelten: Vorgaben, darueber das Gemeinsame, darueber die eigenen Werte dieses Geraets
+  _apply() { this._own = this._base.devices?.[this._dev] || null; this._cfg = { ...DEFAULTS, ...this._base, ...this._own?.config }; this._queue(); }
   _queue() {
     if (this._raf || !this._hass) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
@@ -466,7 +476,7 @@ class HomePanelApp extends HTMLElement {
     const heat = room.loud("climate").filter((i) => !this._dead(i));
     // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
-    return { contacts, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? S[i]?.attributes.rgb_color || [255, 190, 96] : null), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
+    return { contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? S[i]?.attributes.rgb_color || [255, 190, 96] : null), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
@@ -821,8 +831,21 @@ class HomePanelApp extends HTMLElement {
     const old = Object.fromEntries(Object.keys(part).map((k) => [k, this._cfg[k]]));
     if (!isUndo) this._undo.push(() => this._save(old, true));
     this._cfg = { ...this._cfg, ...part }; this._queue();   // sofort zeigen, HA bestaetigt gleich danach
-    try { await this._hass.callWS({ type: "home_panel/config/save", config: part }); }
+    // Jeder Wert geht dorthin, wo er herkommt: eigene Bereiche nur an dieses Geraet
+    const own = this._own?.config || {}, all = {}, mine = {};
+    for (const [k, v] of Object.entries(part)) (k in own ? mine : all)[k] = v;
+    try {
+      if (Object.keys(mine).length) await this._hass.callWS({ type: "home_panel/config/save", device: this._dev, config: mine });
+      if (Object.keys(all).length) await this._hass.callWS({ type: "home_panel/config/save", config: all });
+    }
     catch (e) { this._cfg = { ...this._cfg, ...old }; if (!isUndo) this._undo.pop(); this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
+  }
+  async _saveDevice(id, data, isUndo) {          // Geraet mit eigenen Einstellungen anlegen, aendern, entfernen (null)
+    const old = this._base.devices?.[id] || null;
+    try {
+      await this._hass.callWS({ type: "home_panel/device/save", device: id, data });
+      if (!isUndo) { this._undo.push(() => this._saveDevice(id, old, true)); this._queue(); }
+    } catch (e) { this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
   }
   _back() {
     if (this._confirm) this._confirm = null;
@@ -909,6 +932,7 @@ class HomePanelApp extends HTMLElement {
   }
   _change(ev) {
     const t = ev.target, { act, e } = t.dataset, v = Number(t.value);
+    if (t.type === "file") return SETTINGS.file(this, t);
     if (t.type === "range") {        // erst beim Loslassen senden, dann kurz auf HA warten
       t._hold = Date.now() + 1500; setTimeout(() => this._queue(), 1600);
       if (act === "dim") return v ? this._call("light", "turn_on", e, { brightness_pct: v }) : this._call("light", "turn_off", e);
@@ -942,7 +966,7 @@ const CSS = `
 :host{display:block;height:100vh;height:100dvh;overflow:hidden}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 #app{--rain:#2a6fa8;--bg:#f1efe7;--bg2:#e6e3d7;--card:#fffefb;--ink:#16211d;--mut:#5b6761;--line:#dcd8ca;--on:#c9f2e2;--on-ink:#0c5a45;--acc:#0f7a5e;--warnc:#9a4a12;
- --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--edge-1:#a98a67;--edge-2:#8d7152;--glass:#a9d3dd;--blind:#8d958f;--gap:#eef7f8;--heat:#ec7a3c;
+ --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--glass:#a9d3dd;--blind:#8d958f;--gap:#eef7f8;--heat:#ec7a3c;
  --f-wood-1:#c98f58;--f-wood-2:#a8713f;--f-wood-3:#8d5c31;--f-white-1:#fff;--f-white-2:#e4e2da;--f-white-3:#cbc9bf;--f-dark-1:#4a4f55;--f-dark-2:#33383d;--f-dark-3:#24282c;
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
  --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;
@@ -951,7 +975,7 @@ const CSS = `
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
 #app.dark{--rain:#8cc4f0;--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
- --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--edge-1:#54412d;--edge-2:#433322;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
+ --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
  --f-white-1:#e0e2dd;--f-white-2:#c4c7c1;--f-white-3:#a2a6a0;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
  --wl-creme:#bdb29a;--wl-weiss:#d2d2cd;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
@@ -972,7 +996,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

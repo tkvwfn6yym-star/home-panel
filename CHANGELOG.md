@@ -1,5 +1,15 @@
 # Verlaufsprotokoll
 
+## 0.11.0 (30.12.2026)
+
+- Neu: Export und Import. Alle Einstellungen lassen sich als Datei sichern und wiederherstellen, wahlweise nur die gemeinsamen oder nur die der einzelnen Geräte. Vor jedem Import und Zurücksetzen wird der bisherige Stand gesichert und lässt sich zurückholen.
+- Neu: Eigene Einstellungen je Gerät (Einstellungen > Dieses Gerät), einzeln wählbar für acht Bereiche. Jede Seite zeigt an, ob sie für alle Geräte oder nur für dieses gilt.
+- Neu: Raumform „Flur-Form“ mit zwei unabhängigen Ausschnitten. Aus einer L-Form wird sie passend erweitert, Möbel und Türen wandern mit.
+- Neu: Türen zu anderen Räumen mit einem Tipp einfügen, samt Türsensor und Namen im Bild.
+- Neu: Heizkörper ist als solcher erkennbar und lässt sich verschieben, in Größe und Farbe ändern oder entfernen.
+- Behoben: Die Bodenkante hatte immer die Farbe von Holz, jetzt die des gewählten Bodens.
+- Behoben: Temperatursensoren in °F wurden als °C angezeigt.
+
 ## 0.10.0 (29.12.2026)
 - Neu: Wetter-Popup beim Antippen der Temperatur: aktuelles Wetter mit passendem Himmel und echter Mondphase, Temperaturkurve für 24 Stunden, Vorhersage für die nächsten Tage.
 - Neu: Farbe für Türen, dazu die Rahmenfarbe von Fenstern, Balkontüren und Durchgängen.

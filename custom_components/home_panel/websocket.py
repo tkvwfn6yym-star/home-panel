@@ -18,7 +18,8 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, SIGNAL_CONFIG
+from .backup import async_store, snapshot, upgrade
+from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -40,9 +41,11 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     vol.Optional("shape"): vol.Any(
         None,
         {
-            vol.Required("k"): vol.In(["l", "t", "u", "z"]),
+            vol.Required("k"): vol.In(["l", "t", "u", "z", "f"]),
             vol.Required("cw"): _NUM,
             vol.Required("cd"): _NUM,
+            vol.Optional("cw2"): _NUM,             # zweiter Ausschnitt der Flur-Form
+            vol.Optional("cd2"): _NUM,
             vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
         },
     ),
@@ -59,6 +62,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                     vol.Optional("e"): vol.All(str, vol.Length(max=255)),
                     vol.Optional("b"): vol.All(str, vol.Length(max=255)),
                     vol.Optional("c"): _NAME,           # Farbe von Tuerblatt oder Rahmen
+                    vol.Optional("to"): vol.All(str, vol.Length(max=255)),   # Raum hinter der Tuer
                     vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0.1, max=2.5)),  # Hoehe in m
                     vol.Optional("u"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2.5)),    # Unterkante in m
                 }
@@ -66,6 +70,8 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
             vol.Length(max=30),
         ),
     ),
+    # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
+    vol.Optional("rad"): vol.In([0, 1]),
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(
         [
@@ -154,12 +160,35 @@ CONFIG_SCHEMA = vol.Schema(
     }
 )
 
+_DEVICE = vol.Match(r"^[a-z0-9-]{4,40}$")            # Kennung, die das Geraet selbst erzeugt
+
+
+def _own(config: dict[str, Any]) -> dict[str, Any]:
+    """Eigene Werte eines Geraets: nur Felder, die die Anzeige betreffen."""
+    if wrong := set(config) - DEVICE_KEYS:
+        raise vol.Invalid(f"Gilt immer fuer alle Geraete: {', '.join(sorted(wrong))}")
+    return config
+
+
+DEVICE_CONFIG = vol.All(CONFIG_SCHEMA, _own)
+DEVICES_SCHEMA = vol.All(
+    {
+        _DEVICE: {
+            vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
+            vol.Optional("config", default=dict): DEVICE_CONFIG,
+        }
+    },
+    vol.Length(max=50),
+)
+
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """Alle Befehle anmelden."""
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_save)
+    websocket_api.async_register_command(hass, ws_device)
+    websocket_api.async_register_command(hass, ws_replace)
     websocket_api.async_register_command(hass, ws_clean)
 
 
@@ -176,6 +205,9 @@ def ws_subscribe(
     def forward() -> None:
         config = {**DEFAULT_CONFIG, **hass.data[DOMAIN]["config"]}
         config["clean"] = hass.data[DOMAIN]["cleaning"].describe()   # nur Anzeige
+        config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
+        previous = hass.data[DOMAIN]["previous"]
+        config["previous"] = previous["created"] if previous else None
         config["started"] = hass.data[DOMAIN]["started"]   # Zeiten davor sind unzuverlaessig
         connection.send_message(websocket_api.event_message(msg["id"], config))
 
@@ -190,6 +222,7 @@ def ws_subscribe(
     {
         vol.Required("type"): "home_panel/config/save",
         vol.Required("config"): CONFIG_SCHEMA,
+        vol.Optional("device"): _DEVICE,       # ohne: gilt fuer alle Geraete
     }
 )
 @websocket_api.require_admin          # normale Benutzer duerfen nichts verstellen
@@ -201,8 +234,92 @@ async def ws_save(
 ) -> None:
     """Geaenderte Felder uebernehmen, speichern und an alle Bildschirme melden."""
     data = hass.data[DOMAIN]
-    data["config"] = {**data["config"], **msg["config"], "level": LEVEL}
-    await data["store"].async_save(data["config"])
+    if key := msg.get("device"):
+        if (device := data["devices"].get(key)) is None:
+            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Gerät nicht gefunden")
+            return
+        try:
+            own = _own(msg["config"])
+        except vol.Invalid as err:
+            connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, str(err))
+            return
+        data["devices"] = {**data["devices"], key: {**device, "config": {**device["config"], **own}}}
+    else:
+        data["config"] = {**data["config"], **msg["config"], "level": LEVEL}
+    await async_store(hass)
+    async_dispatcher_send(hass, SIGNAL_CONFIG)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/device/save",
+        vol.Required("device"): _DEVICE,
+        # Name und eigene Werte; None = Geraet entfernen, danach gilt dort wieder das Gemeinsame
+        vol.Required("data"): vol.Any(
+            None,
+            {
+                vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
+                vol.Required("config"): DEVICE_CONFIG,
+            },
+        ),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_device(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Ein Geraet mit eigenen Einstellungen anlegen, ersetzen oder entfernen."""
+    data = hass.data[DOMAIN]
+    devices = {k: v for k, v in data["devices"].items() if k != msg["device"]}
+    if msg["data"] is not None:
+        if len(devices) >= 50:
+            connection.send_error(msg["id"], "too_many", "Mehr als 50 Geräte sind nicht möglich")
+            return
+        devices[msg["device"]] = msg["data"]
+    data["devices"] = devices
+    await async_store(hass)
+    async_dispatcher_send(hass, SIGNAL_CONFIG)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/config/replace",
+        # Aus einer Exportdatei; was fehlt, bleibt unveraendert
+        vol.Optional("config"): CONFIG_SCHEMA,
+        vol.Optional("level", default=0): vol.All(int, vol.Range(min=0)),
+        vol.Optional("devices"): DEVICES_SCHEMA,
+        vol.Optional("previous"): True,        # stattdessen den Stand davor zurueckholen
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_replace(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Import, Zuruecksetzen oder Rueckkehr zum Stand davor. Der bisherige Stand bleibt gesichert."""
+    data = hass.data[DOMAIN]
+    source = msg
+    if msg.get("previous"):
+        if (source := data["previous"]) is None:
+            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Kein früherer Stand")
+            return
+    before = snapshot(hass)
+    await data["previous_store"].async_save(before)          # erst sichern, dann aendern
+    data["previous"] = before
+    if "config" in source:
+        config = {**source["config"], "level": source.get("level", 0)}
+        upgrade(config)
+        data["config"] = {**config, "level": LEVEL}
+    if "devices" in source:
+        data["devices"] = source["devices"]
+    await async_store(hass)
     async_dispatcher_send(hass, SIGNAL_CONFIG)
     connection.send_result(msg["id"])
 

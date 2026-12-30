@@ -52,6 +52,7 @@ export function makeSettings(H) {
 
   // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
   const editor = H.makeEditor(H, { grp, text, select, pick, swatch });
+  const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet, Export und Import (geraete.js)
 
   /* ---- Navigation ---- */
   const NAV = [
@@ -61,11 +62,12 @@ export function makeSettings(H) {
       ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["personen", "mdi:account-multiple", "Personen und Anwesenheit", (a) => String(a._persons().length)], ["reinigung", "mdi:robot-vacuum", "Reinigung"], ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }]]],
     ["Inhalte", [["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
-    ["System", [["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
+    ["System", [["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => a._own ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
 
   /* ---- Seiten ---- */
   const PAGES = {
+    geraet: dev.devicePage, sicherung: dev.backupPage,
     allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
       select("Zurück zur Übersicht", "Nur Tablet und PC, wenn niemand tippt", "f-idle", [[0, "Nie"], ...[1, 2, 5, 10].map((n) => [n, `nach ${n} min`])], a._cfg.idle_minutes, cfg("idle_minutes")))],
@@ -141,7 +143,7 @@ export function makeSettings(H) {
 
     info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return ["Über Home-Panel", "", grp("", row("Version", VERSION) + row("Home Assistant", a._hass.config?.version || "Unbekannt") + row("Räume im Panel", a._m.visible.length) + row("Geräte im Panel", a._m.visible.reduce((n, r) => n + r.all.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
       grp("Mitwirkende", row("Idee und Konzept", "Thomas") + row("Programmierung", "Claude")) +
-      grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>`]; },
+      grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Der jetzige Stand wird vorher gesichert. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>`]; },
   };
 
   function roomPage(a, id) {
@@ -177,11 +179,11 @@ export function makeSettings(H) {
     const path = a._view.id || "", seg = path.split("/"), [root, sub, part] = seg, cur = path || (a._phone ? "" : "allgemein"), top = cur.split("/")[0];
     let page = null;
     if (part === "bild") page = editor.roomPage(a, sub); else if (root === "grundriss" && sub) page = editor.planPage(a, sub);
-    else if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (cur) page = PAGES[cur]?.(a);
+    else if (root === "raeume" && sub) page = roomPage(a, sub); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[cur]?.(a);
     const parent = part ? a._m.rooms.find((r) => r.area_id === sub)?.name : sub ? NAV.flatMap((g) => g[1]).find((n) => n[0] === root)?.[2] : a._phone && path ? "Einstellungen" : "";
-    const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}<p class="hint">Gilt für alle Geräte mit Home-Panel.</p></nav>`;
+    const nav = `<nav class="snav" aria-label="Einstellungen">${NAV.map(([t, items]) => `<h3>${t}</h3><div class="box2">${items.map(([id, ic, n, val]) => `<button class="sr go2${top === id ? " cur" : ""}" data-act="spage" data-id="${id}"${top === id ? ' aria-current="page"' : ""}><span class="ic">${ico(ic)}</span><span class="tx"><b>${n}</b></span><span class="val">${esc(val?.(a) || "")}</span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`).join("")}</nav>`;
     return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? "Zurück" : "Einstellungen schließen"}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : "Einstellungen"}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}Rückgängig</button>` : ""}</header>
-      <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${parent ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent)}</button>` : ""}<h2>${esc(page[0])}</h2>` : ""}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${page[2]}</main>` : ""}</div></div>`;
+      <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${parent ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent)}</button>` : ""}<h2>${esc(page[0])}</h2>` : ""}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${dev.scope(a, top, part)}${page[2]}</main>` : ""}</div></div>`;
   }
 
   /* ---- Bedienung; true = erledigt ---- */
@@ -189,7 +191,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; a._show("settings", (a._view.id || "").split("/").slice(0, -1).join("/")); return true;
@@ -204,13 +206,12 @@ export function makeSettings(H) {
       case "scolor": a._save({ accent: H.DEFAULTS.accent, tone: H.DEFAULTS.tone }); return true;
       case "sbool": a._save({ [k]: !a._cfg[k] }); return true;
       case "undo": a._undoLast(); return true;
-      case "sreset": a._ask("Alle Einstellungen des Panels zurücksetzen?", "Zurücksetzen", () => { const { clean, ...all } = H.DEFAULTS; a._save(all); }); return true;
       case "hago": history.pushState(null, "", id); a.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true, detail: { replace: false } })); return true;
     }
     return false;
   }
   function change(a, act, d, value) {
-    if (editor.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value)) return true;
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };
@@ -228,7 +229,7 @@ export function makeSettings(H) {
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click, change, submit, editor };
+  return { view, click, change, submit, editor, file: dev.file };
 }
 
 export const SETTINGS_CSS = `
@@ -241,5 +242,6 @@ export const SETTINGS_CSS = `
 .sr.ch{flex-wrap:wrap;padding-block:12px}.sr.ch .tx{flex:1 1 190px}.sr.ch .seg{flex:0 1 auto;max-width:100%}.sws{gap:12px;padding:6px 3px 4px}
 .radio{display:flex;align-items:center;gap:14px;min-height:52px;width:100%}.radio i{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);flex:none}.radio.on i{border:8px solid var(--acc)}.past{opacity:.55}.spage>.wide{background:var(--card);box-shadow:var(--sh);margin-bottom:22px}
 .abs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border-top:1px solid var(--line)}.abs:first-child{border:0}.abs label{display:grid;gap:4px;font-size:15px;color:var(--mut)}.abs input,.abs select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}.abs .wide{grid-column:1/-1;margin:4px 0 0}
+.scope{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px 0 10px;margin:0 0 16px;border-radius:18px;font-size:14px;font-weight:600;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);--mdc-icon-size:18px}.scope.mine{background:var(--on);color:var(--on-ink);box-shadow:none}.file{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}.spage>.wide.go{background:var(--acc);color:var(--card);margin-bottom:10px}.spage>.wide:disabled{opacity:.5}
 .phone .sbody{display:block;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}.phone .shead{padding:calc(14px + env(safe-area-inset-top)) 16px 10px}.phone .shead h1{font-size:25px;overflow:hidden;text-overflow:ellipsis}.phone .sr{gap:8px;padding-inline:14px}.phone .spage .who .ic{display:none}.phone .spage .sr .rb{width:40px}.phone .snav,.phone .spage{overflow:visible;padding:4px 16px 30px}
 `;
