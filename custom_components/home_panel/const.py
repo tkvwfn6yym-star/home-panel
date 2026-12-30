@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.11.2"
+VERSION = "0.12.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -83,6 +83,9 @@ DEFAULT_CONFIG = {
     "columns_phone": 2,               # Raeume pro Zeile (iPhone)
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
+    "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder
+    "wall_house": 1.4,                # Wandhoehe in Metern: Haus und Grundriss
+    "wall_fit": True,                 # Waende kleiner Raeume im Bild etwas niedriger
     "house_floors": [],               # Etagen im Haus, leer = alle ausser Aussenbereich
     "cam_refresh": 10,                # Kameras: neues Bild alle x Sekunden, 0 = auf Antippen
     "cam_battery": False,             # auch Akku-Kameras automatisch laden

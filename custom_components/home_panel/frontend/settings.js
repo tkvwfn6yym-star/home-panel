@@ -80,6 +80,7 @@ export function makeSettings(H) {
 
     grundriss: (a) => { const on = editor.houseFloors(a).map((f) => f.floor_id);
       return ["Haus und Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", a._m.floors.map((f) => link("mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join("")) +
+        grp("Wandhöhe", editor.wallPart(a) + toggle("Kleine Räume angleichen", "In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken", a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), "Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du beim Einrichten des Raums.") +
         grp("Im Haus zeigen", a._m.floors.map((f) => toggle(f.name, "", on.includes(f.floor_id), `data-act="hfloor" data-id="${esc(f.floor_id)}"`)).join(""), "Möbel, Boden und Wände stellst du unter „Räume und Geräte“ beim jeweiligen Raum ein.")]; },
 
     aussehen: (a) => ["Farben", "", grp("", `<div class="sr col" role="radiogroup" aria-label="Farben">${[["auto", "Nach Sonnenstand", "Tagsüber hell, nachts dunkel"], ["hell", "Immer hell", ""], ["dunkel", "Immer dunkel", ""]].map(([v, t, s]) =>

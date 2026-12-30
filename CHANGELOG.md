@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.12.0 (30.12.2026)
+
+- Neu: Wandhöhe einstellbar, getrennt für Raumbilder und Haus, mit Vorschau (Haus und Grundriss > Wandhöhe). Vorgabe Raumbilder 2,0 m (vorher 2,5 m), Haus 1,4 m (vorher 1,1 m).
+- Neu: Kleine Räume wie ein WC werden im Bild nicht mehr so stark vergrößert, ihre Wände wirken dadurch nicht mehr riesig.
+- Neu: Die Person steht auf einer freien Fläche statt im Möbel und lässt sich beim Einrichten verschieben.
+- Neu: Lampen aus Home Assistant mit einem Tipp als Leuchte einfügen. Fünf weitere Arten: Lichtsäule, Schreibtischlampe, flache Deckenleuchte, Deckenstrahler und beleuchteter Weihnachtsbaum. Einstellbar sind Art, Größe, Höhe, Lichtfarbe und Lampe. Der Schein richtet sich nach der Helligkeit.
+- Neu: Im geöffneten Raum schaltet Antippen einer Leuchte die zugeordnete Lampe.
+- Entfernt: automatische Deckenlampe in den Raumbildern.
+
 ## 0.11.2 (30.12.2026)
 
 - Geändert: Raumgröße, Ausschnitte und Längen (Trennwand, Bücherregal, Lichterkette, LED-Streifen) in Schritten von 0,1 m, mit Tasten, durch Eintippen oder Ziehen. Räume sind von 1 bis 12 m möglich (vorher 1,2 bis 9 m).

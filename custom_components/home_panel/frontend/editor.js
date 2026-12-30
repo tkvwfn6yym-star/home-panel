@@ -46,13 +46,19 @@ export function makeEditor(H, UI) {
     const r = roomBy(a, id); if (!r) return null;
     const l = look(a, id), info = a._info(r), e = esc(id), G = R.geometry(l), ops = R.opsOf(l, info), none = l.wall === "keine";
     const it = typeof a._sel === "number" ? l.items[a._sel] : null, on = none ? -1 : selected(a, "op"), op = ops[on], wn = none ? -1 : selected(a, "wall"), wall = G.walls[wn], shape = R.shapeOf(l);
-    let tools = `<p class="hint">Möbel, Fenster, Tür oder Wand antippen und ziehen.</p>`, extra = "";
+    let tools = `<p class="hint">Möbel, Fenster, Tür, Wand oder Person antippen und ziehen.</p>`, extra = "";
     const paints = Object.entries(R.COLORS).map(([k, n]) => [k, n, `var(--f-${k}-1)`]), walls = Object.entries(R.WALLS).filter(([k]) => k !== "keine").map(([k, n]) => [k, n, `var(--wl-${k})`]);
-    if (it) {
+    if (a._sel === "man0") tools = `<b>Person</b>${l.man ? btn("mreset", "mdi:auto-fix", "Automatisch", `data-id="${e}"`) : ""}<p class="hint">Erscheint, sobald Bewegung oder Präsenz erkannt wird.</p>`;
+    else if (it) {
       tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", "Drehen", `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", "Kopieren", `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}`;
-      extra = swatch("Farbe", "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
+      const lamp = R.LIGHTS.includes(it.t);
+      if (lamp) extra += select("Art", "", "ia-" + id, R.LIGHTS.map((k) => [k, R.ITEMS[k][0]]), it.t, `data-act="eart" data-id="${e}"`);
+      extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
-      if (R.LIGHTS.includes(it.t)) extra += select("Leuchtet mit", "", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
+      if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
+      if (R.hangs(it.t)) extra += measure(e, "h", "Höhe über dem Boden", "Bezogen auf 2,5 m Raumhöhe", R.hangHeight(it), .3, 2.5, "ehang", "ehangm");
+      if (lamp) extra += swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`);
+      if (lamp) extra += select("Leuchtet mit", "Welche Lampe sie im Bild einschaltet", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
     } else if (op) {
       const m = opMeters(op, l), glass = R.OPS[op.t][4] === "glass", C = contactList(a, r);
       if (op.e && !C.some(([i]) => i === op.e)) C.push([op.e, op.e]);
@@ -71,6 +77,7 @@ export function makeEditor(H, UI) {
         swatch("Farbe", "", "wc-" + id, [["", "Wie der Raum", `var(--wl-${l.wall})`, "", "mdi:home-outline"], ...walls], st.own?.c || "", `data-act="wcol" data-id="${e}"`);
     }
     const doors = near(a, r).filter((q) => !ops.some((o) => o.to === q.area_id));
+    const lit = l.items.map((n, i) => [i, n]).filter(([, n]) => R.LIGHTS.includes(n.t)), free = r.of("light").filter((i) => !l.items.some((n) => n.e === i));
     const cat = R.ITEM_GROUPS[a._cat] ? a._cat : "Wohnen", lost = none ? [] : r.of("binary_sensor").filter((i) => !ops.some((o) => o.e === i));
     return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel, fit: [a._phone ? (a._w || 390) - 60 : 720, a._phone ? 330 : 400] })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
       grp("Form und Größe", `<div class="forms" role="radiogroup" aria-label="Raumform">${Object.entries(R.SHAPES).map(([k, n]) => { const cur = (shape?.k || "") === k; return `<button class="${cur ? "on" : ""}" role="radio" aria-checked="${cur}" data-act="shape" data-id="${e}" data-v="${k}">${R.shapeIcon(k, cur ? shape?.r : 0)}${n}</button>`; }).join("")}</div>` +
@@ -84,6 +91,9 @@ export function makeEditor(H, UI) {
         (doors.length ? `<div class="sr col">${text("Tür zu einem anderen Raum", "Mit dem Türsensor des Raums, falls es einen gibt. Danach an die richtige Wand ziehen.")}<div class="cats in wrap2">${doors.map((q) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="door" data-to="${esc(q.area_id)}" data-e="${esc(doorOf(a, q))}">${ico("mdi:plus")}${esc(q.name)}</button>`).join("")}</div></div>` : "") +
         lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), "Sensor ohne Platz im Raumbild")}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}Einfügen</button></div>`).join("") +
         (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text("Automatisch anordnen", "Setzt Fenster, Türen und Heizkörper zurück")}${ico("mdi:auto-fix")}</button>` : ""), "Ziehen verschiebt sie auch an eine andere Wand.")) +
+      grp("Leuchten", (lit.length ? pick("Bearbeiten", "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
+        (free.length ? `<div class="sr col">${text("Lampen aus diesem Raum", "Einfügen und an die richtige Stelle ziehen. Sie leuchten im Bild mit der echten Lampe.")}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
+        `${lit.length || free.length ? "" : "In diesem Raum gibt es in Home Assistant keine Lampe. "}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet Antippen einer Leuchte die zugeordnete Lampe.`) +
       grp("Möbel und Wände im Raum", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
@@ -107,7 +117,7 @@ export function makeEditor(H, UI) {
   function planPage(a, fid) {
     const f = a._m.floors.find((x) => x.floor_id === fid); if (!f) return null;
     const pos = layout(a, fid), s = f.rooms.some((r) => r.area_id === a._sel) ? a._sel : null, l = s && look(a, s);
-    const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480] }, esc);
+    const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover, wallHouse: a._cfg.wall_house } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480] }, esc);
     a._box = pic.box;
     const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.overlaps(pos[r.area_id], pos[q.area_id])));
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
@@ -123,9 +133,11 @@ export function makeEditor(H, UI) {
   /* ---- Tasten ---- */
   function click(a, act, d) {
     const { id, k, v } = d;
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto)|w(set|reset)|shape|sturn|scut|preset|hfloor)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto)|w(set|reset)|shape|sturn|scut|preset|hfloor|mreset|wallh|ehang)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
+    if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
+    if (act === "mreset") { const { man, ...rest } = a._cfg.looks[id] || {}; a._save({ looks: { ...a._cfg.looks, [id]: rest } }); return true; }
     if (act === "preset") { const p = { ...a._cfg.plan }; for (const r of floorRooms(a, id)) delete p[r.area_id]; a._save({ plan: p }); return true; }
     if (act === "ereset") { const x = { ...a._cfg.looks }; delete x[id]; a._sel = null; a._save({ looks: x }); return true; }
     const l = look(a, id), s = a._sel, put = (part) => a._save(withLook(a, id, part));
@@ -157,18 +169,19 @@ export function makeEditor(H, UI) {
         put({ walls: act === "wreset" ? rest : [...rest, { ...st.own, ...R.wallPoint(wq), [k]: v }] }); break;
       }
       case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
+      case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, c: v })); break;
       case "ecopy": if (l.items.length < 60) { put({ items: [...l.items, R.clampItem({ ...l.items[s], x: l.items[s].x + 1, y: l.items[s].y + 1 }, l)] }); a._sel = l.items.length; } break;
       case "edel": a._sel = null; put({ items: l.items.filter((_, i) => i !== s) }); break;
       case "eadd": {
         if (l.items.length >= 60) { a._say("Mehr als 60 Möbel passen nicht in einen Raum"); break; }
-        const it = { t: v, x: 0, y: 0, r: 0 }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
+        const it = { t: v, x: 0, y: 0, r: 0, ...(d.e ? { e: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        const base = R.ONTOP.includes(v) && l.items.find((i) => ["dtable", "desk", "desk2", "night", "dresser", "coffee", "low", "gtable", "counter", "island"].includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
+        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "piano"] : ["dtable", "desk", "desk2", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
-        else if (v !== "pend" && !R.WALLISH.includes(v)) for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
+        else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v)) for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
         put({ items: [...l.items, R.clampItem({ ...it, ...(spot || { x: (l.w - w) / 2, y: (l.d - h) / 2 }) }, l)] }); a._sel = l.items.length;
         show(a);
         break;
@@ -181,12 +194,18 @@ export function makeEditor(H, UI) {
     return true;
   }
   // Nur speichern, was der Nutzer selbst festgelegt hat (Moebel aus der Vorlage bleiben Vorlage)
-  const slim = (a, id, n) => ({ w: n.w, d: n.d, ...(n.shape ? { shape: R.shapeOf(n) } : {}), ...(n.ops ? { ops: n.ops } : {}), ...(n.walls ? { walls: n.walls } : {}), ...(a._cfg.looks[id]?.items ? { items: n.items } : {}) });
+  const slim = (a, id, n) => ({ w: n.w, d: n.d, ...(n.shape ? { shape: R.shapeOf(n) } : {}), ...(n.ops ? { ops: n.ops } : {}), ...(n.walls ? { walls: n.walls } : {}), ...(n.man ? { man: n.man } : {}), ...(a._cfg.looks[id]?.items ? { items: n.items } : {}) });
   const show = (a) => requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".tablet .spage, .phone .sbody")?.scrollTo({ top: 0, behavior: "smooth" })));   // Neues im Bild zeigen
   function change(a, act, d, value) {
+    if (act === "lpick") { a._sel = Number(value); a._queue(); show(a); return true; }
+    if (act === "eart" || act === "esz" || act === "eglow") {      // Art, Groesse und Lichtfarbe einer Leuchte
+      const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
+        const m = { ...i }; if (act === "eart") { m.t = value; delete m.h; delete m.l; delete m.s; delete m.c; } else if (act === "esz") { if (Number(value) === 1) delete m.s; else m.s = Number(value); } else if (value) m.g = value; else delete m.g;
+        return R.clampItem(act === "eart" && R.HUNG.includes(value) && !R.HUNG.includes(i.t) ? { ...m, x: 0, r: 0 } : m, l); }) })); return true;
+    }
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }
     if (act === "ecol" || act === "wset") return click(a, act, { ...d, v: value });
-    const typed = { esm: "esize", scm: "scut", elm: "elong" }[act];      // eingetipptes Mass in Metern
+    const typed = { esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
     if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
     if (act === "om") { sizeOp(a, d.id, d.k, parseFloat(String(value).replace(",", "."))); return true; }
     if (act === "ilight") {                // welche Lampe die Leuchte im Bild einschaltet
@@ -225,6 +244,7 @@ export function makeEditor(H, UI) {
       const l = D.look = look(a, room);
       if (kind === "op") { D.ops = opsNow(a, room, l).map((o) => { const p = R.placeOp(o, l); return { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; }); }
       if (kind === "wall") D.wall = R.geometry(l).walls[id];
+      if (kind === "man") D.man = R.manSpot(l, undefined, false);
       if (kind === "cut") D.grip = R.gripOf(l, id);
     }
     try { a.setPointerCapture(ev.pointerId); } catch { /* aeltere Browser */ }
@@ -246,6 +266,8 @@ export function makeEditor(H, UI) {
       const { look: n, shift } = R.dragWall(D.look, D.wall, R.dm(D.wall.ax === "x" ? mx : my)), at = D.old.plan[D.room];
       part = withLook({ _cfg: D.old }, D.room, slim({ _cfg: D.old }, D.room, n));
       if (at && (shift[0] || shift[1])) part.plan = { ...D.old.plan, [D.room]: [at[0] + shift[0], at[1] + shift[1]] };
+    } else if (D.kind === "man") {         // bleibt im Raum, darf aber ueberall stehen
+      part = withLook({ _cfg: D.old }, D.room, { man: R.manSpot({ ...D.look, man: [R.dm(D.man[0] + mx), R.dm(D.man[1] + my)] }) });
     } else if (D.kind === "cut") {
       const n = { ...D.look, shape: R.dragCut(D.look, D.grip[0] + mx, D.grip[1] + my, D.id) }; n.shape = R.shapeOf(n);
       part = withLook({ _cfg: D.old }, D.room, { shape: n.shape, ...(D.old.looks[D.room]?.items ? { items: D.look.items.map((i) => R.clampItem(i, n)) } : {}) });
@@ -270,7 +292,15 @@ export function makeEditor(H, UI) {
     }
     a._queue();
   }
-  return { roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
+  // Wandhoehe mit Beispiel: ein eingerichteter Raum und die erste Etage des Hauses
+  function wallPart(a) {
+    const c = a._cfg, vis = a._m.visible.filter((r) => look(a, r.area_id).wall !== "keine"), r = vis.find((q) => c.looks[q.area_id]?.items) || vis[0], f = houseFloors(a)[0];
+    const row = (k, n, sub) => measure("", k, n, sub, c[k], .5, 3, "wallh", "wallm");
+    const quiet = (q) => ({ ...a._info(q), motion: null, robot: false });
+    return `<div class="duo"><figure>${r ? R.roomPicture("wandprobe", look(a, r.area_id), quiet(r)) : ""}<figcaption>${esc(r?.name || "")}</figcaption></figure><figure>${f ? R.floorPicture(f.rooms.map((q) => ({ id: q.area_id, name: "", note: "", look: look(a, q.area_id), info: quiet(q) })), layout(a, f.floor_id), {}, esc).svg.replace(/data-act="room"|role="button"|tabindex="0"/g, "") : ""}<figcaption>${esc(f?.name || "")}</figcaption></figure></div>` +
+      row("wall_room", "Raumbilder", "Kacheln und geöffneter Raum") + row("wall_house", "Haus und Grundriss", "Niedrige Wände zeigen mehr vom Raum dahinter");
+  }
+  return { wallPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
 }
 
 export const EDITOR_CSS = `
@@ -279,6 +309,7 @@ export const EDITOR_CSS = `
 .more{border-top:1px solid var(--line)}.cats.in{padding:0}.cats.wrap2{flex-wrap:wrap;overflow:visible}.cats .opt{display:inline-flex;align-items:center;gap:6px}.chip.soft{background:var(--bg2);box-shadow:none}.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;padding:14px}.forms button{display:grid;justify-items:center;gap:6px;padding:10px 6px;border-radius:16px;font-size:14px;font-weight:600;color:var(--ink)}.forms svg{height:40px;color:var(--mut)}.forms .on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}.forms .on svg{color:var(--acc)}
 .picked{stroke:var(--acc);stroke-width:2.4;stroke-linejoin:round;fill-opacity:0}.picked.bad{stroke:#c23b22}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:69px}.tools b{margin-inline-end:6px}.tools .hint{margin:0}.tools .chip{background:var(--bg2);box-shadow:none}.cols{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;padding:4px 2px}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;scrollbar-width:none}.cats .opt{flex:none}.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:8px 16px 16px}.picks button{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:16px;background:var(--bg);text-align:center;font-size:14px;font-weight:600;line-height:1.2;grid-template-rows:56px auto;hyphens:auto;overflow-wrap:break-word}.picks span{max-width:100%}.spage>.warn{margin:-8px 6px 18px}.picks svg{height:56px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg2)}.duo figure{margin:0;display:grid;grid-template-rows:200px auto;justify-items:center;gap:6px;min-width:0}.duo svg{width:100%;height:200px;pointer-events:none}.duo figcaption{font-size:14px;color:var(--mut)}.phone .duo figure{grid-template-rows:130px auto}.phone .duo svg{height:130px}
 .house{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}.house.flat{flex-direction:row}.hf{flex:1 1 0;min-height:0;min-width:0;position:relative;display:flex}.hf>button{position:absolute;left:4px;top:4px;z-index:1}.hf svg{height:100%;width:100%}.hr{cursor:pointer;outline:none}.hr:focus-visible .plank{stroke:var(--acc);stroke-width:2}
 .lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.nt{font-weight:600;font-size:.88em;fill:var(--mut)}.nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{position:static;margin-bottom:4px}.phone .stage svg{height:auto;max-height:46vh}
 .tiny{gap:10px!important}.phone .tiny .btns{display:flex;left:6px;right:6px;top:6px;justify-content:center}.phone .tiny .lamp{width:42px;height:42px}.phone .tiny .open{padding:52px 9px 10px}.phone .tiny .cap{display:block}.phone .tiny .cap b{display:block;font-size:14px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .temp{position:static}.phone .tiny .tile svg{height:84px;min-height:0;margin-top:4px}.tablet .tiny .cap{display:block}.tablet .tiny .cap b{display:block;font-size:15px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .sub{font-size:13px}.phone .hf svg{height:auto}

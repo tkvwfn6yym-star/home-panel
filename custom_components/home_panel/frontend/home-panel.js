@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.2";
-import * as R from "./raum.js?v=0.11.2";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.2";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.11.2";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.2";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.2";
-import { makeDevices, deviceId } from "./geraete.js?v=0.11.2";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.2";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.12.0";
+import * as R from "./raum.js?v=0.12.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.12.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.12.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.12.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.12.0";
+import { makeDevices, deviceId } from "./geraete.js?v=0.12.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.12.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -37,6 +37,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
   // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
   cam_refresh: 10, cam_battery: false,     // Kameras: neues Bild alle x Sekunden (0 = nur auf Antippen)
   clean_motion: "raum", clean_motion_min: 2, clean_motion_before: true,
@@ -476,8 +477,11 @@ class HomePanelApp extends HTMLElement {
     const heat = room.loud("climate").filter((i) => !this._dead(i));
     // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
-    return { contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? S[i]?.attributes.rgb_color || [255, 190, 96] : null), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
-      motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id), lamp: lights.some((i) => !this._dead(i)), lit: on.length > 0, on,
+    return { wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
+      canTap: (i) => (S[i] && !this._dead(i) && !this._cfg.locked_entities.includes(i) ? esc(`${S[i].attributes.friendly_name || i} ${this._isOn(i) ? "ausschalten" : "einschalten"}`) : ""), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
+      motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id),
+      lamp: lights.some((i) => !this._dead(i)),        // gibt es etwas zu schalten? (Schnelltaste auf der Kachel)
+      lit: on.length > 0, on,
       color: lead || [255, 190, 96],
       level: on.length ? Math.max(...on.map((i) => (S[i].attributes.brightness ?? 255) / 255)) : 0,
       cover: covers.length ? covers.reduce((a, b) => a + b, 0) / covers.length : null,
@@ -747,7 +751,7 @@ class HomePanelApp extends HTMLElement {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of this._detailShow(r.area_id)) {
-      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info)}</div>`); continue; }
+      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`); continue; }
       if (k === "clean") { secs.push(clean); continue; }
       let ids = k === "sensor" ? Object.keys(this._cfg.sensors).filter((i) => S[i] && this._areaOf(i) === r.area_id) : r.of(k);
       // Lautsprecher nur zeigen, wenn etwas laeuft (vermeidet doppelte Eintraege

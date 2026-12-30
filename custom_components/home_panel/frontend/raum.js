@@ -77,11 +77,16 @@ export const ITEMS = {
   cube: ["Leuchtwürfel", 1.3, 1.3, "white", [[0, 0, 0, 1.3, 1.3, 1.3, "!"]]],
   candle: ["Kerzen", 1, .8, "white", [[0, .3, 0, .3, .3, .75, "*"], [.1, .4, .75, .1, .1, .2, "!"], [.6, 0, 0, .3, .3, .5, "*"], [.7, .1, .5, .1, .1, .2, "!"], [.6, .5, 0, .3, .3, .3, "*"], [.7, .6, .3, .1, .1, .2, "!"]]],
   lantern: ["Laterne", .9, .9, "white", [[0, 0, 0, .9, .9, .14, "dark"], [.1, .1, .14, .7, .7, .95, "!"], [0, 0, 1.09, .9, .9, .14, "dark"], [.3, .3, 1.23, .3, .3, .14, "dark"]]],
+  ceil: ["Deckenleuchte flach", 2, 2, "white", [[0, 0, 4.75, 2, 2, .2, "!"]]],
+  spot: ["Deckenstrahler", 3, .5, "dark", [[0, .15, 4.85, 3, .2, .1, "dark"], [.1, 0, 4.4, .5, .5, .45, "!"], [1.25, 0, 4.4, .5, .5, .45, "!"], [2.4, 0, 4.4, .5, .5, .45, "!"]]],
+  dlamp: ["Schreibtischlampe", 1.4, .7, "soft", [[0, .1, 0, .5, .5, .1, "dark"], [.2, .3, .1, .1, .1, 1.1, "dark"], [.2, .3, 1.2, .8, .1, .1, "dark"], [.85, .1, .9, .5, .5, .3, "!"]]],
+  tube: ["Lichtsäule", .7, .7, "white", [[0, 0, 0, .7, .7, .15, "dark"], [.1, .1, .15, .5, .5, 3.9, "!"]]],
   books: ["Bücherregal", 1.4, 4, "wood", bookshelf],
   plant: ["Pflanze", 1.4, 1.4, "rust", [[.1, .1, 0, 1.2, 1.2, 1, "*"], [0, 0, 1, 1.4, 1.4, 1.2, "plant"]]],
   toys: ["Spielzeugkiste", 1.6, 1.6, "rust", [[0, 0, 0, 1.6, 1.6, .9, "*"]]],
   piano: ["Klavier", 5, 1.8, "dark", [[0, 0, 0, 5, .9, 3.2, "*"], [0, .9, 1.4, 5, .9, .4, "*"], [.3, 1, 1.8, 4.4, .6, .06, "white"]]],
-  xmas: ["Weihnachtsbaum", 2.4, 2.4, "plant", [[1, 1, 0, .4, .4, .6, "wood"], [0, 0, .6, 2.4, 2.4, 1.1, "*"], [.4, .4, 1.7, 1.6, 1.6, 1.1, "*"], [.8, .8, 2.8, .8, .8, 1, "*"]]],
+  xmas: ["Weihnachtsbaum", 2.4, 2.4, "plant", [[1, 1, 0, .4, .4, .6, "wood"], [0, 0, .6, 2.4, 2.4, 1.1, "*"], [.4, .4, 1.7, 1.6, 1.6, 1.1, "*"], [.8, .8, 2.8, .8, .8, 1, "*"],
+    [2.4, .3, .8, .1, .16, .16, "!"], [2.4, 1.5, 1.2, .1, .16, .16, "!"], [.4, 2.4, 1.2, .16, .1, .16, "!"], [1.6, 2.4, .8, .16, .1, .16, "!"], [2, .8, 1.9, .1, .16, .16, "!"], [2, 1.6, 2.3, .1, .16, .16, "!"], [.8, 2, 2.3, .16, .1, .16, "!"], [1.5, 2, 1.9, .16, .1, .16, "!"], [1.05, 1.05, 3.8, .3, .3, .3, "!"]]],
   server: ["Netzwerkschrank", 3.05, 3, "dark", [[0, 0, 0, 3, 3, 4.2, "*"], [3, .4, .8, .05, 2.2, .3, "blue"], [3, .4, 1.8, .05, 2.2, .3, "blue"]]],
   fuse: ["Sicherungskasten", .5, 2.4, "white", [[0, 0, 1.2, .5, 2.4, 3, "*"]]],
   crate: ["Kiste", 2.8, 1.4, "wood", [[0, 0, 0, 2.8, 1.4, 2.4, "*"]]],
@@ -99,9 +104,17 @@ export const ITEMS = {
 };
 export const LONG = ["part", "half", "books", "fairy", "strip"];      // Moebel mit einstellbarer Laenge
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
-export const LIGHTS = ["lamp", "tlamp", "pend", "wlamp", "fairy", "strip", "cube", "candle", "lantern"];
+export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "ceil", "spot", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
+export const CEILING = ["pend", "ceil", "spot"];                      // haengen von der Decke
+export const ALOFT = ["ceil", "spot"];                                // direkt unter der Decke, im Bild ueber allem
+// Feste Lichtfarben; ohne Angabe leuchtet die Leuchte wie die Lampe in Home Assistant
+export const GLOWS = { warm: ["Warmweiß", [255, 180, 90]], neutral: ["Neutralweiß", [255, 226, 180]], kalt: ["Kaltweiß", [205, 226, 255]], rot: ["Rot", [255, 70, 60]], orange: ["Orange", [255, 130, 30]], gruen: ["Grün", [80, 220, 110]], tuerkis: ["Türkis", [60, 215, 215]], blau: ["Blau", [70, 120, 255]], violett: ["Violett", [165, 85, 255]], pink: ["Pink", [255, 90, 180]] };
+/* Zu einer echten Lampe die passende Leuchte vorschlagen, nach Name und Symbol */
+const GUESS = [[/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|led|ambi|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk-lamp/, "dlamp"], [/steh|floor-lamp/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|chandelier/, "pend"],
+  [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
+export const guessLight = (name, icon) => (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, "lamp"])[1];
 export const HUNG = ["wlamp", "fairy", "strip"];                      // haengen an der Wand
-export const ONTOP = ["tlamp", "candle", "pend"];                     // stehen auf Moebeln oder haengen darueber
+export const ONTOP = ["tlamp", "dlamp", "candle", "pend"];                     // stehen auf Moebeln oder haengen darueber
 const boxesOf = (t, D = ITEMS[t][2]) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D) : ITEMS[t][4];
 export const ITEM_GROUPS = {
   "Wände im Raum": ["part", "half", "pillar"],
@@ -161,7 +174,12 @@ export function lookOf(room, own) {
   const l = { ...templateLook(test(room.name) || test(room.icon) || "plain"), ...own };
   return { ...l, items: l.items.filter((i) => ITEMS[i.t]) };
 }
-const dimsOf = (i) => [ITEMS[i.t][1], LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2]];
+const scaleOf = (i) => (LIGHTS.includes(i.t) && !LONG.includes(i.t) ? i.s || 1 : 1);                 // Groesse einer Leuchte
+const dimsOf = (i) => [ITEMS[i.t][1] * scaleOf(i), LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2] * scaleOf(i)];
+// Leuchten an Wand und Decke: Unterkante in Metern (it.h) oder die Vorgabe der Art
+export const hangs = (t) => HUNG.includes(t) || CEILING.includes(t);
+const baseZ = (t) => Math.min(...boxesOf(t).map((b) => b[2]));
+export const hangHeight = (i) => i.h ?? Math.round(baseZ(i.t) * ROOM_H / WALL * 10) / 10;
 export const sizeOf = (i) => { const [w, d] = dimsOf(i); return i.r % 2 ? [d, w] : [w, d]; };
 
 /* ---------- Raumform --------------------------------------------------------
@@ -253,14 +271,15 @@ export function backToFront(list) {
   }
   return out;
 }
-function itemBoxes(it, cap = 99) {        // cap = groesste Hoehe von Waenden (Hausansicht)
-  const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), low = cap < 9;
+function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
+  const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
   const list = boxesOf(it.t, D).map(([x, y, z, w, d, h, c]) => {
     if (wall && LONG.includes(it.t)) d = D;
     if (wall) h = Math.min(h, cap);
-    if (low && HUNG.includes(it.t)) z *= .4;                 // Waende sind im Haus niedriger
+    if (k !== 1) { x *= k; y *= k; w *= k; d *= k; h *= k; z = hung ? bz + (z - bz) * k : z * k; }
+    if (hung) z = (z + (it.h == null ? 0 : it.h * WALL / ROOM_H - bz)) * rise;      // haengt immer im selben Verhaeltnis zur Wand
+    if (low && (it.t === "lamp" || it.t === "tube")) { z *= .75; h *= .75; }
     if (low && it.t === "books") { z *= .72; h *= .72; }     // sonst verdeckt es die Raeume dahinter
-    if (low && it.t === "pend") { z *= .66; h *= .66; }
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
     return { x: b[0] + it.x, y: b[1] + it.y, z: z + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" ? main : c, glow: c === "!" };
@@ -276,8 +295,8 @@ function solidOrder(list) {
 }
 // light = Farbe [r,g,b], wenn die Leuchte brennt. Der Schirm wird hell und bekommt einen Schein.
 const tint = (rgb, k) => `rgb(${rgb.map((v) => Math.round(v + (255 - v) * k)).join(",")})`;
-function itemSvg(P, it, cap, light) {
-  const list = itemBoxes(it, cap), mid = (b) => P(b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2).map((n) => n.toFixed(1)), hid = light && "halo" + light.join("_"); let g = "", halo = "";
+function itemSvg(P, it, cap, light, low) {
+  const list = itemBoxes(it, cap, low), mid = (b) => P(b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2).map((n) => n.toFixed(1)), lv = light?.level ?? 1, hid = light && "halo" + light.join("_") + "_" + Math.round(lv * 10); let g = "", halo = "";
   if (it.t === "fairy") { const p = list.map((b) => mid(b).join(" ")).join(" "); g += `<polyline points="${p}" class="wire"/><polyline points="${p}" class="hit"/>`; }
   for (const b of list) {
     if (!b.glow || !light) { g += boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c]); continue; }
@@ -285,9 +304,9 @@ function itemSvg(P, it, cap, light) {
     g += poly([f(x, y + d, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .55)) + poly([f(x + w, y, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x + w, y, z + h)], tint(light, .35)) +
       poly([f(x, y, z + h), f(x + w, y, z + h), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .75));
     if (it.t === "strip") halo += `<polyline points="${pts(w > d ? [f(x, y, z), f(x + w, y, z)] : [f(x, y, z), f(x, y + d, z)])}" class="beam" style="stroke:${tint(light, .2)}"/>`;
-    else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" ? 7 : Math.max(9, Math.max(w, h) * S * 2)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
+    else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" || it.t === "xmas" ? 7 : Math.max(9, Math.max(w, h) * S * 2)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
   }
-  if (halo && it.t !== "strip") halo = `<radialGradient id="${hid}"><stop offset=".15" stop-color="${tint(light, .2)}" stop-opacity=".75"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
+  if (halo && it.t !== "strip") halo = `<radialGradient id="${hid}"><stop offset=".15" stop-color="${tint(light, .2)}" stop-opacity="${(.3 + .5 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
   return halo + g;
 }
 
@@ -351,10 +370,46 @@ export function opsOf(l, info) {
  * Boeden zuerst, danach Waende, Moebel, Personen und Roboter gemeinsam von hinten
  * nach vorn. So stimmt die Reihenfolge auch bei Ecken und verschachtelten Raeumen.
  * o: { ox, oy, low = Hausansicht, edit, sel }                                      */
+/* Wandhoehe in Einheiten. Einstellbar in Metern, getrennt fuer Raumbilder und Haus. Kleine
+ * Raeume werden auf den Kacheln staerker vergroessert; damit ihre Waende dort nicht riesig
+ * wirken, sind sie im Bild auf Wunsch etwas niedriger (info.fit). */
+const ZOOM = 15;                       // kleinere Raeume (w + d) werden im Bild nicht weiter vergroessert
+function wallUnits(l, info, low) {
+  if (low) return (info.wallHouse ?? 1.4) / VUNIT;
+  return (info.wallRoom ?? 2) / VUNIT * (info.fit === false ? 1 : Math.max(.62, Math.min(1, Math.max(ZOOM, l.w + l.d) / 20)));
+}
+/* Platz fuer die Person: eigene Stelle (l.man) oder der beste freie Fleck. Gut ist frei von
+ * Moebeln, nicht von hohen Moebeln oder Waenden verdeckt und nahe der Raummitte. */
+const SPOTS = new Map(), MAN = .65;    // halbe Breite der Standflaeche
+export function manSpot(l, H = WALL, low = false) {
+  if (l.man) { const c = clampItem({ t: "cube", r: 0, x: l.man[0] - MAN, y: l.man[1] - MAN }, l); return [c.x + MAN, c.y + MAN]; }
+  const key = JSON.stringify([l.w, l.d, shapeOf(l), l.items, l.wall, H, low]); if (SPOTS.has(key)) return SPOTS.get(key);
+  const G = geometry(l), B = G.big, cx = B.x + B.w / 2, cy = B.y + B.d / 2, tall = (i) => Math.max(...boxesOf(i.t).map((b) => b[2] + b[5]));
+  const T = l.items.map((i) => clampItem(i, l)).filter((i) => !HUNG.includes(i.t) && !ONTOP.includes(i.t) && !ALOFT.includes(i.t) && tall(i) > .1).map((i) => { const [w, d] = sizeOf(i); return { x: i.x, y: i.y, w, d, h: tall(i) }; });
+  let best = [cx, cy], low0 = 1e9;
+  for (const r of G.rects) for (let x = r.x + .9; x <= r.x + r.w - .9 + .01; x += .5) for (let y = r.y + .9; y <= r.y + r.d - .9 + .01; y += .5) {
+    let s = Math.hypot(x - cx, y - cy) * .35 + (r === B ? 0 : 1);
+    for (const i of T) {
+      const ox = Math.min(x + MAN, i.x + i.w) - Math.max(x - MAN, i.x), oy = Math.min(y + MAN, i.y + i.d) - Math.max(y - MAN, i.y);
+      if (ox > 0 && oy > 0) s += 30 + ox * oy * 20;                                  // steht im Moebel
+      // Moebel davor verdeckt die Person: gleiche Bildspalte, naeher am Betrachter
+      const left = i.x - i.y - i.d, right = i.x + i.w - i.y, near = Math.min(i.x + i.w - x, i.y + i.d - y);
+      const gap = (x + y - i.x - i.w / 2 - i.y - i.d / 2) / 2;                          // Moebel dahinter moeglichst nicht verdecken
+      if (near <= 0 && gap < 4 && x - y + 1 > left && x - y - 1 < right) s += (4 - Math.max(0, gap)) * .5;
+      if (near > 0 && i.x + i.y + i.w + i.d > x + y + 1 && x - y + 1 > left && x - y - 1 < right) s += Math.max(0, i.h - Math.max(0, (i.x + i.w / 2 + i.y + i.d / 2 - x - y) / 2)) * 2.5;
+    }
+    if (low) {                         // im Haus: neben dem Namen stehen und nicht hinter der Wand des Nachbarraums
+      if (Math.abs(x - y - cx + cy) < 4 && x + y - cx - cy > -1.5 && x + y - cx - cy < 8) s += 5;
+      s += Math.max(0, H + .5 - (l.w - x)) + Math.max(0, H + .5 - (l.d - y));
+    }
+    if (s < low0) { low0 = s; best = [x, y]; }
+  }
+  if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
+}
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
-  const seg = (n) => Math.max(2, Math.round(n / 1.7)), H = low ? 2.2 : WALL, ox = o.ox || 0, oy = o.oy || 0;
+  const seg = (n) => Math.max(2, Math.round(n / 1.7)), H = wallUnits(l, info, low), ox = o.ox || 0, oy = o.oy || 0;
   const line = (q, t, z, dep = 0) => q.ax === "x" ? P(q.c + dep, t, z) : P(t, q.c + dep, z);       // Punkt an der Wand; dep = in den Raum hinein
   let edge = "", ground = "";
   for (const q of G.walls) if (!q.back) {        // Kante in der Farbe des Bodens, abgedunkelt
@@ -374,7 +429,7 @@ function roomParts(l, info, o) {
   // Heizkoerper: flacher Kasten mit Rippen; orange, solange die Heizung laeuft
   const radiator = ({ op, n, q, a, b }) => {
     if (low) return "";
-    const { lo, hi } = opHeight(op), inn = q.back ? 1 : -1, at = (t, z, dep = .34) => line(q, t, z, dep * inn), own = COLORS[op.c] ? op.c : "white", col = (k) => info.heat ? "var(--heat)" : `var(--f-${own}-${k})`;
+    const size = opHeight(op), k = Math.min(1, H / 3.2), lo = size.lo * k, hi = size.hi * k, inn = q.back ? 1 : -1, at = (t, z, dep = .34) => line(q, t, z, dep * inn), own = COLORS[op.c] ? op.c : "white", col = (k) => info.heat ? "var(--heat)" : `var(--f-${own}-${k})`;
     const front = [at(a, lo), at(b, lo), at(b, hi), at(a, hi)], ribs = Math.max(3, Math.round((b - a) / .42)); let g = "";
     g += poly([at(b, lo, 0), at(b, lo), at(b, hi), at(b, hi, 0)], col(3), ' class="radl"') + (info.heat ? poly([at(b, lo, 0), at(b, lo), at(b, hi), at(b, hi, 0)], "#0003") : "");
     g += poly(front, col(2), ' class="radl"') + poly([at(a, hi, 0), at(b, hi, 0), at(b, hi), at(a, hi)], col(1), ' class="radl"') + (info.heat ? poly([at(a, hi, 0), at(b, hi, 0), at(b, hi), at(a, hi)], "#fff5") : "");
@@ -385,7 +440,7 @@ function roomParts(l, info, o) {
   const labels = [];                   // Namen der Raeume hinter den Tueren, nur beim Einrichten
   const opening = ({ op, n, q, a, b }) => {
     if (op.t === "rad") return radiator({ op, n, q, a, b });
-    if (o.edit && op.to && info.nameOf?.(op.to)) labels.push([info.nameOf(op.to), line(q, (a + b) / 2, opHeight(op).hi + .35)]);
+    if (o.edit && op.to && info.nameOf?.(op.to)) labels.push([info.nameOf(op.to), line(q, (a + b) / 2, opHeight(op).hi * H / WALL + .35)]);
     const fill = OPS[op.t][4], size = opHeight(op), open = !!(op.e && info.isOpen?.(op.e)), inn = q.back ? 1 : -1, W = b - a;
     const lo = size.lo * H / WALL, hi = size.hi * H / WALL, at = (t, z, dep = 0) => line(q, t, z, dep * inn);
     const quad = (t1, t2, z1, z2, c, x = ' class="frame"') => poly([at(t1, z1), at(t2, z1), at(t2, z2), at(t1, z2)], c, x);
@@ -423,14 +478,21 @@ function roomParts(l, info, o) {
   /* Moebel: flache Teppiche gehoeren zum Boden, Wandleuchten zur Wand,
    * Tischlampen und Haengeleuchten zu dem Moebel, auf oder ueber dem sie sind */
   const placed = l.items.map((it) => clampItem(it, l)), hosts = [];
-  const lightOf = (it) => !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? info.color : null;
+  const lightOf = (it) => {            // brennt die Leuchte, und in welcher Farbe?
+    const c = !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? Object.assign([...info.color], { level: info.level }) : null;
+    return c && GLOWS[it.g] ? Object.assign([...GLOWS[it.g][1]], { level: c.level }) : c;
+  };
+  let over = "";                       // Leuchten unter der Decke zuletzt zeichnen
   const draw = (n, c) => {
-    const [iw, id] = sizeOf(c), z = c.z || (HUNG.includes(c.t) ? itemBoxes(c, low ? 2.2 : 99)[0].z : 0), g = itemSvg(P, c, low ? 2.2 : 99, lightOf(c));
+    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), g = itemSvg(P, c, H, lightOf(c), low);
+    // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
+    if (o.tap && LIGHTS.includes(c.t) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
   };
   placed.forEach((c, n) => {
     if (ONTOP.includes(c.t)) return;
     const [iw, id] = sizeOf(c), g = draw(n, c);
+    if (ALOFT.includes(c.t)) { over += g; return; }
     if (HUNG.includes(c.t)) {          // an der hinteren Wand: gleich mit der Wand zeichnen
       const wall = parts.find((p) => c.r % 2 ? !p.d && Math.abs(p.y - oy - c.y) < .1 && c.x < p.x - ox + p.w && c.x + iw > p.x - ox : !p.w && Math.abs(p.x - ox - c.x) < .1 && c.y < p.y - oy + p.d && c.y + id > p.y - oy);
       if (wall) { wall.svg += g; return; }
@@ -444,20 +506,23 @@ function roomParts(l, info, o) {
     const under = hosts.filter(({ c: q }) => { const [w2, d2] = sizeOf(q); return mx > q.x && mx < q.x + w2 && my > q.y && my < q.y + d2; }).pop();
     if (!under) { part(c.x, c.y, iw, id, draw(n, c)); return; }
     // Hoehe der Flaeche unter der Mitte; schmale Teile wie ein Bildschirm zaehlen nicht
-    const top = c.t === "pend" ? 0 : Math.max(0, ...itemBoxes(under.c, low ? 2.2 : 99).filter((b) => b.w > .5 && b.d > .5 && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.d).map((b) => b.z + b.h));
+    const top = c.t === "pend" ? 0 : Math.max(0, ...itemBoxes(under.c, H, low).filter((b) => b.w > .5 && b.d > .5 && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.d).map((b) => b.z + b.h));
     under.p.svg += draw(n, { ...c, z: top });
   });
   const B = G.big;
-  if (info.motion && !o.edit) {        // Person, wenn Bewegung oder Praesenz erkannt ist
-    const mx = low ? Math.max(B.x + 1.2, B.x + B.w - 3.4) : B.x + B.w * .83, my = low ? B.y + B.d * .36 : B.y + B.d * .56, [px, py] = P(mx, my).map((n) => +n.toFixed(1));
-    part(mx - .6, my - .6, 1.2, 1.2, `<g class="man"><ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/></g>`);
+  // Person, wenn Bewegung oder Praesenz erkannt ist; beim Einrichten immer, damit man sie verschieben kann
+  if (!out || info.motion) if (info.motion || (o.edit && info.motion != null)) {
+    const [mx, my] = manSpot(l, H, low), [px, py] = P(mx, my).map((n) => +n.toFixed(1));
+    const man = `<ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/>`;
+    part(mx - .6, my - .6, 1.2, 1.2, o.edit ? `<g class="mv" data-drag="man" data-id="0">${man}<ellipse cx="${px}" cy="${py}" rx="11" ry="6" fill="transparent"${o.sel === "man0" ? ' class="picked"' : ""}/></g>` : `<g class="man">${man}</g>`);
   }
   if (info.robot && !o.edit) {         // Saugroboter: der Weg bleibt im Raum, im Haus auch frei von den Waenden davor
     const rim = low ? 3.2 : 1.7, x0 = B.x + Math.max(1.4, B.w - (low ? 3.4 : 2.6)), y1 = Math.max(1.4, B.d - rim), way = Math.max(0, Math.min(3.4, y1 - 1.4)), y0 = B.y + y1 - way;
     const [rx, ry] = P(x0, y0, .1).map((n) => +n.toFixed(1));
     part(x0 - .8, y0 - .8, 1.6, way + 1.6, `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`);
   }
-  return { edge, ground, parts, labels };
+  if (over && low) part(l.w * .4, l.d * .4, .1, .1, over);
+  return { edge, ground, parts, labels, over: low ? "" : over };
 }
 
 // Reihenfolge merken: sie haengt nur von der Lage ab, nicht von Licht oder Bewegung
@@ -469,17 +534,16 @@ function sorted(parts) {
 }
 
 export function roomPicture(areaId, l, info, o = {}) {
-  const out = l.wall === "keine", top = out ? (o.edit ? 40 : 20) : 54, { w, d } = l, P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
-  const { edge, ground, parts, labels } = roomParts(l, info, o);
-  let glow = "", defs = "", lamp = "";
+  const out = l.wall === "keine", { w, d } = l, H = wallUnits(l, info, false), P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
+  const { edge, ground, parts, labels, over } = roomParts(l, info, o);
+  // Oberkante des Bildes: Wand und hohe Moebel muessen hineinpassen
+  const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t).map((b) => b[2] + b[5])) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
+  const top = Math.ceil(Math.max(out ? (o.edit ? 40 : 20) : H * S + 8, ...high.map((n) => n + 6)));
+  let glow = "", defs = "";
   if (info.lit) {                      // Lichtschein in der echten Lampenfarbe
     const c = info.color.join(","), [cx, cy] = P(B.x + B.w / 2, B.y + B.d / 2), k = (B.w + B.d) / 20;
     defs = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(${c})" stop-opacity=".4"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient></defs>`;
     glow = `<ellipse cx="${cx.toFixed(1)}" cy="${(cy - (out ? 0 : 9)).toFixed(1)}" rx="${(74 * k).toFixed(1)}" ry="${((out ? 40 : 58) * k).toFixed(1)}" fill="url(#${id})" opacity="${(.35 + .6 * info.level).toFixed(2)}" class="glow"/>`;
-  }
-  if (info.lamp && !out && !o.edit && !l.items.some((i) => i.t === "pend")) {     // eigene Haengeleuchte ersetzt die Deckenlampe
-    const [lx, ly] = P(B.x + B.w * .54, B.y + B.d * .54, 6.2);
-    lamp = `<line x1="${lx.toFixed(1)}" y1="${(ly - 13).toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" class="cord"/><path d="M${(lx - 8).toFixed(1)} ${(ly + 6).toFixed(1)}q8 -15 16 0z" style="fill:${info.lit ? `rgb(${info.color.join(",")})` : "var(--f-white-2)"}" class="shade"/>`;
   }
   // Der Lichtschein liegt ueber Boden und Waenden, aber unter den Moebeln
   const list = sorted(parts), flat = list.filter((p) => !p.w || !p.d), solid = list.filter((p) => p.w && p.d), simple = !shapeOf(l) && !geometry(l).walls.some((q) => !q.back && (wallStyle(l, q).h !== "keine" || flat.length > 2));
@@ -489,7 +553,8 @@ export function roomPicture(areaId, l, info, o = {}) {
   const names = labels.map(([t, [x, y]]) => `<text class="lbl" style="--ls:${fs.toFixed(1)}px" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t.replace(/[&<>]/g, "")}</text>`).join("");
   let grip = "";
   if (o.edit && shapeOf(l)) for (const i of shapeOf(l).k === "f" ? [0, 1] : [0]) { const [gx, gy] = P(...gripOf(l, i)); grip += `<g class="mv" data-drag="cut" data-id="${i}"><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="11" fill="transparent"/><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="4.5" class="grip"/></g>`; }
-  return `<svg viewBox="${(-d * .866 * S - 8).toFixed(1)} ${-top} ${((w + d) * .866 * S + 16).toFixed(1)} ${((w + d) * .5 * S + top + 10).toFixed(1)}"${o.edit ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${lamp}${names}${grip}</svg>`;
+  const more = o.edit ? 0 : Math.max(0, ZOOM - w - d), px = more * .433 * S, py = more * .25 * S;      // gleichmaessiger Rand um kleine Raeume
+  return `<svg viewBox="${(-d * .866 * S - 8 - px).toFixed(1)} ${(-top - py).toFixed(1)} ${((w + d) * .866 * S + 16 + px * 2).toFixed(1)} ${((w + d) * .5 * S + top + 10 + py * 2).toFixed(1)}"${o.edit || o.tap ? "" : ' aria-hidden="true"'}>${defs}${edge}${ground}${body}${over}${names}${grip}</svg>`;
 }
 // Anfasser an der inneren Ecke des Ausschnitts; dragCut rechnet eine neue Lage zurueck
 export function gripOf(l, n = 0) { const [x, y, w, d] = cutsOf(l)[n]; return [x > 0 ? x : x + w, y > 0 ? y : y + d]; }
@@ -509,6 +574,7 @@ export function dragWall(l, q, delta) {
     const size = Math.max(MIN, Math.min(MAX, dm(full + (q.c > .02 ? delta : -delta)))), by = size - full, n = { ...l, [key]: size };
     n.ops = move(l.ops, by, !!q.c); n.walls = move(l.walls, by, !!q.c);
     n.items = (q.c ? l.items : l.items.map((i) => ({ ...i, [ax]: i[ax] + by }))).map((i) => clampItem(i, n));
+    if (l.man && q.c < .02) n.man = x ? [l.man[0] + by, l.man[1]] : [l.man[0], l.man[1] + by];
     return { look: n, shift: q.c ? [0, 0] : x ? [-by, 0] : [0, -by] };
   }
   // Flur-Form: zu welchem der beiden Ausschnitte gehoert die Wand?
@@ -527,7 +593,7 @@ export function shapeIcon(k, r = 0) {  // kleine Draufsicht fuer die Auswahl
 export function hallFromL(l) {
   const q = shapeOf(l), aw = Math.min(11, MAX - l.w), ad = Math.min(6, MAX - l.d); if (q?.k !== "l" || q.r || aw < 3 || ad < 3) return null;
   const move = (list) => list?.map((o) => ({ ...o, x: o.x + aw }));
-  return { look: { w: l.w + aw, d: l.d + ad, shape: { k: "f", r: 0, cw: q.cw, cd: q.cd + ad, cw2: aw, cd2: l.d }, items: move(l.items), ...(l.ops ? { ops: move(l.ops) } : {}), ...(l.walls ? { walls: move(l.walls) } : {}) }, shift: [-aw, 0] };
+  return { look: { w: l.w + aw, d: l.d + ad, shape: { k: "f", r: 0, cw: q.cw, cd: q.cd + ad, cw2: aw, cd2: l.d }, items: move(l.items), ...(l.ops ? { ops: move(l.ops) } : {}), ...(l.walls ? { walls: move(l.walls) } : {}), ...(l.man ? { man: [l.man[0] + aw, l.man[1]] } : {}) }, shift: [-aw, 0] };
 }
 
 /* ---------- Haus: eine Etage aus allen Raeumen ----------------------------- */
@@ -563,7 +629,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const svg = built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const names = at.map((r) => { const B = geometry(r.look).big, [x, y] = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2); return `<text class="lbl" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan>${esc(r.name)}</tspan>${r.note ? `<tspan class="nt${r.warn ? " wn" : ""}" x="${x.toFixed(1)}" dy="1.15em">${esc(r.note)}</tspan>` : ""}</text>`; }).join("");
-  const vw = right - left + 12, vh = low - top + 50, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
+  const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
   const size = Math.max(9, Math.min(19, 13.5 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
-  return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - 40).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
+  return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }

@@ -127,11 +127,11 @@ async def test_room_looks_and_start(hass, hass_ws_client):
     """Einrichtung, Grundriss, Spalten und Startbildschirm speichern."""
     await _setup(hass)
     ws = await hass_ws_client(hass)
-    good = {"looks": {"buro": {"w": 12.3333, "d": 8, "floor": "fliese", "wall": "salbei", "win": ["l", 2.5], "items": [{"t": "desk", "x": 1, "y": .5, "r": 1, "c": "white"}]}},
+    good = {"wall_room": 1.8, "wall_house": 1, "wall_fit": False, "looks": {"buro": {"man": [3, 4.5], "w": 12.3333, "d": 8, "floor": "fliese", "wall": "salbei", "win": ["l", 2.5], "items": [{"t": "desk", "x": 1, "y": .5, "r": 1, "c": "white"}]}},
             "plan": {"buro": [0, 10]}, "cam_refresh": 5, "cam_battery": True, "clean_motion": "etage", "clean_motion_min": 5, "clean_motion_before": False, "accent": "#1f66b0", "tone": "nebel", "columns": 3, "columns_phone": 1, "start": "haus", "start_floor": "og", "house_floors": ["eg"]}
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]
-    bad = ({"looks": {"a": {"w": 99}}}, {"looks": {"a": {"floor": "x;y"}}}, {"looks": {"a": {"items": [{"t": "<b>", "x": 0, "y": 0}]}}},
+    bad = ({"looks": {"a": {"w": 99}}}, {"wall_room": 9}, {"looks": {"a": {"man": [1]}}}, {"looks": {"a": {"floor": "x;y"}}}, {"looks": {"a": {"items": [{"t": "<b>", "x": 0, "y": 0}]}}},
            {"plan": {"a": [1]}}, {"columns": 9}, {"accent": "blau"}, {"tone": "x"}, {"clean_motion": "ja"}, {"cam_refresh": -1}, {"clean_motion_min": 99}, {"start": "keller"})
     for nr, part in enumerate(bad, 2):
         await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": part})
@@ -155,7 +155,7 @@ async def test_room_shapes(hass, hass_ws_client):
     await _setup(hass)
     ws = await hass_ws_client(hass)
     good = {"looks": {"flur": {"shape": {"k": "l", "cw": 4, "cd": 5.5, "r": 2}, "walls": [{"x": 0, "y": 5, "h": "niedrig", "c": "salbei"}],
-            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur"}]},
+            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur", "s": 1.4, "h": 1.9, "g": "warm"}]},
             "wc": {"shape": None, "ops": None}}}
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]

@@ -30,6 +30,7 @@ _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
 _NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
 _NAME = vol.Match(r"^[a-z0-9_]{1,20}$")        # Kennung eines Moebels, Bodens usw.
 _SPOT = vol.All([vol.Any(vol.In(["l", "r", "-"]), _NUM)], vol.Length(min=2, max=2))
+_WALL = vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3))   # Wandhoehe in m
 _LOOK = {                                      # Einrichtung eines Raums, siehe raum.js
     # Groesse in Einheiten zu 0,3 m; 0,1 m sind eine Drittel-Einheit
     vol.Optional("w"): vol.All(vol.Any(int, float), vol.Range(min=3, max=40)),
@@ -74,6 +75,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     ),
     # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
     vol.Optional("rad"): vol.In([0, 1]),
+    vol.Optional("man"): vol.All([_NUM], vol.Length(min=2, max=2)),   # Platz der Person
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(
         [
@@ -95,6 +97,9 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
                 vol.Optional("c"): _NAME,
                 vol.Optional("l"): _NUM,            # Laenge, z. B. von Trennwaenden
+                vol.Optional("s"): vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3)),   # Leuchte: Groesse
+                vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0, max=3)),     # Leuchte: Hoehe in m
+                vol.Optional("g"): _NAME,           # Leuchte: feste Lichtfarbe
                 vol.Optional("e"): vol.All(str, vol.Length(max=255)),            # Lampe, mit der eine Leuchte leuchtet
             }
         ],
@@ -151,6 +156,9 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("start"): vol.In(["raeume", "haus"]),
         vol.Optional("start_floor"): str,
         vol.Optional("house_floors"): _IDS,
+        vol.Optional("wall_room"): _WALL,
+        vol.Optional("wall_house"): _WALL,
+        vol.Optional("wall_fit"): bool,
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
         vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),
