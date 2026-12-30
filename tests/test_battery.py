@@ -4,7 +4,7 @@ Die Solarbank verhaelt sich hier wie die offizielle Anker-Integration 1.6.0: Lei
 gibt es nur im Modus third_party_control, das Vorzeichen kommt von der Richtung, 0 W gilt als "charge".
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -98,13 +98,17 @@ async def bank(hass, freezer, hass_storage, monkeypatch):
     hass.services.async_register("number", "set_value", number)
 
     async def forecast():
-        return b.forecast
+        return [(dt_util.as_utc(datetime.fromisoformat(d).replace(hour=12, tzinfo=dt_util.get_default_time_zone())), v) for d, v in b.forecast.items()]
+
+    async def capacity():
+        return 12.8
 
     async def average(days):
         return b.need, 28
 
     monkeypatch.setattr(manager, "_read_forecast", forecast)
     monkeypatch.setattr(manager, "_read_average", average)
+    monkeypatch.setattr(manager, "_capacity", capacity)
     b.show()
     return b
 
@@ -152,6 +156,45 @@ async def test_band(bank):
         await bank.wait()
         seen.append(bank.state()["want"])
     assert seen == ["save", "save", "save", "full", "full", "full", "save", "save", "full"]
+
+
+async def test_dynamic(bank):
+    """Speicher ueber 25 % und Sonne der naechsten 24 Stunden, auf 24 Stunden verteilt."""
+    bank.load = 900
+    bank.soc = 60                                         # 35 % von 12,8 = 4,48 kWh, dazu 2,3 kWh Sonne um 12 Uhr
+    bank.show()
+    await bank.rule(mode="on", style="dyn")
+    s = bank.state()
+    assert (s["store"], s["sun"], s["reason"], s["limit"]) == (4.5, 2.3, "share", 280) and bank.signed == 280
+    bank.soc = 25                                         # Mindestladestand: nur noch das Minimum
+    bank.show()
+    await bank.wait()
+    assert bank.state()["reason"] == "min" and bank.signed == 50
+    bank.forecast = {"2026-12-15": 20}                    # auch bei guter Prognose erst wieder laden
+    await bank.wait()
+    assert bank.signed == 50
+    bank.soc = 26
+    bank.show()
+    await bank.wait()
+    assert bank.mode == "self_consumption" and bank.state()["reason"] == "sun"
+
+
+async def test_dynamic_enough(bank):
+    """Reicht es fuer den Tag: volle Leistung, mit 10 % Abstand beim Zurueckschalten."""
+    bank.load, bank.need, seen = 900, 10.0, []
+    bank.soc = 80
+    bank.show()
+    await bank.rule(mode="on", style="dyn", least=0)
+    for soc in (84, 86, 80, 78, 74, 80):                  # verfuegbar: 9,85 / 10,1 / 9,3 / 9,1 / 8,6 / 9,3 kWh
+        bank.soc = soc
+        bank.show()
+        await bank.wait()
+        seen.append(bank.state()["want"])
+    assert seen == ["save", "full", "full", "full", "save", "save"]
+    bank.soc = 20
+    bank.show()
+    await bank.wait()
+    assert bank.signed == 0
 
 
 async def test_follows_load_down(bank):
@@ -232,7 +275,7 @@ async def test_unload_gives_back(hass, bank):
 
 async def test_schema(hass, bank, hass_ws_client):
     ws = await hass_ws_client(hass)
-    for rule, ok in (({"mode": "on", "low": 50}, True), ({"low": 80, "high": 80}, False), ({"high": 60}, False), ({"limit": 10}, False)):
+    for rule, ok in (({"mode": "on", "low": 50}, True), ({"low": 80, "high": 80}, False), ({"high": 60}, False), ({"limit": 10}, False), ({"style": "dyn", "min": 25, "least": 0}, True), ({"style": "x"}, False)):
         await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"battery": rule}})
         assert (await ws.receive_json())["success"] is ok, rule
     await ws.send_json_auto_id({"type": "home_panel/battery/resume"})

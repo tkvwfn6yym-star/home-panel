@@ -141,12 +141,14 @@ Alles andere liegt in `.storage/home_panel.config`.
 ## Akku nach Prognose (Anker Solarbank)
 
 - Einstellungen > Übersicht > Energie > „Akku nach Prognose“. Erscheint nur mit der offiziellen Anker-Integration (`anker_solix_official`) und einer steuerbaren Solarbank. Vorgabe: Aus.
-- Prognose mindestens so hoch wie der Durchschnittsverbrauch: volle Leistung. Sonst gedrosselt, bis der Speicher die obere Grenze erreicht. Danach volle Leistung bis zur unteren Grenze.
+- Prognose mindestens so hoch wie der Durchschnittsverbrauch: volle Leistung. Sonst gilt „Abgabe bei wenig Sonne“: fest oder dynamisch.
+- Fest: gedrosselt auf eine feste Leistung, bis der Speicher die obere Grenze erreicht. Danach volle Leistung bis zur unteren Grenze.
 - Tagsüber zählt die Prognose für heute, ab Sonnenuntergang die für morgen. Prognose und Verbrauch kommen aus dem Energie-Dashboard.
 - Volle Leistung: Modus Eigenverbrauch, die Solarbank regelt selbst. Gedrosselt: Drittanbieter-Steuerung mit fester Leistung am Netzanschluss, alle 30 s an den Verbrauch angepasst.
+- Dynamisch: (Speicher über dem Mindestladestand + Solarprognose der nächsten 24 Stunden) geteilt durch 24 Stunden. Reicht das für einen ganzen Tag, gilt die volle Leistung. Ab dem Mindestladestand abwärts nur das Minimum, auch bei guter Prognose. Die Kapazität kommt aus dem Energie-Dashboard, sonst vom Gerät.
 - „Nur anzeigen“ rechnet mit, schaltet aber nichts.
 - Aus dem Netz wird nicht geladen. Stellt jemand den Modus von Hand um, pausiert die Regel bis zum nächsten Tag.
-- Fällt Home Assistant aus, bleibt laut Anker der letzte Wert bestehen, also höchstens die gedrosselte Leistung.
+- Fällt Home Assistant aus, bleibt laut Anker der letzte Wert bestehen.
 - Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
 
 ## Haus mit Balkon und Dach

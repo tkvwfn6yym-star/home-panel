@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.27.0"
+VERSION = "0.28.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -175,9 +175,12 @@ LIGHT_TIMES = {
 # Vorgaben fuer den Akku nach Prognose (battery.py). Gespeichert werden nur Abweichungen.
 BATTERY_DEFAULTS = {
     "mode": "off",                    # off | watch (nur anzeigen, nichts schalten) | on
-    "limit": 100,                     # gedrosselte Abgabeleistung in Watt
-    "low": 60,                        # bis zu diesem Ladestand (%) wird gedrosselt
-    "high": 80,                       # ab hier volle Leistung, bis low wieder erreicht ist
+    "style": "fix",                   # bei wenig Sonne: fix (feste Leistung) | dyn (nach Speicher und Prognose)
+    "min": 25,                        # dyn: Mindestladestand in %, darunter nur noch "least"
+    "least": 50,                      # dyn: kleinste Abgabeleistung in Watt
+    "limit": 100,                     # fix: gedrosselte Abgabeleistung in Watt
+    "low": 60,                        # fix: bis zu diesem Ladestand (%) wird gedrosselt
+    "high": 80,                       # fix: ab hier volle Leistung, bis low wieder erreicht ist
     "days": 30,                       # Durchschnittsverbrauch aus so vielen Tagen
     "use": 0,                         # eigener Tagesverbrauch in kWh, 0 = Durchschnitt aus der Statistik
 }

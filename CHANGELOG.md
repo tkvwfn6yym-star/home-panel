@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.28.0 (30.12.2026)
+
+- Akku nach Prognose: „Abgabe bei wenig Sonne“ ist jetzt „Fest“ oder „Dynamisch“. Dynamisch verteilt den Speicher über dem Mindestladestand (Vorgabe 25 %) und die Sonne der nächsten 24 Stunden gleichmäßig. Ab dem Mindestladestand abwärts gibt es nur das Minimum (Vorgabe 50 W).
+
 ## 0.27.0 (30.12.2026)
 
 - Haus: Ist jemand in einem Raum, steht jetzt eine kleine Person im Namensschild, neben der Lampe. Die Figur im Raum entfällt, damit überlagert sich nichts mehr. Ohne Beschriftung erscheint nur ein kleines rundes Schild. Zurück zur Figur: Einstellungen > Grundriss und Einrichtung > „Im Haus“ > „Anwesenheit“.

@@ -2,8 +2,13 @@
 
 Entscheidung:
   Prognose mindestens so hoch wie der Durchschnittsverbrauch  -> volle Leistung
-  sonst Ladestand ab "high" Prozent                           -> volle Leistung, bis "low" erreicht ist
-  sonst                                                       -> gedrosselt auf "limit" Watt
+  sonst, feste Abgabe ("fix"):
+    Ladestand ab "high" Prozent                               -> volle Leistung, bis "low" erreicht ist
+    sonst                                                     -> gedrosselt auf "limit" Watt
+  sonst, dynamische Abgabe ("dyn"):
+    Ladestand hoechstens "min" Prozent                        -> nur "least" Watt, auch bei guter Prognose
+    Speicher ueber "min" plus Sonne der naechsten 24 Stunden  -> gleichmaessig auf 24 Stunden verteilt,
+                                                                 volle Leistung, wenn es fuer den Tag reicht
 Tagsueber zaehlt die Prognose von heute, nach Sonnenuntergang die von morgen.
 
 Umsetzung ueber die offizielle Anker-Integration (Domain anker_solix_official):
@@ -11,7 +16,7 @@ Umsetzung ueber die offizielle Anker-Integration (Domain anker_solix_official):
   Gedrosselt     = Modus "third_party_control" mit fester Leistung am Netzanschluss. Sie folgt dem
                    Verbrauch nach unten, damit nichts ins Netz geht. Solarstrom darueber laedt den Akku.
 Aus dem Netz wird nie geladen. Faellt Home Assistant aus, behaelt die Solarbank laut Anker den
-letzten Wert, also hoechstens "limit" Watt. Stellt jemand den Modus von Hand um, pausiert die
+letzten Wert. Stellt jemand den Modus von Hand um, pausiert die
 Regel bis zum naechsten Tag.
 """
 
@@ -39,7 +44,7 @@ PLATFORM = "anker_solix_official"
 OWN, REMOTE = "self_consumption", "third_party_control"
 # Werte der Solarbank, erkannt am Uebersetzungsschluessel der Anker-Integration
 NEEDED = ("operating_mode", "battery_power_direction", "battery_power_setpoint", "battery_soc")
-KEYS = (*NEEDED, "load_power", "grid_export_power")
+KEYS = (*NEEDED, "load_power", "grid_export_power", "rated_energy")
 TICK = timedelta(seconds=30)
 GRACE = 120                           # nach einem HA-Start erst alle Geraete ankommen lassen (s)
 SETTLE = 8                            # so lange braucht die Solarbank nach einem Moduswechsel (s)
@@ -74,7 +79,7 @@ class BatteryManager:
         # free = ueber "high", darf bis "low" entladen, pause = Tag, an dem jemand von Hand umgestellt hat
         self._run: dict[str, Any] = {}
         self._show: dict[str, Any] = {}    # Anzeige in den Einstellungen
-        self._forecast: tuple[datetime, dict[str, float]] | None = None
+        self._forecast: tuple[datetime, list[tuple[datetime, float]]] | None = None
         self._average: tuple[datetime, int, float | None, int] | None = None
         self._ready = False
         self._busy = False
@@ -176,40 +181,69 @@ class BatteryManager:
         if soc is None or mode is None:
             self._note(want=None, reason="offline", error=None)
             return
-        want, reason, day, forecast, need, days = await self._decide(rule, soc)
-        shown = {"want": want, "reason": reason, "day": day, "forecast": forecast, "need": need, "days": days}
+        shown = await self._decide(rule, soc)
+        want = shown["want"]
         if rule["mode"] == "watch" or want is None:
             self._note(**shown, power=None, paused=False, error=None)
             return
         if self._by_hand(mode):
             self._note(**shown, power=None, paused=True, error=None)
             return
-        power, error = await self._apply(ids, want, mode, rule["limit"])
+        power, error = await self._apply(ids, want, mode, shown["limit"])
         self._note(**shown, power=power, paused=False, error=error)
 
-    async def _decide(self, rule: dict[str, Any], soc: float) -> tuple:
+    async def _decide(self, rule: dict[str, Any], soc: float) -> dict[str, Any]:
+        """Volle Leistung oder drosseln, auf wie viel Watt und warum. want = None: nichts tun."""
         now = dt_util.now()
         sunset = get_astral_event_date(self.hass, "sunset", now.date())
         late = sunset is not None and dt_util.utcnow() >= sunset
-        date = (now.date() + timedelta(days=1 if late else 0)).isoformat()
-        forecast = (await self._read_forecast()).get(date)
+        date = now.date() + timedelta(days=1 if late else 0)
+        sun = await self._read_forecast()
+        day = [kwh for when, kwh in sun if dt_util.as_local(when).date() == date]
+        forecast = round(sum(day), 2) if day else None
         need, days = (rule["use"], 0) if rule["use"] else await self._read_average(rule["days"])
-        # Merker fuer den Bereich zwischen low und high, damit es nicht staendig wechselt
-        free = soc >= rule["high"] or (bool(self._run.get("free")) and soc > rule["low"])
+        out = {"day": "morgen" if late else "heute", "forecast": forecast, "need": need, "days": days,
+               "limit": rule["limit"], "store": None, "sun": None}
+        free = bool(self._run.get("free"))      # Merker, damit es an den Grenzen nicht staendig wechselt
+        if forecast is None or need is None:
+            return {**out, "want": self._show.get("want"), "limit": self._show.get("limit") or rule["limit"],
+                    "reason": "forecast" if forecast is None else "average"}
+        if rule["style"] == "dyn":
+            # Verfuegbar in den naechsten 24 Stunden: Speicher ueber dem Mindestladestand und Sonne
+            capacity = await self._capacity()
+            if capacity is None:
+                return {**out, "want": self._show.get("want"), "limit": self._show.get("limit") or rule["least"], "reason": "capacity"}
+            store = max(0.0, soc - rule["min"]) / 100 * capacity
+            end = now + timedelta(hours=24)
+            rays = sum(kwh for when, kwh in sun if now <= when < end)
+            have = store + rays
+            out |= {"store": round(store, 1), "sun": round(rays, 1)}
+            free = soc > rule["min"] and have >= need * (0.9 if free else 1)
+            reason = "min" if soc <= rule["min"] else "enough" if free else "share"
+            share = 0 if reason == "min" else int(have * 1000 / 24 // 10 * 10)
+            out["limit"] = max(rule["least"], share)
+        else:
+            free = soc >= rule["high"] or (free and soc > rule["low"])
+            reason = "high" if free else "low" if soc <= rule["low"] else "fill"
         if free != bool(self._run.get("free")):
             self._run["free"] = free
             self._save()
-        if forecast is None or need is None:
-            want, reason = self._show.get("want"), "forecast" if forecast is None else "average"
-        elif forecast >= need:
-            want, reason = "full", "sun"
-        else:
-            want, reason = ("full", "high") if free else ("save", "low" if soc <= rule["low"] else "fill")
-        return want, reason, "morgen" if late else "heute", forecast, need, days
+        if forecast >= need and reason != "min":
+            return {**out, "want": "full", "reason": "sun"}
+        return {**out, "want": "full" if free else "save", "reason": reason}
 
     # ---- Prognose und Durchschnitt ----------------------------------------------
-    async def _read_forecast(self) -> dict[str, float]:
-        """kWh je Tag aus der Solarprognose des Energie-Dashboards."""
+    async def _capacity(self) -> float | None:
+        """Kapazitaet in kWh: aus dem Energie-Dashboard, sonst vom Geraet."""
+        from homeassistant.components.energy.data import async_get_manager
+
+        prefs = (await async_get_manager(self.hass)).data or {}
+        total = sum(s.get("capacity") or 0 for s in prefs.get("energy_sources", []) if s["type"] == "battery")
+        ids = self.entities()
+        return total or (self._number(ids["rated_energy"]) if "rated_energy" in ids else None) or None
+
+    async def _read_forecast(self) -> list[tuple[datetime, float]]:
+        """Solarprognose des Energie-Dashboards: Beginn und kWh je Abschnitt."""
         if self._forecast and dt_util.utcnow() - self._forecast[0] < FORECAST_AGE:
             return self._forecast[1]
         from homeassistant.components.energy.data import async_get_manager
@@ -218,15 +252,14 @@ class BatteryManager:
         prefs = (await async_get_manager(self.hass)).data or {}
         entries = {i for s in prefs.get("energy_sources", []) for i in s.get("config_entry_solar_forecast") or []}
         platforms = await async_get_energy_platforms(self.hass) if entries else {}
-        total: dict[str, float] = {}
+        total: list[tuple[datetime, float]] = []
         for entry_id in entries:
             entry = self.hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain not in platforms:
                 continue
             for stamp, wh in ((await platforms[entry.domain](self.hass, entry_id)) or {}).get("wh_hours", {}).items():
                 if when := dt_util.parse_datetime(stamp):
-                    date = dt_util.as_local(when).date().isoformat()
-                    total[date] = total.get(date, 0) + wh / 1000
+                    total.append((when, wh / 1000))
         if total:                          # voruebergehend leer: beim naechsten Mal gleich wieder versuchen
             self._forecast = (dt_util.utcnow(), total)
         return total

@@ -208,6 +208,9 @@ def _battery(rule: dict[str, Any]) -> dict[str, Any]:
 _BATTERY = vol.All(                                     # Akku nach Prognose (battery.py)
     {
         vol.Optional("mode"): vol.In(["off", "watch", "on"]),
+        vol.Optional("style"): vol.In(["fix", "dyn"]),
+        vol.Optional("min"): vol.All(int, vol.Range(min=5, max=90)),
+        vol.Optional("least"): vol.All(int, vol.Range(min=0, max=500)),
         vol.Optional("limit"): vol.All(int, vol.Range(min=50, max=2500)),
         vol.Optional("low"): vol.All(int, vol.Range(min=5, max=95)),
         vol.Optional("high"): vol.All(int, vol.Range(min=10, max=100)),
