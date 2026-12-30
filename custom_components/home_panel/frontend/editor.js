@@ -11,7 +11,6 @@ export function makeEditor(H, UI) {
   const withLook = (a, id, part) => ({ looks: { ...a._cfg.looks, [id]: { ...a._cfg.looks[id], ...part } } });
   const meter = (n) => `${(n * R.UNIT).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
   const btn = (act, icon, t, extra = "") => `<button class="chip" data-act="${act}" ${extra}>${ico(icon)}${t}</button>`;
-  const step = (id, k, name, v) => `<div class="sr">${text(name, "")}<button class="rb" data-act="esize" data-id="${esc(id)}" data-k="${k}" data-v="-1" aria-label="${name} kleiner"${v <= 4 ? " disabled" : ""}>${ico("mdi:minus")}</button><b class="set">${meter(v)}</b><button class="rb" data-act="esize" data-id="${esc(id)}" data-k="${k}" data-v="1" aria-label="${name} größer"${v >= 30 ? " disabled" : ""}>${ico("mdi:plus")}</button></div>`;
 
   /* ---- Seite "Raum einrichten" ----
    * a._sel: Zahl = Moebel, "op3" = Fenster/Tuer, "wall2" = Wand */
@@ -22,10 +21,11 @@ export function makeEditor(H, UI) {
     const S = a._hass.states, own = r.of("binary_sensor"), rest = a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("binary_sensor").map((i) => [i, `${q.name}: ${H.label(a._hass, i, q)}`]));
     return [["", "Kein Sensor"], ...own.filter((i) => S[i]).map((i) => [i, H.label(a._hass, i, r)]), ...rest];
   }
-  const stepper = (id, act, k, name, v, lo, hi) => `<div class="sr">${text(name, "")}<button class="rb" data-act="${act}" data-id="${id}" data-k="${k}" data-v="-1" aria-label="${name} kleiner"${v <= lo ? " disabled" : ""}>${ico("mdi:minus")}</button><b class="set">${meter(v)}</b><button class="rb" data-act="${act}" data-id="${id}" data-k="${k}" data-v="1" aria-label="${name} größer"${v >= hi ? " disabled" : ""}>${ico("mdi:plus")}</button></div>`;
   // Mass in Metern: Tasten in Schritten von 0,1 m, die Zahl laesst sich auch direkt eintippen
-  const measure = (id, k, name, sub, v, lo, hi) => { const n = v.toFixed(1), t = (d, icon, w) => `<button class="rb" data-act="osize" data-id="${id}" data-k="${k}" data-v="${d}" aria-label="${name} ${w}"${d < 0 ? (v <= lo + .01 ? " disabled" : "") : v >= hi - .01 ? " disabled" : ""}>${ico(icon)}</button>`;
-    return `<div class="sr">${text(name, sub)}${t(-.1, "mdi:minus", "kleiner")}<label class="mtr"><input type="number" inputmode="decimal" step="0.1" min="${lo.toFixed(1)}" max="${hi.toFixed(1)}" value="${n}" data-act="om" data-id="${id}" data-k="${k}" aria-label="${name} in Metern"/>m</label>${t(.1, "mdi:plus", "größer")}</div>`; };
+  const measure = (id, k, name, sub, v, lo, hi, act = "osize", set = "om") => { const n = v.toFixed(1), t = (d, icon, w) => `<button class="rb" data-act="${act}" data-id="${id}" data-k="${k}" data-v="${d}" aria-label="${name} ${w}"${d < 0 ? (v <= lo + .01 ? " disabled" : "") : v >= hi - .01 ? " disabled" : ""}>${ico(icon)}</button>`;
+    return `<div class="sr">${text(name, sub)}${t(-.1, "mdi:minus", "kleiner")}<label class="mtr"><input type="number" inputmode="decimal" step="0.1" min="${lo.toFixed(1)}" max="${hi.toFixed(1)}" value="${n}" data-act="${set}" data-id="${id}" data-k="${k}" aria-label="${name} in Metern"/>m</label>${t(.1, "mdi:plus", "größer")}</div>`; };
+  const toM = (n) => Math.round(n * R.UNIT * 10) / 10, toU = (m) => R.dm(m / R.UNIT);
+  const wallSizes = (id, l) => measure(esc(id), "w", "Länge der rechten Wand", "", toM(l.w), toM(R.MIN), toM(R.MAX), "esize", "esm") + measure(esc(id), "d", "Länge der linken Wand", "", toM(l.d), toM(R.MIN), toM(R.MAX), "esize", "esm");
   // Aktuelle Masse eines Fensters oder einer Tuer in Metern, p = Abstand zur hinteren Ecke
   const opMeters = (o, l) => { const p = R.placeOp(o, l), { u, h } = R.opHeight(o), W = p.q.b - p.q.a, r = (n) => Math.round(n * R.UNIT * 10) / 10; return { w: r(p.w), p: r(p.a - p.q.a), h, u, maxW: Math.min(6, Math.floor(W * R.UNIT * 10) / 10), maxP: Math.max(0, r(W - p.w)) }; };
   function sizeOp(a, id, k, value) {     // k = w Breite, p Abstand, h Hoehe, u Unterkante
@@ -51,7 +51,7 @@ export function makeEditor(H, UI) {
     if (it) {
       tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", "Drehen", `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", "Kopieren", `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}`;
       extra = swatch("Farbe", "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
-      if (R.LONG.includes(it.t)) extra += stepper(e, "elong", "l", "Länge", it.l || R.ITEMS[it.t][2], 1, 29);
+      if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (R.LIGHTS.includes(it.t)) extra += select("Leuchtet mit", "", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
     } else if (op) {
       const m = opMeters(op, l), glass = R.OPS[op.t][4] === "glass", C = contactList(a, r);
@@ -74,8 +74,8 @@ export function makeEditor(H, UI) {
     const cat = R.ITEM_GROUPS[a._cat] ? a._cat : "Wohnen", lost = none ? [] : r.of("binary_sensor").filter((i) => !ops.some((o) => o.e === i));
     return [`${r.name} einrichten`, "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel, fit: [a._phone ? (a._w || 390) - 60 : 720, a._phone ? 330 : 400] })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
       grp("Form und Größe", `<div class="forms" role="radiogroup" aria-label="Raumform">${Object.entries(R.SHAPES).map(([k, n]) => { const cur = (shape?.k || "") === k; return `<button class="${cur ? "on" : ""}" role="radio" aria-checked="${cur}" data-act="shape" data-id="${e}" data-v="${k}">${R.shapeIcon(k, cur ? shape?.r : 0)}${n}</button>`; }).join("")}</div>` +
-        (shape ? `<div class="sr">${text("Ausrichtung", "Dreht den Ausschnitt")}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}Drehen</button></div>` + (shape.k === "f" ? [["cw", "Ausschnitt 1 breit"], ["cd", "Ausschnitt 1 tief"], ["cw2", "Ausschnitt 2 breit"], ["cd2", "Ausschnitt 2 tief"]] : [["cw", "Ausschnitt breit"], ["cd", "Ausschnitt tief"]]).map(([k, n]) => stepper(e, "scut", k, n, shape[k], 1, 28)).join("") : "") +
-        step(id, "w", "Länge der rechten Wand", l.w) + step(id, "d", "Länge der linken Wand", l.d), "Wände lassen sich auch direkt im Bild ziehen. Die Maße gelten auch für den Grundriss im Haus.") +
+        (shape ? `<div class="sr">${text("Ausrichtung", "Dreht den Ausschnitt")}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}Drehen</button></div>` + (shape.k === "f" ? [["cw", "Ausschnitt 1 breit"], ["cd", "Ausschnitt 1 tief"], ["cw2", "Ausschnitt 2 breit"], ["cd2", "Ausschnitt 2 tief"]] : [["cw", "Ausschnitt breit"], ["cd", "Ausschnitt tief"]]).map(([k, n]) => measure(e, k, n, "", toM(shape[k]), .3, 12, "scut", "scm")).join("") : "") +
+        wallSizes(id, l), "Wände lassen sich auch direkt im Bild ziehen. Die Maße gelten auch für den Grundriss im Haus.") +
       (none ? "" : grp("Fenster, Türen und Heizkörper", (ops.length ? pick("Bearbeiten", "Auch wenn ein Möbel davor steht", "op-" + id, ops.map((o, i) => {
           if (o.to && roomBy(a, o.to)) return [i, `Tür ${roomBy(a, o.to).name}`];
           const same = ops.filter((q) => q.t === o.t), S = a._hass.states;              // gleiche Arten unterscheidbar benennen
@@ -113,7 +113,7 @@ export function makeEditor(H, UI) {
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
       `<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="raeume/${esc(s)}/bild"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
       (hit ? `<p class="warn">${ico("mdi:alert-outline")}Die markierten Räume überlappen sich.</p>` : "") +
-      (s ? grp(roomBy(a, s).name, step(s, "w", "Länge der rechten Wand", l.w) + step(s, "d", "Länge der linken Wand", l.d)) : "") +
+      (s ? grp(roomBy(a, s).name, wallSizes(s, l)) : "") +
       (f.rooms.some((r) => a._cfg.plan[r.area_id]) ? `<button class="wide" data-act="preset" data-id="${esc(fid)}">Automatisch anordnen</button>` : "")];
   }
   // Etagen, die im Haus stehen: eigene Auswahl, sonst alle ueber der Ebene 0 (ohne Aussenbereich)
@@ -139,7 +139,7 @@ export function makeEditor(H, UI) {
         if (hall) { a._save({ ...withLook(a, id, hall.look), ...(at ? { plan: { ...a._cfg.plan, [id]: [at[0] + hall.shift[0], at[1] + hall.shift[1]] } } : {}) }); break; }
         const n = { ...l, shape: v === "f" ? { k: v, r: 0 } : v ? { k: v, r: 0, cw: v === "l" || v === "u" ? l.w * .4 : l.w * .3, cd: l.d * .5 } : null }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "sturn": { a._sel = null; const n = { ...l, shape: { ...l.shape, r: ((l.shape.r || 0) + 1) % 4 } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
-      case "scut": { const q = R.shapeOf(l), n = { ...l, shape: { ...q, [k]: q[k] + Number(v) } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
+      case "scut": { const q = R.shapeOf(l), n = { ...l, shape: { ...q, [k]: toU(d.set ? Number(v) : toM(q[k]) + Number(v)) } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "oadd": {
         const list = ops(); if (list.length >= 30) { a._say("Mehr als 30 Fenster und Türen passen nicht"); break; }
         const w = R.OPS[v][1], P = list.map((o) => R.placeOp(o, l)), walls = R.geometry(l).walls.filter((q) => R.wallStyle(l, q).h !== "keine" || q.back); let spot = null;
@@ -156,7 +156,7 @@ export function makeEditor(H, UI) {
         if (!wq) break; const st = R.wallStyle(l, wq), rest = (l.walls || []).filter((w) => w !== st.own);
         put({ walls: act === "wreset" ? rest : [...rest, { ...st.own, ...R.wallPoint(wq), [k]: v }] }); break;
       }
-      case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(29, (i.l || R.ITEMS[i.t][2]) + Number(v))) })); break;
+      case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, c: v })); break;
       case "ecopy": if (l.items.length < 60) { put({ items: [...l.items, R.clampItem({ ...l.items[s], x: l.items[s].x + 1, y: l.items[s].y + 1 }, l)] }); a._sel = l.items.length; } break;
@@ -174,7 +174,7 @@ export function makeEditor(H, UI) {
         break;
       }
       case "esize": {
-        const n = R.dragWall(l, { ax: k === "w" ? "x" : "y", c: l[k] }, Number(v)).look;
+        const n = R.dragWall(l, { ax: k === "w" ? "x" : "y", c: l[k] }, toU(d.set ? Number(v) : toM(l[k]) + Number(v)) - l[k]).look;
         put(slim(a, id, n)); break;
       }
     }
@@ -186,6 +186,8 @@ export function makeEditor(H, UI) {
   function change(a, act, d, value) {
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }
     if (act === "ecol" || act === "wset") return click(a, act, { ...d, v: value });
+    const typed = { esm: "esize", scm: "scut", elm: "elong" }[act];      // eingetipptes Mass in Metern
+    if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
     if (act === "om") { sizeOp(a, d.id, d.k, parseFloat(String(value).replace(",", "."))); return true; }
     if (act === "ilight") {                // welche Lampe die Leuchte im Bild einschaltet
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i; const { e, ...rest } = i; return value ? { ...rest, e: value } : rest; }) })); return true;
@@ -241,7 +243,7 @@ export function makeEditor(H, UI) {
       const l = D.look, o = D.ops[D.id], p = R.placeOp({ ...o, x: o.x + mx, y: o.y + my }, l);
       part = withLook({ _cfg: D.old }, D.room, { rad: 1, ops: D.ops.map((q, i) => (i === D.id ? { ...o, ...R.wallPoint(p.q, Math.max(p.q.a + p.w / 2, Math.min(p.q.b - p.w / 2, p.q.a + Math.round((p.a - p.q.a) * R.UNIT * 10) / 10 / R.UNIT + p.w / 2))) } : q)) });
     } else if (D.kind === "wall") {
-      const { look: n, shift } = R.dragWall(D.look, D.wall, Math.round((D.wall.ax === "x" ? mx : my) * 2) / 2), at = D.old.plan[D.room];
+      const { look: n, shift } = R.dragWall(D.look, D.wall, R.dm(D.wall.ax === "x" ? mx : my)), at = D.old.plan[D.room];
       part = withLook({ _cfg: D.old }, D.room, slim({ _cfg: D.old }, D.room, n));
       if (at && (shift[0] || shift[1])) part.plan = { ...D.old.plan, [D.room]: [at[0] + shift[0], at[1] + shift[1]] };
     } else if (D.kind === "cut") {
@@ -249,7 +251,7 @@ export function makeEditor(H, UI) {
       part = withLook({ _cfg: D.old }, D.room, { shape: n.shape, ...(D.old.looks[D.room]?.items ? { items: D.look.items.map((i) => R.clampItem(i, n)) } : {}) });
     }
     else {
-      const me = { ...D.pos[D.id] }; me.x = Math.round(me.x + mx); me.y = Math.round(me.y + my);
+      const me = { ...D.pos[D.id] }; me.x = R.dm(me.x + mx); me.y = R.dm(me.y + my);
       for (const [k, s] of [["x", "w"], ["y", "d"]]) {     // an den Kanten der Nachbarn einrasten
         let best = 1.6, to = me[k];
         for (const [i, q] of Object.entries(D.pos)) if (i !== D.id) for (const e of edges(q, k, s).flatMap((n) => edges({ ...me, [k]: 0 }, k, s).map((o) => q[k] + n - o))) if (Math.abs(e - me[k]) < best) { best = Math.abs(e - me[k]); to = e; }

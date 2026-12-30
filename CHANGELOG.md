@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.11.2 (30.12.2026)
+
+- Geändert: Raumgröße, Ausschnitte und Längen (Trennwand, Bücherregal, Lichterkette, LED-Streifen) in Schritten von 0,1 m, mit Tasten, durch Eintippen oder Ziehen. Räume sind von 1 bis 12 m möglich (vorher 1,2 bis 9 m).
+
 ## 0.11.1 (30.12.2026)
 
 - Geändert: Grundriss und Raumbilder gelten immer für alle Geräte. Hat ein Gerät seit 0.11.0 eigene, ergänzen sie das Gemeinsame. Der alte Stand liegt danach in `.storage/home_panel.config_0_11_0`.

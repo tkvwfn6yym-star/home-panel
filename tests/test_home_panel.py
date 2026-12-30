@@ -127,7 +127,7 @@ async def test_room_looks_and_start(hass, hass_ws_client):
     """Einrichtung, Grundriss, Spalten und Startbildschirm speichern."""
     await _setup(hass)
     ws = await hass_ws_client(hass)
-    good = {"looks": {"buro": {"w": 12, "d": 8, "floor": "fliese", "wall": "salbei", "win": ["l", 2.5], "items": [{"t": "desk", "x": 1, "y": .5, "r": 1, "c": "white"}]}},
+    good = {"looks": {"buro": {"w": 12.3333, "d": 8, "floor": "fliese", "wall": "salbei", "win": ["l", 2.5], "items": [{"t": "desk", "x": 1, "y": .5, "r": 1, "c": "white"}]}},
             "plan": {"buro": [0, 10]}, "cam_refresh": 5, "cam_battery": True, "clean_motion": "etage", "clean_motion_min": 5, "clean_motion_before": False, "accent": "#1f66b0", "tone": "nebel", "columns": 3, "columns_phone": 1, "start": "haus", "start_floor": "og", "house_floors": ["eg"]}
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]

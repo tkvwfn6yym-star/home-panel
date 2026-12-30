@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.1";
-import * as R from "./raum.js?v=0.11.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.11.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.1";
-import { makeDevices, deviceId } from "./geraete.js?v=0.11.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.2";
+import * as R from "./raum.js?v=0.11.2";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.2";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.11.2";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.2";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.2";
+import { makeDevices, deviceId } from "./geraete.js?v=0.11.2";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.2";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -940,6 +940,8 @@ class HomePanelApp extends HTMLElement {
       if (act === "vol") return this._call("media_player", "volume_set", e, { volume_level: v / 100 });
     }
     this._set(t.dataset, t.value);
+    // Zahlenfeld: danach immer den tatsaechlich geltenden Wert zeigen, auch nach einer ungueltigen Eingabe
+    if (t.type === "number") { const typed = t.value; requestAnimationFrame(() => requestAnimationFrame(() => { if (t.value === typed) t.value = t.getAttribute("value"); })); }
   }
   // Wert aus einem Dropdown oder einer direkten Auswahl (Tasten, Farbfelder) uebernehmen
   _set(d, value) {

@@ -31,8 +31,9 @@ _NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
 _NAME = vol.Match(r"^[a-z0-9_]{1,20}$")        # Kennung eines Moebels, Bodens usw.
 _SPOT = vol.All([vol.Any(vol.In(["l", "r", "-"]), _NUM)], vol.Length(min=2, max=2))
 _LOOK = {                                      # Einrichtung eines Raums, siehe raum.js
-    vol.Optional("w"): vol.All(int, vol.Range(min=4, max=30)),
-    vol.Optional("d"): vol.All(int, vol.Range(min=4, max=30)),
+    # Groesse in Einheiten zu 0,3 m; 0,1 m sind eine Drittel-Einheit
+    vol.Optional("w"): vol.All(vol.Any(int, float), vol.Range(min=3, max=40)),
+    vol.Optional("d"): vol.All(vol.Any(int, float), vol.Range(min=3, max=40)),
     vol.Optional("floor"): _NAME,
     vol.Optional("wall"): _NAME,
     vol.Optional("win"): _SPOT,

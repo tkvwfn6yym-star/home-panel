@@ -7,6 +7,9 @@
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
 export const UNIT = 0.3;             // Meter je Einheit
+export const MIN = 10 / 3, MAX = 40;   // Raumgroesse in Einheiten: 1 bis 12 m
+// Auf 0,1 m runden (eine Drittel-Einheit)
+export const dm = (n) => Math.round(Math.round(n * 3) / 3 * 1e4) / 1e4;
 const S = 9, WALL = 5.2;             // Bildpunkte je Einheit, Wandhoehe
 
 /* Buecherregal: Korpus, vier Faecher, Buecher in wechselnder Hoehe und Farbe.
@@ -166,7 +169,7 @@ export const sizeOf = (i) => { const [w, d] = dimsOf(i); return i.r % 2 ? [d, w]
  * shape = { k: Form, cw/cd: Groesse des Ausschnitts, r: Drehung 0 bis 3 }
  * Flur-Form: langer Gang mit je einem Stueck an beiden Enden, nach entgegengesetzten
  * Seiten. Dafuer gibt es einen zweiten, unabhaengigen Ausschnitt cw2/cd2.           */
-const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v * 2) / 2));
+const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, dm(v)));
 export function shapeOf(l) {           // Masse des Ausschnitts auf den Raum begrenzen
   const { k, r = 0 } = l.shape || {}; if (!k || !SHAPES[k]) return null;
   if (k === "f") {                     // zwischen beiden Ausschnitten bleibt ein Gang
@@ -191,13 +194,13 @@ export function cutsOf(l) {
 const GEO = new Map();
 export function geometry(l) {
   const key = JSON.stringify([l.w, l.d, shapeOf(l)]); if (GEO.has(key)) return GEO.get(key);
-  const cuts = cutsOf(l), uniq = (v) => [...new Set(v)].sort((a, b) => a - b);
+  const cuts = cutsOf(l), uniq = (v) => v.sort((a, b) => a - b).filter((n, i) => !i || n - v[i - 1] > .01), near = (a, b) => Math.abs(a - b) < .01;      // gerundete Masse: fast gleich ist gleich
   const xs = uniq([0, l.w, ...cuts.flatMap((c) => [c[0], c[0] + c[2]])]), ys = uniq([0, l.d, ...cuts.flatMap((c) => [c[1], c[1] + c[3]])]);
   const inside = (i, j) => { if (i < 0 || j < 0 || i >= xs.length - 1 || j >= ys.length - 1) return false; const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; return !cuts.some((c) => x > c[0] && x < c[0] + c[2] && y > c[1] && y < c[1] + c[3]); };
   const rects = [];                    // Streifen in y-Richtung, gleiche Nachbarn verbinden
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
     if (!inside(i, j)) continue; let e = j; while (inside(i, e + 1)) e++;
-    const same = rects.find((r) => r.x + r.w === xs[i] && r.y === ys[j] && r.y + r.d === ys[e + 1]);
+    const same = rects.find((r) => near(r.x + r.w, xs[i]) && near(r.y, ys[j]) && near(r.y + r.d, ys[e + 1]));
     if (same) same.w = xs[i + 1] - same.x; else rects.push({ x: xs[i], y: ys[j], w: xs[i + 1] - xs[i], d: ys[e + 1] - ys[j] });
     j = e;
   }
@@ -502,8 +505,8 @@ export function dragCut(l, gx, gy, n = 0) {     // n = welcher Ausschnitt (nur F
 export function dragWall(l, q, delta) {
   const x = q.ax === "x", key = x ? "w" : "d", ax = x ? "x" : "y", full = l[key];
   const move = (list, by, far) => list?.map((o) => ({ ...o, [ax]: far && Math.abs(o[ax] - full) < .3 ? o[ax] + by : far ? o[ax] : Math.abs(o[ax]) < .01 ? 0 : o[ax] + by }));
-  if (q.c === full || q.c === 0) {
-    const size = Math.max(4, Math.min(30, Math.round(full + (q.c ? delta : -delta)))), by = size - full, n = { ...l, [key]: size };
+  if (Math.abs(q.c - full) < .02 || Math.abs(q.c) < .02) {
+    const size = Math.max(MIN, Math.min(MAX, dm(full + (q.c > .02 ? delta : -delta)))), by = size - full, n = { ...l, [key]: size };
     n.ops = move(l.ops, by, !!q.c); n.walls = move(l.walls, by, !!q.c);
     n.items = (q.c ? l.items : l.items.map((i) => ({ ...i, [ax]: i[ax] + by }))).map((i) => clampItem(i, n));
     return { look: n, shift: q.c ? [0, 0] : x ? [-by, 0] : [0, -by] };
@@ -522,7 +525,7 @@ export function shapeIcon(k, r = 0) {  // kleine Draufsicht fuer die Auswahl
  * hinten herum ein Stueck dazu (3,3 x 1,8 m). Moebel, Fenster und Tueren wandern mit.
  * Rueckgabe: geaenderte Einrichtung und Versatz im Grundriss, null = passt nicht */
 export function hallFromL(l) {
-  const q = shapeOf(l), aw = Math.min(11, 30 - l.w), ad = Math.min(6, 30 - l.d); if (q?.k !== "l" || q.r || aw < 3 || ad < 3) return null;
+  const q = shapeOf(l), aw = Math.min(11, MAX - l.w), ad = Math.min(6, MAX - l.d); if (q?.k !== "l" || q.r || aw < 3 || ad < 3) return null;
   const move = (list) => list?.map((o) => ({ ...o, x: o.x + aw }));
   return { look: { w: l.w + aw, d: l.d + ad, shape: { k: "f", r: 0, cw: q.cw, cd: q.cd + ad, cw2: aw, cd2: l.d }, items: move(l.items), ...(l.ops ? { ops: move(l.ops) } : {}), ...(l.walls ? { walls: move(l.walls) } : {}) }, shift: [-aw, 0] };
 }
@@ -541,7 +544,7 @@ export function layoutFloor(rooms, looks, plan) {
   }
   return out;
 }
-const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+const hits = (a, b, e = .02) => a.x < b.x + b.w - e && b.x < a.x + a.w - e && a.y < b.y + b.d - e && b.y < a.y + a.d - e;       // nur beruehren zaehlt nicht
 export const overlaps = (a, b) => {     // beruecksichtigt Ausschnitte: Raeume duerfen ineinander greifen
   const parts = (r) => r.rects ? r.rects.map((q) => ({ x: r.x + q.x, y: r.y + q.y, w: q.w, d: q.d })) : [r];
   return hits(a, b) && parts(a).some((p) => parts(b).some((q) => hits(p, q)));
