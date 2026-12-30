@@ -8,7 +8,7 @@
 export const TILE_INFO = { picture: "Raumbild", temp: "Temperatur", humidity: "Luftfeuchte", motion: "Bewegung und Präsenz", lights: "Licht",
   covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte", camera: "Kamerabild statt Raumbild" };
 export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Raum saugen", b_cover: "Beschattung öffnen und schließen" };
-export const DETAIL = { picture: "Raumbild (nur iPhone) und Haushaltsgeräte", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
+export const DETAIL = { picture: "Raumbild und Haushaltsgeräte", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
   binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
   camera: "Kameras", vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
@@ -108,7 +108,8 @@ export function makeSettings(H) {
 
     kacheln: (a) => ["Raumkacheln", `Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("Räume pro Zeile", select("Tablet und PC", "Automatisch wählt die größten Raumbilder", "f-cols", [[0, "Automatisch"], ...[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])], a._cfg.columns, cfg("columns")) +
         select("iPhone", "", "f-colsp", [1, 2, 3].map((n) => [n, String(n)]), a._cfg.columns_phone, cfg("columns_phone"))) + grp("Angaben", flags(TILE_INFO, a._cfg.tile_show, "tile_show")) + grp("Status", toggle("Haushaltsgeräte", "Wasch- oder Spülmaschine mit Restzeit, auf Kachel und in der Raumansicht", a._cfg.machines, 'data-act="sbool" data-k="machines"') + toggle("Restzeit im Raumbild", "Schild über der Wasch- oder Spülmaschine", a._cfg.badges, 'data-act="sbool" data-k="badges"')) + grp("Schnelltasten", flags(TILE_BUTTONS, a._cfg.tile_show, "tile_show"), "Zusätzliche Werte wie Luftqualität oder Verbrauch wählst du beim jeweiligen Raum aus.")],
-    detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show"))],
+    detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show")) +
+      grp("Tablet und PC", toggle("Raumbild in der Bedienung", "Kleines Bild des Raums oben in der rechten Spalte", a._cfg.side_picture, 'data-act="sbool" data-k="side_picture"'), "Per Doppeltipp auf einen Raum siehst du ihn immer groß.")],
 
     fenster: (a) => {
       const S = a._hass.states, state = (i) => DEAD.includes(S[i].state) ? "Nicht erreichbar" : a._isOn(i) ? "Offen" : "Geschlossen";

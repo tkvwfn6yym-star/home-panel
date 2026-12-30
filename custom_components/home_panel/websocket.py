@@ -169,6 +169,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_fit"): bool,
         vol.Optional("machines"): bool,
         vol.Optional("badges"): bool,
+        vol.Optional("side_picture"): bool,
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
         vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),

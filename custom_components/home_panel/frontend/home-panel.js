@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.2";
-import * as R from "./raum.js?v=0.14.2";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.2";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.14.2";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.2";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.2";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN } from "./geraete.js?v=0.14.2";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.2";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.3";
+import * as R from "./raum.js?v=0.14.3";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.3";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.14.3";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.3";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.3";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.14.3";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.3";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -37,6 +37,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  side_picture: false,                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
   // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
@@ -782,7 +783,7 @@ class HomePanelApp extends HTMLElement {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of this._detailShow(r.area_id)) {
-      if (k === "picture") { if (this._phone) secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
+      if (k === "picture") { if (this._phone || this._cfg.side_picture && this._focus !== r.area_id) secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
         if (info.machines.length) secs.push(`<section data-key="k-mach"><h3>Haushaltsgeräte</h3><ul class="rows">${info.machines.map((m) => `<li class="row mr${m.run ? " on" : ""}" data-key="ma-${esc(m.id)}"><button class="who" data-act="more" data-e="${esc(m.id)}"><span class="ic">${ico(R.MACHINES.dish.test(m.name) ? "mdi:dishwasher" : R.MACHINES.stove.test(m.name) ? "mdi:stove" : "mdi:washing-machine")}</span><span class="tx"><b>${esc(m.name)}</b><small>${esc([m.time ? `${m.word}, noch ${m.time}` : m.word, m.until && `fertig um ${m.until}`, m.prog].filter(Boolean).join(", "))}</small></span></button>${m.pct != null ? `<div class="mbar" role="img" aria-label="${Math.round(m.pct)} Prozent"><i style="width:${Math.min(100, m.pct)}%"></i></div>` : ""}</li>`).join("")}</ul></section>`);
         continue; }
       if (k === "clean") { secs.push(clean); continue; }
@@ -879,7 +880,9 @@ class HomePanelApp extends HTMLElement {
     }
     // Jeder Wert geht dorthin, wo er herkommt: eigene Bereiche nur an dieses Geraet
     const own = this._own?.config || {}, all = {}, mine = {};
-    for (const [k, v] of Object.entries(part)) (k in own ? mine : all)[k] = v;
+    // ganze Bereiche pruefen: neue Einstellungen fehlen in aelteren eigenen Werten noch
+    const belongs = (k) => k in own || Object.values(GROUPS).some(([, , keys]) => keys.includes(k) && keys.some((x) => x in own));
+    for (const [k, v] of Object.entries(part)) (belongs(k) ? mine : all)[k] = v;
     try {
       if (Object.keys(mine).length) await this._hass.callWS({ type: "home_panel/config/save", device: this._dev, config: mine });
       if (Object.keys(all).length) await this._hass.callWS({ type: "home_panel/config/save", config: all });

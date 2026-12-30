@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.14.3 (30.12.2026)
+
+- Neu: Einstellungen > Raumansicht > „Raumbild in der Bedienung“ blendet auf Tablet und PC das kleine Raumbild in der rechten Spalte ein oder aus. Vorgabe: aus.
+- Behoben: Neue Einstellungen eines Bereichs, der auf einem Gerät eigen ist, wurden für alle Geräte gespeichert.
+
 ## 0.14.2 (30.12.2026)
 
 - Behoben: Die Einstellungsseiten ließen sich auf Tablet und PC nicht mehr scrollen (Fehler seit 0.14.0).
