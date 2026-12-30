@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
 from homeassistant.components import frontend, panel_custom
@@ -13,12 +14,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .backup import ExportView, upgrade
+from .backup import ExportView, share_home, upgrade
 from .cleaning import CleaningManager
 from .const import (
     DOMAIN,
     PANELS,
     STORAGE_KEY,
+    STORAGE_KEY_OLD,
     STORAGE_KEY_PREVIOUS,
     STORAGE_VERSION,
     URL_STATIC,
@@ -36,7 +38,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
     previous: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY_PREVIOUS)
     saved = await store.async_load() or {}
+    before = deepcopy(saved)
     devices = saved.pop("devices", {})       # eigene Einstellungen einzelner Geraete
+    if share_home(saved, devices):           # vorher den alten Stand als eigene Datei sichern
+        await Store(hass, STORAGE_VERSION, STORAGE_KEY_OLD).async_save(before)
+        await store.async_save({**saved, "devices": devices})
     upgrade(saved)
     hass.data[DOMAIN] = {
         "store": store,
@@ -85,5 +91,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Beim Loeschen der Integration auch die gespeicherten Einstellungen loeschen."""
     await hass.data[DOMAIN]["store"].async_remove()
     await hass.data[DOMAIN]["previous_store"].async_remove()
+    await Store(hass, STORAGE_VERSION, STORAGE_KEY_OLD).async_remove()
     await hass.data[DOMAIN]["cleaning"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)

@@ -95,7 +95,15 @@ export function makeEditor(H, UI) {
   /* ---- Seite "Grundriss" einer Etage ---- */
   const floorRooms = (a, fid) => a._m.floors.find((f) => f.floor_id === fid)?.rooms || [];
   const looksOf = (a, rooms) => Object.fromEntries(rooms.map((r) => [r.area_id, look(a, r.area_id)]));
-  const layout = (a, fid) => { const rs = floorRooms(a, fid); return R.layoutFloor(rs, looksOf(a, rs), a._cfg.plan); };
+  /* Der Grundriss ist auf jedem Geraet gleich. Die automatische Anordnung richtet sich deshalb
+   * nach der gemeinsamen Reihenfolge und Auswahl, nicht nach der eigenen dieses Geraets.
+   * Raeume, die nur hier sichtbar sind, kommen danach und verschieben nichts. */
+  function layout(a, fid) {
+    const base = a._base || {}, order = base.area_order || [], off = base.hidden_areas || [], rank = (r) => { const i = order.indexOf(r.area_id); return i < 0 ? 1e6 + r.i : i; };
+    const all = a._m.rooms.filter((r) => r.floor_id === fid && !r.empty).sort((x, y) => rank(x) - rank(y)), same = all.filter((r) => !off.includes(r.area_id));
+    const pos = R.layoutFloor(same, looksOf(a, same), a._cfg.plan), here = floorRooms(a, fid), plan = { ...a._cfg.plan, ...Object.fromEntries(Object.entries(pos).map(([i, q]) => [i, [q.x, q.y]])) };
+    return R.layoutFloor(here, looksOf(a, here), plan);
+  }
   function planPage(a, fid) {
     const f = a._m.floors.find((x) => x.floor_id === fid); if (!f) return null;
     const pos = layout(a, fid), s = f.rooms.some((r) => r.area_id === a._sel) ? a._sel : null, l = s && look(a, s);

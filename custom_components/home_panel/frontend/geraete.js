@@ -12,13 +12,12 @@ export const GROUPS = {
   schoner: ["Bildschirmschoner", "Zeit, Farbe und Inhalte", ["saver_minutes", "saver_color", "saver_show"]],
   inhalte: ["Kacheln, Raumansicht und Statuskarten", "Was erscheint, Räume pro Zeile", ["tile_show", "detail_show", "cards", "columns", "columns_phone"]],
   raeume: ["Räume und Geräte", "Reihenfolge, ausgeblendete Räume und Geräte", ["area_order", "hidden_areas", "hidden_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
-  einrichtung: ["Raumbilder und Grundriss", "Möbel, Wände, Anordnung im Haus", ["looks", "plan", "house_floors"]],
   listen: ["Kalender und Listen", "Welche Termine und Listen erscheinen", ["calendars", "todo_lists"]],
   kameras: ["Kameras", "Wie oft ein neues Bild geladen wird", ["cam_refresh", "cam_battery"]],
 };
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
-const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", grundriss: "einrichtung", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["fenster", "personen", "reinigung"];
+const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
+const SHARED = ["grundriss", "fenster", "personen", "reinigung"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";
@@ -47,7 +46,7 @@ export function makeDevices(H, UI) {
       grp("", toggle("Eigene Einstellungen", own ? "Aus: es gilt wieder das Gemeinsame" : "Beginnt mit dem, was jetzt eingestellt ist", !!own, 'data-act="devown"') +
         (own ? `<label class="sr">${text("Name", "")}<input id="f-dev" data-act="devname" maxlength="40" value="${esc(own.name)}"></label>` : "")) +
       (own ? grp("Nur auf diesem Gerät", Object.entries(GROUPS).map(([g, [n, sub]]) => toggle(n, sub, has(own, g), `data-act="devgroup" data-id="${g}"`)).join(""),
-        "Eingeschaltet: Änderungen in diesem Bereich bleiben auf diesem Gerät. Ausgeschaltet: Der Bereich ist überall gleich. Reinigung, Personen sowie Fenster und Türen gelten immer für alle.") : "") +
+        "Eingeschaltet: Änderungen in diesem Bereich bleiben auf diesem Gerät. Ausgeschaltet: Der Bereich ist überall gleich. Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle.") : "") +
       (D.length ? grp("Geräte mit eigenen Einstellungen", D.map(([i, d]) => link("mdi:tablet-cellphone", d.name, areas(count(d)), i === a._dev ? "Dieses Gerät" : "", "geraet/" + i)).join(""),
         own ? "" : "War dieses Gerät schon eingerichtet und wurde nicht erkannt, zum Beispiel nach dem Löschen der App-Daten? Dann öffne es hier und wähle „Auf diesem Gerät verwenden“.") : "")];
   }
@@ -70,8 +69,8 @@ export function makeDevices(H, UI) {
   }
   // Hinweis auf jeder Seite, fuer wen sie gilt
   function scope(a, root, part) {
-    if (SHARED.includes(root)) return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
-    const g = part === "bild" ? "einrichtung" : PAGE_GROUP[root]; if (!g) return "";
+    if (SHARED.includes(root) || part === "bild") return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
+    const g = PAGE_GROUP[root]; if (!g) return "";
     const mine = has(a._own, g);
     return `<button class="scope${mine ? " mine" : ""}" data-act="spage" data-id="geraet">${ico(mine ? "mdi:tablet-cellphone" : "mdi:devices")}${mine ? `Nur auf diesem Gerät (${esc(a._own.name)})` : "Gilt für alle Geräte"}</button>`;
   }
@@ -96,8 +95,8 @@ export function makeDevices(H, UI) {
         if (own) { a._ask("Eigene Einstellungen dieses Geräts entfernen?", "Entfernen", () => a._saveDevice(a._dev, null)); return true; }
         const key = a._dev || `g-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`;
         if (!a._dev && !keepId(key)) { a._say("Dieser Browser speichert nichts dauerhaft, eigene Einstellungen sind hier nicht möglich"); return true; }
-        a._dev = key;                    // anfangs alles eigen, was die Anzeige betrifft; Raumbilder bleiben gemeinsam
-        const keys = Object.keys(GROUPS).filter((g) => g !== "einrichtung").flatMap((g) => GROUPS[g][2]);
+        a._dev = key;                    // anfangs ist jeder waehlbare Bereich eigen
+        const keys = Object.keys(GROUPS).flatMap((g) => GROUPS[g][2]);
         a._saveDevice(key, { name: guessName(), config: pick(a._cfg, keys) }); return true;
       }
       case "devgroup": {

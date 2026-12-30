@@ -29,6 +29,24 @@ def upgrade(saved: dict[str, Any]) -> None:
                 keys.append("camera")
 
 
+def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:
+    """Grundriss und Raumbilder gelten seit 0.11.1 immer fuer alle Geraete.
+
+    Eigene Werte eines Geraets fuellen nur Luecken im Gemeinsamen. True = etwas geaendert.
+    """
+    changed = False
+    for device in devices.values():
+        own = device.get("config", {})
+        for key in ("looks", "plan"):
+            if key in own:
+                config[key] = {**own.pop(key), **config.get(key, {})}
+                changed = True
+        if "house_floors" in own:                  # Etagen im Haus
+            config.setdefault("house_floors", own.pop("house_floors"))
+            changed = True
+    return changed
+
+
 async def async_store(hass: HomeAssistant) -> None:
     """Gemeinsame Einstellungen und eigene Werte der Geraete in einer Datei speichern."""
     data = hass.data[DOMAIN]

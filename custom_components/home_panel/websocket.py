@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 try:
@@ -18,7 +19,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .backup import async_store, snapshot, upgrade
+from .backup import async_store, share_home, snapshot, upgrade
 from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
@@ -170,12 +171,19 @@ def _own(config: dict[str, Any]) -> dict[str, Any]:
     return config
 
 
+def _own_or_old(config: dict[str, Any]) -> dict[str, Any]:
+    """Wie _own, laesst aber Grundriss und Raumbilder aus 0.11.0 durch."""
+    _own({k: v for k, v in config.items() if k not in ("looks", "plan", "house_floors")})
+    return config
+
+
 DEVICE_CONFIG = vol.All(CONFIG_SCHEMA, _own)
-DEVICES_SCHEMA = vol.All(
+# In Dateien aus 0.11.0 koennen Geraete noch einen eigenen Grundriss haben
+FILE_DEVICES_SCHEMA = vol.All(
     {
         _DEVICE: {
             vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
-            vol.Optional("config", default=dict): DEVICE_CONFIG,
+            vol.Optional("config", default=dict): vol.All(CONFIG_SCHEMA, _own_or_old),
         }
     },
     vol.Length(max=50),
@@ -292,7 +300,7 @@ async def ws_device(
         # Aus einer Exportdatei; was fehlt, bleibt unveraendert
         vol.Optional("config"): CONFIG_SCHEMA,
         vol.Optional("level", default=0): vol.All(int, vol.Range(min=0)),
-        vol.Optional("devices"): DEVICES_SCHEMA,
+        vol.Optional("devices"): FILE_DEVICES_SCHEMA,
         vol.Optional("previous"): True,        # stattdessen den Stand davor zurueckholen
     }
 )
@@ -318,7 +326,8 @@ async def ws_replace(
         upgrade(config)
         data["config"] = {**config, "level": LEVEL}
     if "devices" in source:
-        data["devices"] = source["devices"]
+        data["devices"] = deepcopy(source["devices"])
+        share_home(data["config"], data["devices"])          # Dateien und Staende aus 0.11.0
     await async_store(hass)
     async_dispatcher_send(hass, SIGNAL_CONFIG)
     connection.send_result(msg["id"])

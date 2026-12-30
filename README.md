@@ -47,7 +47,7 @@ Idee und Konzept: Thomas. Programmierung: Claude.
 
 - Einstellungen > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
 - Einstellungen > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
-- Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
+- Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
 
 ## Fenster und Türen
 Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öffnung oder Garagentor). Das Panel unterscheidet:

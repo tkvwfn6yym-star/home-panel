@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.11.1 (30.12.2026)
+
+- Geändert: Grundriss und Raumbilder gelten immer für alle Geräte. Hat ein Gerät seit 0.11.0 eigene, ergänzen sie das Gemeinsame. Der alte Stand liegt danach in `.storage/home_panel.config_0_11_0`.
+- Behoben: Eigene Reihenfolge oder ausgeblendete Räume eines Geräts haben dort den automatisch angeordneten Grundriss verschoben.
+
 ## 0.11.0 (30.12.2026)
 
 - Neu: Export und Import. Alle Einstellungen lassen sich als Datei sichern und wiederherstellen, wahlweise nur die gemeinsamen oder nur die der einzelnen Geräte. Vor jedem Import und Zurücksetzen wird der bisherige Stand gesichert und lässt sich zurückholen.

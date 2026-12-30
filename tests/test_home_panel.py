@@ -249,3 +249,24 @@ async def test_only_admins_export_and_import(hass, hass_client, hass_ws_client, 
                 {"type": "home_panel/device/save", "device": "tablet-1", "data": None}):
         await ws.send_json_auto_id(msg)
         assert not (await ws.receive_json())["success"]
+
+
+async def test_floor_plan_is_shared(hass, hass_ws_client, hass_storage):
+    """Grundriss und Raumbilder gehoeren allen; eigene aus 0.11.0 fuellen nur Luecken."""
+    own = {"title": "Tablet", "plan": {"bad": [9, 9], "wc": [1, 1]}, "looks": {"wc": {"w": 5}}, "house_floors": ["eg"]}
+    old = {"plan": {"bad": [0, 0]}, "level": 1, "devices": {"tablet-1": {"name": "T", "config": own}}}
+    hass_storage["home_panel.config"] = {"version": 1, "data": json.loads(json.dumps(old))}
+    await _setup(hass)
+    data = hass.data[DOMAIN]
+    assert data["config"]["plan"] == {"bad": [0, 0], "wc": [1, 1]}
+    assert data["config"]["looks"] == {"wc": {"w": 5}} and data["config"]["house_floors"] == ["eg"]
+    assert data["devices"]["tablet-1"]["config"] == {"title": "Tablet"}
+    assert hass_storage["home_panel.config_0_11_0"]["data"] == old             # Weg zurueck
+    ws = await hass_ws_client(hass)
+    # Ein Geraet darf keinen eigenen Grundriss mehr speichern
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "device": "tablet-1", "config": {"plan": {}}})
+    assert not (await ws.receive_json())["success"]
+    # Datei aus 0.11.0 laesst sich weiter importieren
+    await ws.send_json_auto_id({"type": "home_panel/config/replace", "config": {}, "devices": old["devices"]})
+    assert (await ws.receive_json())["success"]
+    assert data["config"]["plan"] == own["plan"] and "plan" not in data["devices"]["tablet-1"]["config"]

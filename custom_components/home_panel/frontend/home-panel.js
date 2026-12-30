@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.0";
-import * as R from "./raum.js?v=0.11.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.11.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.0";
-import { makeDevices, deviceId } from "./geraete.js?v=0.11.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.11.1";
+import * as R from "./raum.js?v=0.11.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.11.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.11.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.11.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.11.1";
+import { makeDevices, deviceId } from "./geraete.js?v=0.11.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.11.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
