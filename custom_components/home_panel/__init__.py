@@ -27,6 +27,8 @@ from .const import (
     VERSION,
     WEBCOMPONENT,
 )
+from .lights import LightManager
+from .plan import PlanManager
 from .shades import ShadeManager
 from .websocket import async_register_commands
 
@@ -53,6 +55,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "previous": await previous.async_load(),
         "cleaning": CleaningManager(hass),
         "shades": ShadeManager(hass),
+        "lights": LightManager(hass),
+        "plans": PlanManager(hass),
         "started": dt_util.utcnow().isoformat(),   # HA setzt beim Start alle Aenderungszeiten neu
     }
 
@@ -68,6 +72,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Raumreinigung und Automationen starten, beide Ansichten in die Seitenleiste eintragen."""
     await hass.data[DOMAIN]["cleaning"].async_setup(entry)
     await hass.data[DOMAIN]["shades"].async_setup(entry)
+    await hass.data[DOMAIN]["lights"].async_setup(entry)
+    await hass.data[DOMAIN]["plans"].async_setup(entry)
     for path, title, icon, layout in PANELS:
         await panel_custom.async_register_panel(
             hass,
@@ -97,4 +103,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await Store(hass, STORAGE_VERSION, STORAGE_KEY_OLD).async_remove()
     await hass.data[DOMAIN]["cleaning"].async_remove()
     await hass.data[DOMAIN]["shades"].async_remove()
+    await hass.data[DOMAIN]["lights"].async_remove()
+    await hass.data[DOMAIN]["plans"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)

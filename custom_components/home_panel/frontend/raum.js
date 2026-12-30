@@ -7,7 +7,7 @@
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
 export const UNIT = 0.3;             // Meter je Einheit
-export const MIN = 10 / 3, MAX = 40;   // Raumgroesse in Einheiten: 1 bis 12 m
+export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
 export const dm = (n) => Math.round(Math.round(n * 3) / 3 * 1e4) / 1e4;
 const S = 9, WALL = 5.2;             // Bildpunkte je Einheit, Wandhoehe
@@ -90,29 +90,31 @@ export const ITEMS = {
   coffee: ["Couchtisch", 2, 3, "wood", [[0, 0, 0, 2, 3, .8, "*"]]],
   low: ["Lowboard", .8, 4.5, "dark", [[0, 0, 0, .8, 4.5, 1, "*"]]],
   tv: ["Fernseher", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "dark"]]],
-  desk: ["Schreibtisch", 7, 2.6, "wood", [[.1, .2, 0, .5, 2.2, 1.7, "dark"], [6.4, .2, 0, .5, 2.2, 1.7, "dark"], [0, 0, 1.7, 7, 2.6, .3, "*"], [1.6, .4, 2, 3.6, .3, 1.5, "dark"]]],
-  desk2: ["Kleiner Tisch", 4, 2.2, "wood", [[.1, .2, 0, .4, 1.8, 1.7, "dark"], [3.5, .2, 0, .4, 1.8, 1.7, "dark"], [0, 0, 1.7, 4, 2.2, .3, "*"]]],
+  tvw: ["Fernseher an der Wand", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "*"]]],
+  wshelf: ["Wandregal", .8, 4, "wood", [[0, 0, 2.9, .8, 4, .22, "*"]]],
+  desk: ["Schreibtisch", 7, 2.6, "wood", [[.1, .2, 0, .5, 2.2, 1.36, "dark"], [6.4, .2, 0, .5, 2.2, 1.36, "dark"], [0, 0, 1.36, 7, 2.6, .2, "*"], [1.6, .4, 1.56, 3.6, .3, 1.3, "dark"]]],
+  desk2: ["Kleiner Tisch", 4, 2.2, "wood", [[.1, .2, 0, .4, 1.8, 1.36, "dark"], [3.5, .2, 0, .4, 1.8, 1.36, "dark"], [0, 0, 1.36, 4, 2.2, .2, "*"]]],
   ochair: ["Bürostuhl", 1.8, 1.9, "dark", [[0, 0, 0, 1.8, 1.8, 1.1, "*"], [0, 1.5, 1.1, 1.8, .4, 1.4, "*"]]],
   shelf: ["Regal", 1.6, 5, "wood", [[0, 0, 0, 1.6, .2, 4.4, "*"], [0, 4.8, 0, 1.6, .2, 4.4, "*"], [0, .2, .2, 1.6, 4.6, .2, "*"], [0, .2, 1.8, 1.6, 4.6, .2, "*"], [0, .2, 3.4, 1.6, 4.6, .2, "*"], [.2, .6, .4, 1.1, 1.8, 1, "rust"], [.2, 2, 2, 1.1, 2, 1, "blue"], [.2, .8, 3.6, 1.1, 1.4, .7, "soft"]]],
   heavy: ["Lagerregal", 1.8, 7.5, "dark", [[0, 0, 0, 1.8, 7.5, .3, "*"], [.2, .6, .3, 1.4, 2, 1.1, "wood"], [.2, 3.8, .3, 1.4, 2.4, .9, "rust"], [0, 0, 1.6, 1.8, 7.5, .3, "*"], [.2, 1.4, 1.9, 1.4, 2.6, 1.1, "soft"]]],
   bricks: ["Vitrine mit Modellen", 1.4, 4, "white", [[0, 0, 0, 1.4, 4, 1.2, "*"], [.2, .3, 1.2, .9, .9, .8, "rust"], [.3, 1.5, 1.2, .7, 1, 1.3, "blue"], [.2, 2.8, 1.2, .9, .9, .6, "plant"], [0, 0, 2.7, 1.4, 4, .2, "*"], [.3, .6, 2.9, .7, 1.6, .6, "dark"], [.3, 2.6, 2.9, .8, .8, .9, "wood"]]],
-  dtable: ["Esstisch", 5.4, 3.4, "wood", [[2.1, 1.1, 0, 1.2, 1.2, 1.5, "wood"], [0, 0, 1.5, 5.4, 3.4, .3, "*"]]],
-  chair: ["Stuhl", 1.3, 1.3, "dark", [[0, 0, 0, 1.3, 1.3, 1.1, "*"], [0, 0, 1.1, 1.3, .25, 1.2, "*"]]],
-  stool: ["Hocker", 1.2, 1.2, "dark", [[0, 0, 0, 1.2, 1.2, 1.1, "*"]]],
-  counter: ["Küchenzeile", 6.8, 2, "white", [[0, 0, 0, 6.8, 2, 2, "*"], [0, 0, 2, 6.8, 2, .2, "wood"]]],
-  counter2: ["Unterschrank", 2.4, 2, "white", [[0, 0, 0, 2.4, 2, 2, "*"], [0, 0, 2, 2.4, 2, .2, "wood"]]],
-  stove: ["Herd", 2, 2, "white", [[0, 0, 0, 2, 2, 2, "*"], [0, 0, 2, 2, 2, .2, "dark"]]],
-  fridge: ["Kühlschrank", 2, 2, "white", [[0, 0, 0, 2, 2, 4.2, "*"]]],
-  island: ["Kücheninsel", 4.8, 2.6, "white", [[.2, .2, 0, 4.4, 2.2, 1.9, "*"], [0, 0, 1.9, 4.8, 2.6, .2, "wood"]]],
-  tub: ["Badewanne", 6.4, 3, "white", [[0, 0, 0, 6.4, 3, 1.4, "*"], [.4, .4, 1.4, 5.6, 2.2, .05, "blue"]]],
+  dtable: ["Esstisch", 5.4, 3.4, "wood", [[2.1, 1.1, 0, 1.2, 1.2, 1.36, "wood"], [0, 0, 1.36, 5.4, 3.4, .2, "*"]]],
+  chair: ["Stuhl", 1.3, 1.3, "dark", [[0, 0, 0, 1.3, 1.3, .96, "*"], [0, 0, .96, 1.3, .25, .9, "*"]]],
+  stool: ["Hocker", 1.2, 1.2, "dark", [[0, 0, 0, 1.2, 1.2, .96, "*"]]],
+  counter: ["Küchenzeile", 6.8, 2, "white", [[0, 0, 0, 6.8, 2, 1.72, "*"], [0, 0, 1.72, 6.8, 2, .16, "wood"]]],
+  counter2: ["Unterschrank", 2.4, 2, "white", [[0, 0, 0, 2.4, 2, 1.72, "*"], [0, 0, 1.72, 2.4, 2, .16, "wood"]]],
+  stove: ["Herd", 2, 2, "white", [[0, 0, 0, 2, 2, 1.72, "*"], [0, 0, 1.72, 2, 2, .16, "dark"]]],
+  fridge: ["Kühlschrank", 2, 2, "white", [[0, 0, 0, 2, 2, 3.8, "*"]]],
+  island: ["Kücheninsel", 4.8, 2.6, "white", [[.2, .2, 0, 4.4, 2.2, 1.72, "*"], [0, 0, 1.72, 4.8, 2.6, .16, "wood"]]],
+  tub: ["Badewanne", 6.4, 3, "white", [[0, 0, 0, 6.4, 3, 1.2, "*"], [.4, .4, 1.2, 5.6, 2.2, .05, "blue"]]],
   shower: ["Dusche", 3, 3, "blue", [[0, 0, 0, 3, 3, .3, "white"], [0, 0, .3, .12, 3, 3.9, "*"], [.12, 0, .3, 2.88, .12, 3.9, "*"]]],
-  vanity: ["Waschtisch", 1.8, 2.8, "wood", [[0, 0, 0, 1.8, 2.8, 1.8, "*"], [0, 0, 1.8, 1.8, 2.8, .3, "white"]]],
+  vanity: ["Waschtisch", 1.8, 2.8, "wood", [[0, 0, 0, 1.8, 2.8, 1.6, "*"], [0, 0, 1.6, 1.8, 2.8, .2, "white"]]],
   basin: ["Waschbecken", 2.4, 1.6, "white", [[0, 0, 1.4, 2.4, 1.6, .6, "*"]]],
   toilet: ["Toilette", 3, 2, "white", [[0, 0, 0, .8, 2, 2.6, "*"], [.8, .2, 0, 2.2, 1.6, 1.1, "*"]]],
   stairs: ["Treppe", 3, 10, "wood", stairs],
   loft: ["Hochbett mit Regal", 6.2, 3.12, "blue", loftBed],
-  dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 2.2, "*"], [.15, 2, 1.75, 1.7, .05, .3, "dark"]]],
-  washer: ["Waschmaschine", 2, 2, "white", [[0, 0, 0, 2, 2, 2.2, "*"], [.4, 2, .5, 1.2, .05, 1.2, "blue"]]],
+  dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.15, 2, 1.4, 1.7, .05, .28, "dark"]]],
+  washer: ["Waschmaschine", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.4, 2, .4, 1.2, .05, 1, "blue"]]],
   coat: ["Garderobe", 1, 5, "wood", [[0, 0, 0, 1, 5, 1.2, "*"], [0, 0, 3.2, .8, 5, .3, "*"]]],
   rug: ["Teppich", 3, 6, "rust", [[0, 0, 0, 3, 6, .08, "*"]]],
   rug2: ["Teppich quadratisch", 3.6, 3.6, "soft", [[0, 0, 0, 3.6, 3.6, .08, "*"]]],
@@ -167,7 +169,7 @@ export const ONTOP = ["tlamp", "dlamp", "candle", "pend"];                     /
 const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
   "Wände und Treppen": ["part", "half", "pillar", "stairs"],
-  Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "low", "books", "shelf", "bricks", "piano", "xmas"],
+  Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "tvw", "low", "books", "shelf", "wshelf", "bricks", "piano", "xmas"],
   Schlafen: ["bed", "single", "loft", "night", "wardrobe", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "ochair", "server"],
   "Küche und Essen": ["counter", "counter2", "dish", "stove", "fridge", "island", "dtable", "chair", "stool"],
@@ -185,8 +187,15 @@ export const WALLS = { creme: "Creme", weiss: "Weiß", grau: "Grau", salbei: "Sa
 export const OPS = { win: ["Fenster", 4, 1.9, 4.6, "glass", "white"], french: ["Balkontür", 11 / 3, 0, 4.7, "glass", "white"], exit: ["Haustür", 8 / 3, 0, 4.4, "wood", "wood"], door: ["Zimmertür", 2, 0, 4.2, "white", "white"], gap: ["Durchgang", 3, 0, 4.4, "none", "white"], rad: ["Heizkörper", 8 / 3, .63, 2.3, "rad", "white"] };
 // Haushaltsgeraete, die ihren Zustand im Bild zeigen koennen (it.e = Zustandssensor, "-" = nicht)
 export const MACHINES = { washer: /wasch|wash|trockn|dry/i, dish: /geschirr|sp(ü|ue)l|dish/i, stove: /herd|ofen|oven|hob|kochfeld/i };
+/* Standardmasse fuer das ganze Haus: { win: { w, h, u, c, n }, ... } in Metern, siehe Einstellungen.
+ * Sie gelten ueberall, wo ein Fenster oder eine Tuer keine eigene Angabe hat. */
+let STD = {};
+export const setStd = (v) => { STD = v || {}; };
+export const opWidth = (t) => (STD[t]?.w ? STD[t].w / UNIT : OPS[t][1]);
+export const STD_KINDS = ["win", "french", "door", "exit"];
+export function stdOf(t) { const [, w, lo, hi] = OPS[t], s = STD[t] || {}; return { w: tenth(w * UNIT), u: tenth(lo * VUNIT), h: tenth((hi - lo) * VUNIT), c: "", n: 0, ...s }; }
 // Fluegel eines Fensters: eigene Angabe (op.n) oder nach der Breite
-export const panesOf = (op, w = op.w || OPS[op.t][1]) => OPS[op.t][4] !== "glass" ? 1 : op.n || (w < 3.4 ? 1 : w < 6.4 ? 2 : 3);
+export const panesOf = (op, w = op.w || opWidth(op.t)) => OPS[op.t][4] !== "glass" ? 1 : op.n || (w < 3.4 ? 1 : w < 6.4 ? 2 : 3);
 /* Oeffnungsrichtung. Anschlag links oder rechts, so wie man die Tuer im Bild sieht (op.s),
  * op.v = 1: oeffnet nach aussen. Vom Flur aus gehen Zimmertueren von allein in das Zimmer. */
 export const swingOf = (op, l, q) => ({ side: op.s || (q.ax === "x" ? "l" : "r"), out: op.v != null ? !!op.v : !!l.hall && op.t === "door" });
@@ -222,7 +231,7 @@ const RULES = [
 ];
 export const templateLook = (kind) => {
   const out = kind === "terrace" || kind === "solar";
-  return { w: 10, d: 10, floor: out ? "deck" : "holz", wall: out ? "keine" : "creme", items: TEMPLATES[kind][1] };
+  return { w: 10, d: 10, floor: out ? "deck" : "holz", wall: out ? "keine" : "creme", ...(kind === "terrace" ? { rail: 1 } : {}), items: TEMPLATES[kind][1] };
 };
 // Einrichtung eines Raums: eigene Angaben vor Vorlage
 export function lookOf(room, own) {
@@ -231,7 +240,14 @@ export function lookOf(room, own) {
   return { ...l, hall: test(room.name) === "hall" || (!test(room.name) && test(room.icon) === "hall"), items: l.items.filter((i) => ITEMS[i.t]) };
 }
 const scaleOf = (i) => (LIGHTS.includes(i.t) && !LONG.includes(i.t) ? i.s || 1 : 1);                 // Groesse einer Leuchte
-const dimsOf = (i) => i.t === "stairs" ? (({ b, m, L }) => [b + m, L])(stairSize(i)) : [ITEMS[i.t][1] * scaleOf(i), LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2] * scaleOf(i)];
+/* Moebel ausser Leuchten und Treppen haben auf Wunsch eigene Masse in Metern:
+ * iw Breite, id Tiefe, ih Hoehe, iz Abstand zum Boden. Ohne Angabe gelten die der Art. */
+export const canSize = (t) => !LIGHTS.includes(t) && t !== "stairs";
+export function itemMeters(i) {
+  const B = boxesOf(i.t, i.l), z0 = Math.min(...B.map((b) => b[2])), z1 = Math.max(...B.map((b) => b[2] + b[5]));
+  return { iw: i.iw ?? tenth(ITEMS[i.t][1] * UNIT), id: i.id ?? tenth(ITEMS[i.t][2] * UNIT), ih: i.ih ?? Math.max(.05, Math.round((z1 - z0) * VUNIT * 20) / 20), iz: i.iz ?? tenth(z0 * VUNIT) };
+}
+const dimsOf = (i) => canSize(i.t) && (i.iw || i.id) ? [i.iw ? i.iw / UNIT : ITEMS[i.t][1], LONG.includes(i.t) ? i.l || ITEMS[i.t][2] : i.id ? i.id / UNIT : ITEMS[i.t][2]] : i.t === "stairs" ? (({ b, m, L }) => [b + m, L])(stairSize(i)) : [ITEMS[i.t][1] * scaleOf(i), LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2] * scaleOf(i)];
 // Leuchten an Wand und Decke: Unterkante in Metern (it.h) oder die Vorgabe der Art
 export const hangs = (t) => HUNG.includes(t) || CEILING.includes(t);
 const baseZ = (t) => Math.min(...boxesOf(t).map((b) => b[2]));
@@ -329,13 +345,17 @@ export function backToFront(list) {
 }
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
+  // Moebel werden mit der Wandhoehe im Bild gestaucht, genau wie die Fenster. Sonst wuerde eine Kuechenzeile das Fenster darueber verdecken.
+  const own = canSize(it.t), flat = cap > 20 || hung || wall || it.t === "stairs" ? 1 : Math.min(1, Math.max(cap / WALL, low ? .62 : .72));
+  const base = own && (it.iw || it.id || it.ih || it.iz != null) ? boxesOf(it.t, D, it) : null, z0 = base ? Math.min(...base.map((b) => b[2])) : 0, sx = own && it.iw ? W / ITEMS[it.t][1] : 1, sy = own && it.id && !LONG.includes(it.t) ? D / ITEMS[it.t][2] : 1;
+  const sz = base && it.ih ? it.ih / VUNIT / (Math.max(...base.map((b) => b[2] + b[5])) - z0) : 1, up = base && it.iz != null ? it.iz / VUNIT : z0;
   const list = boxesOf(it.t, D, it).map(([x, y, z, w, d, h, c]) => {
+    if (base) { x *= sx; w *= sx; y *= sy; d *= sy; z = up + (z - z0) * sz; h *= sz; }
+    if (flat !== 1) { z *= flat; h *= flat; }
     if (wall && LONG.includes(it.t)) d = D;
     if (wall) h = Math.min(h, cap);
     if (k !== 1) { x *= k; y *= k; w *= k; d *= k; h *= k; z = hung ? bz + (z - bz) * k : z * k; }
     if (hung) z = (z + (it.h == null ? 0 : it.h * WALL / ROOM_H - bz)) * rise;      // haengt immer im selben Verhaeltnis zur Wand
-    if (low && (it.t === "lamp" || it.t === "tube")) { z *= .75; h *= .75; }
-    if (low && (it.t === "books" || it.t === "loft")) { z *= .72; h *= .72; }     // sonst verdeckt es die Raeume dahinter
     if (it.t === "stairs") { z *= rise; h *= rise; }          // endet immer an der Oberkante der Wand
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
@@ -380,11 +400,11 @@ export function itemPreview(t) {       // kleines Bild fuer die Auswahlliste
 export const ROOM_H = 2.5;
 const VUNIT = ROOM_H / WALL, tenth = (n) => Math.round(n * 10) / 10;
 export function opHeight(op) {
-  const [, , lo, hi] = OPS[op.t], u = Math.min(op.u ?? tenth(lo * VUNIT), ROOM_H - .3), h = Math.min(op.h ?? tenth((hi - lo) * VUNIT), tenth(ROOM_H - u));
+  const s = stdOf(op.t), u = Math.min(op.u ?? s.u, ROOM_H - .3), h = Math.min(op.h ?? s.h, tenth(ROOM_H - u));
   return { u, h, lo: u / VUNIT, hi: Math.min(WALL - .05, (u + h) / VUNIT) };
 }
 export function placeOp(op, l) {
-  const G = geometry(l), want = op.w || OPS[op.t][1], fit = G.walls.filter((q) => q.b - q.a >= Math.min(want, 1.2)), q = [...(fit.length ? fit : G.walls)].sort((a, b) => wallDist(a, op) - wallDist(b, op))[0];
+  const G = geometry(l), want = op.w || opWidth(op.t), fit = G.walls.filter((q) => q.b - q.a >= Math.min(want, 1.2)), q = [...(fit.length ? fit : G.walls)].sort((a, b) => wallDist(a, op) - wallDist(b, op))[0];
   const w = Math.min(want, q.b - q.a - .2), t = Math.max(q.a + .1 + w / 2, Math.min(q.b - .1 - w / 2, q.ax === "x" ? op.y : op.x));
   return { q, w, t, a: t - w / 2, b: t + w / 2 };
 }
@@ -394,7 +414,7 @@ export function autoOps(l, info) {
   const C = info.contacts || [], of = (k) => C.filter((c) => c.kind === k), out = [], G = geometry(l), back = G.walls.filter((q) => q.back && q.std === "hoch");
   if (l.wall === "keine") return out;
   const wins = of("fenster"), outer = of("aussentuer");
-  const add = (t, e, side, at, w = OPS[t][1]) => {
+  const add = (t, e, side, at, w = opWidth(t)) => {
     const legacy = l[{ win: "win", french: "outer", exit: "outer", door: "inner" }[t]];         // Angaben aus 0.6 bis 0.8
     if (legacy && !out.some((o) => o.old === t)) { if (legacy[0] === "-") return; [side, at] = legacy; }
     const free = (q, m) => m - w / 2 >= q.a && m + w / 2 <= q.b && !out.some((o) => o.q === q && Math.abs(o.m - m) < (o.w + w) / 2 + .2);
@@ -406,7 +426,7 @@ export function autoOps(l, info) {
   of("zimmertuer").forEach((c) => add("door", c.id, "r", .9));
   wins.forEach((c) => add("win", c.id, "r", 3.5));
   if (!wins.length && !outer.some((c) => c.glass) && (info.cover != null || l.win)) add("win", "", "r", 3.5);
-  outer.forEach((c) => add(c.glass ? "french" : "exit", c.id, wins.length ? "l" : "r", wins.length ? 3.2 : 3.5, c.glass && wins.length ? 2.6 : undefined));
+  outer.forEach((c) => add(c.glass ? "french" : "exit", c.id, wins.length ? "l" : "r", wins.length ? 3.2 : 3.5, c.glass && wins.length && !STD.french?.w ? 2.6 : undefined));
   if (l.inner && !of("zimmertuer").length) add("door", "", "r", .9);
   return out.map(({ t, x, y, w, e }) => ({ t, x, y, w, ...(e ? { e } : {}) }));
 }
@@ -419,7 +439,9 @@ function autoRad(l, ops) {
   return [{ t: "rad", ...wallPoint(q, m), w }];
 }
 export function opsOf(l, info) {
-  const list = l.ops ? l.ops.filter((o) => OPS[o.t]) : autoOps(l, info);
+  // Farbe und Fluegel aus den Standardwerten, wenn nichts Eigenes angegeben ist
+  const plain = (o) => { const s = STD[o.t]; return s && ((s.c && !o.c) || (s.n && !o.n)) ? { ...(s.c ? { c: s.c } : {}), ...(s.n ? { n: s.n } : {}), ...o } : o; };
+  const list = (l.ops ? l.ops.filter((o) => OPS[o.t]) : autoOps(l, info)).map(plain);
   return info.heat == null || l.rad || l.wall === "keine" ? list : [...list, ...autoRad(l, list)];
 }
 
@@ -480,6 +502,7 @@ function roomParts(l, info, o) {
     if (pat) for (let i = 1; i < seg(w); i++) { const x = i * w / seg(w); if (x > r.x && x < r.x + r.w) ground += `<polyline points="${pts([P(x, r.y), P(x, r.y + r.d)])}" class="plank"/>`; }
     if (pat === 2) for (let i = 1; i < seg(d); i++) { const y = i * d / seg(d); if (y > r.y && y < r.y + r.d) ground += `<polyline points="${pts([P(r.x, y), P(r.x + r.w, y)])}" class="plank"/>`; }
   }
+  if (o.bare) edge = ground = "";      // steht auf dem Dach: das Dach zeichnet floorPicture
   const parts = [], part = (x, y, pw, pd, svg) => parts.push({ x: x + ox, y: y + oy, w: pw, d: pd, svg });
 
   /* Waende mit ihren Fenstern und Tueren */
@@ -557,6 +580,25 @@ function roomParts(l, info, o) {
     if (low && !q.back && !h) return;
     if (g || mine) q.ax === "x" ? part(q.c, q.a, 0, q.b - q.a, g + mine) : part(q.a, q.c, q.b - q.a, 0, g + mine);
   });
+
+  /* Gelaender um Balkon oder Terrasse, 1 m hoch. Es fehlt, wo das Haus anschliesst: im Haus an den
+   * Nachbarraeumen (o.near), im einzelnen Bild am Ausschnitt der Form. */
+  if (out && l.rail) {
+    const top = (1 / VUNIT) * (low ? Math.max(.62, H / WALL) : .8), next = o.near || G.cuts.map(([x, y, w2, d2]) => ({ x, y, w: w2, d: d2 }));
+    for (const q of G.walls) {
+      let free = [[q.a, q.b]];
+      for (const r of next) {          // Abschnitte entfernen, an denen ein Raum liegt
+        const [c0, c1, t0, t1] = q.ax === "x" ? [r.x, r.x + r.w, r.y, r.y + r.d] : [r.y, r.y + r.d, r.x, r.x + r.w];
+        if (q.c < c0 - .35 || q.c > c1 + .35) continue;
+        free = free.flatMap(([a, b]) => [[a, Math.min(b, t0)], [Math.max(a, t1), b]].filter(([x, y]) => y - x > .3));
+      }
+      for (const [a, b] of free) {
+        const n = Math.max(1, Math.round((b - a) / 3.2)), rail = (z) => `<polyline points="${pts([line(q, a, z), line(q, b, z)])}" class="rail"/>`;
+        const g = poly([line(q, a, 0), line(q, b, 0), line(q, b, top), line(q, a, top)], "var(--glass)", ' opacity=".22"') + rail(top) + rail(top * .12) + Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n).map((t) => `<polyline points="${pts([line(q, t, 0), line(q, t, top)])}" class="rail"/>`).join("");
+        q.ax === "x" ? part(q.c, a, 0, b - a, g) : part(a, q.c, b - a, 0, g);
+      }
+    }
+  }
 
   /* Moebel: flache Teppiche gehoeren zum Boden, Wandleuchten zur Wand,
    * Tischlampen und Haengeleuchten zu dem Moebel, auf oder ueber dem sie sind */
@@ -730,16 +772,22 @@ export const overlaps = (a, b) => {     // beruecksichtigt Ausschnitte: Raeume d
 };
 
 /* rooms: [{ id, name, note, warn, look, info }], pos aus layoutFloor
+ * o.roof = Flaechen [{x,y,w,d}] des Flachdachs unter diesen Raeumen
  * o: { edit, sel, box, fit } - fit = Platz in Bildpunkten [b, h] fuer lesbare Namen; box haelt den Bildausschnitt waehrend des Ziehens fest */
 export function floorPicture(rooms, pos, o, esc) {
   const at = rooms.map((r) => ({ ...r, ...pos[r.id] })), m = o.edit ? 4 : 0;
-  const b = o.box || at.reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
+  const roof = o.roof || [], b = o.box || [...at, ...roof].reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
   const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
   const hook = (r, first) => o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
-  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true }) }));
+  const near = (r) => at.filter((q) => q !== r && q.look.wall !== "keine").flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
+  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), bare: !!o.roof }) }));
+  // Flachdach: Platte mit umlaufender Kante; innen liegende Kanten verschwinden unter den Nachbarflaechen
+  const slab = [...roof].sort((p, q) => p.x + p.y - q.x - q.y), face = (r, z) => [P(r.x, r.y, z), P(r.x + r.w, r.y, z), P(r.x + r.w, r.y + r.d, z), P(r.x, r.y + r.d, z)];
+  const cover = slab.map((r) => poly([P(r.x, r.y + r.d), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x, r.y + r.d, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], SHADE)).join("") +
+    slab.map((r) => poly(face(r, 0), "var(--roof)", ' stroke="var(--roof)" stroke-width=".8"')).join("");
   const marks = at.filter((r) => o.sel === r.id || hit.has(r.id)).map((r) => geometry(r.look).walls.map((q) => { const p = wallPoint(q, q.a), n = wallPoint(q, q.b); return `<polyline points="${pts([P(r.x + p.x, r.y + p.y), P(r.x + n.x, r.y + n.y)])}" class="picked${hit.has(r.id) ? " bad" : ""}"/>`; }).join("")).join("");
-  const svg = built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
+  const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const names = at.map((r) => { const B = geometry(r.look).big, [x, y] = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2); return `<text class="lbl" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan>${esc(r.name)}</tspan>${r.note ? `<tspan class="nt${r.warn ? " wn" : ""}" x="${x.toFixed(1)}" dy="1.15em">${esc(r.note)}</tspan>` : ""}</text>`; }).join("");
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;

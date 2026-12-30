@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -85,7 +85,12 @@ DEFAULT_CONFIG = {
     "columns_phone": 2,               # Raeume pro Zeile (iPhone)
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
+    "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"
+    "op_std": {},                     # Standardmasse je Art von Fenster und Tuer (Meter)
     "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
+    "light_rules": {},                # Automationen: Licht bei Bewegung je Raum, siehe LIGHT_DEFAULTS
+    "light_times": {},                # Helligkeit und Lichtfarbe je Tageszeit, siehe LIGHT_TIMES
+    "clean_plans": {},                # Automationen: Reinigungsplaene, siehe PLAN_DEFAULTS
     "machines": True,                 # Haushaltsgeraete mit Restzeit anzeigen
     "badges": True,                   # Restzeit als Schild im Raumbild
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
@@ -128,4 +133,43 @@ SHADE_DEFAULTS = {
     "use_day": True,                  # nur bei Tag
     "use_sun": False,                 # nur wenn die Sonne auf das Fenster scheint
     "scene": "",                      # Lichtszene, solange ein Geraet laeuft
+}
+
+# Vorgaben einer Lichtregel (lights.py). Gespeichert werden nur Abweichungen.
+LIGHT_DEFAULTS = {
+    "on": False,                      # Regel eingeschaltet
+    "motion": [],                     # Melder, auch aus anderen Raeumen
+    "doors": [],                      # Tuerkontakte, die ebenfalls einschalten
+    "lights": [],                     # Lampen
+    "night_lights": [],               # nachts nur diese Lampen, leer = dieselben wie sonst
+    "cond": "sun",                    # wann: always | sun (Sonnenstand) | lux (Helligkeitssensor)
+    "sun": 5,                         # Sonne tiefer als x Grad
+    "lux_e": "",                      # Helligkeitssensor
+    "lux": 20,                        # dunkler als x Lux
+    "after": 60,                      # Sekunden ohne Bewegung bis zum Ausschalten
+    "adapt": True,                    # Helligkeit und Lichtfarbe nach Tageszeit, sonst wie zuletzt
+    "devices": [],                    # nicht einschalten, solange ein Geraet laeuft: [{"e", "on": W}]
+    "block": "",                      # nicht einschalten, solange dieser Schalter an ist
+}
+
+# Licht je Tageszeit, gilt fuer alle Lichtregeln: Beginn, Helligkeit in %, Lichtfarbe in Kelvin
+LIGHT_TIMES = {
+    "day": "07:00", "day_bri": 90, "day_ct": 5500,
+    "eve": "19:00", "eve_bri": 60, "eve_ct": 4000,
+    "night": "23:00", "night_bri": 30, "night_ct": 2000,
+}
+
+# Vorgaben eines Reinigungsplans (plan.py)
+PLAN_DEFAULTS = {
+    "on": False,                      # Plan eingeschaltet
+    "vacuum": "",                     # Roboter
+    "areas": [],                      # Raeume (area_id)
+    "days": [0, 1, 2, 3, 4, 5, 6],    # Wochentage, 0 = Montag
+    "time": "09:00",
+    "mode": "vacuum",                 # vacuum | vac_and_mop | mop ...
+    "fan": "",                        # Saugstufe, leer = nicht aendern
+    "water": "",                      # Wisch-Intensitaet, leer = nicht aendern
+    "route": "",                      # Wisch-Modus, leer = nicht aendern
+    "passes": 1,
+    "away": [],                       # nur starten, wenn diese Personen weg sind
 }

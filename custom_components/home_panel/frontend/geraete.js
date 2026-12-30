@@ -17,7 +17,7 @@ export const GROUPS = {
 };
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
 const PAGE_GROUP = { allgemein: "anzeige", start: "anzeige", aussehen: "farben", schoner: "schoner", status: "inhalte", kacheln: "inhalte", detail: "inhalte", raeume: "raeume", klassen: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["grundriss", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden"];
+const SHARED = ["grundriss", "haus", "standard", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden", "licht", "putzplan"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";
@@ -142,7 +142,7 @@ export function makeDevices(H, UI) {
     let x = null;
     try { if (f.size < 2e6) x = JSON.parse(await f.text()); } catch { /* keine JSON-Datei */ }
     if (x?.app !== "home-panel" || typeof x.config !== "object" || !x.config) { a._say("Das ist keine Sicherung von Home-Panel"); return; }
-    const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => k in H.DEFAULTS && !["clean", "shade_defaults", "shades_state"].includes(k)));      // Unbekanntes aus neueren Versionen weglassen
+    const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => k in H.DEFAULTS && !["clean", "shade_defaults", "shades_state", "light_defaults", "light_state", "plan_defaults", "plan_state"].includes(k)));      // Unbekanntes aus neueren Versionen weglassen
     a._imp = { name: f.name, created: x.created, version: String(x.version || "unbekannt"), level: Number(x.level) || 0, config, devices: x.devices && typeof x.devices === "object" ? x.devices : {}, useConfig: true, useDevices: true };
     a._queue();
   }

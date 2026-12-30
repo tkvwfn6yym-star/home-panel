@@ -44,7 +44,7 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen"):
+    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln"):
         assert f'"./{name}.js?v={VERSION}"' in script
         assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
@@ -163,6 +163,34 @@ async def test_room_shapes(hass, hass_ws_client):
     for nr, part in enumerate(bad, 2):
         await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": {"looks": {"a": part}}})
         assert not (await ws.receive_json())["success"], part
+
+
+async def test_house_sizes_and_rules(hass, hass_ws_client):
+    """Haus, Standardmasse, Moebelgroessen, Lichtregeln und Reinigungsplan (0.17.0)."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    good = {
+        "house_rooms": {"balkon": "og", "pv": "__dach", "schuppen": "-"},
+        "op_std": {"win": {"w": 1.2, "h": 1.3, "u": 0.9, "c": "white", "n": 2}, "door": {"c": ""}},
+        "looks": {"balkon": {"rail": 1, "items": [{"t": "tub", "x": 0, "y": 0, "iw": 1.7, "id": 0.75, "ih": 0.6, "iz": 0}]}},
+        "light_rules": {"flur": {"on": True, "motion": ["binary_sensor.a"], "lights": ["light.a"], "cond": "lux", "after": 10}},
+        "light_times": {"day": "07:00", "night_ct": 1500},
+        "clean_plans": {"p1": {"on": True, "vacuum": "vacuum.og", "areas": ["kuche"], "days": [0, 3], "time": "19:30"}},
+    }
+    await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
+    assert (await ws.receive_json())["success"]
+    for nr, bad in enumerate((
+        {"op_std": {"dach": {}}}, {"looks": {"balkon": {"rail": 2}}},
+        {"light_rules": {"flur": {"after": 0}}}, {"light_rules": {"flur": {"cond": "mond"}}},
+        {"light_times": {"day": "7"}}, {"clean_plans": {"p1": {"days": [7]}}}, {"clean_plans": {"p1": {"time": ""}}},
+    ), start=2):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": bad})
+        assert not (await ws.receive_json())["success"], bad
+    await ws.send_json({"id": 20, "type": "home_panel/config/subscribe"})
+    assert (await ws.receive_json())["success"]
+    config = (await ws.receive_json())["event"]
+    assert config["light_times"]["eve"] == "19:00" and config["light_times"]["night_ct"] == 1500
+    assert config["light_state"]["flur"]["automations"] == [] and "p1" in config["plan_state"]["plans"]
 
 
 async def test_save_needs_admin(hass, hass_ws_client, hass_read_only_access_token):

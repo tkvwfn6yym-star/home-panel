@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, SHADE_DEFAULTS, SIGNAL_CONFIG
+from .const import DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -30,11 +30,12 @@ _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
 _NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
 _NAME = vol.Match(r"^[a-z0-9_]{1,20}$")        # Kennung eines Moebels, Bodens usw.
 _SPOT = vol.All([vol.Any(vol.In(["l", "r", "-"]), _NUM)], vol.Length(min=2, max=2))
+_SIZE = vol.All(vol.Any(int, float), vol.Range(min=0.05, max=6))
 _WALL = vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3))   # Wandhoehe in m
 _LOOK = {                                      # Einrichtung eines Raums, siehe raum.js
     # Groesse in Einheiten zu 0,3 m; 0,1 m sind eine Drittel-Einheit
-    vol.Optional("w"): vol.All(vol.Any(int, float), vol.Range(min=3, max=40)),
-    vol.Optional("d"): vol.All(vol.Any(int, float), vol.Range(min=3, max=40)),
+    vol.Optional("w"): vol.All(vol.Any(int, float), vol.Range(min=3, max=67)),
+    vol.Optional("d"): vol.All(vol.Any(int, float), vol.Range(min=3, max=67)),
     vol.Optional("floor"): _NAME,
     vol.Optional("wall"): _NAME,
     vol.Optional("win"): _SPOT,
@@ -78,6 +79,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     ),
     # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
     vol.Optional("rad"): vol.In([0, 1]),
+    vol.Optional("rail"): vol.In([0, 1]),       # Gelaender um Balkon oder Terrasse
     vol.Optional("man"): vol.All([_NUM], vol.Length(min=2, max=2)),   # Platz der Person
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(
@@ -103,6 +105,11 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Optional("s"): vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3)),   # Leuchte: Groesse
                 vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0, max=3)),     # Leuchte: Hoehe in m
                 vol.Optional("g"): _NAME,           # Leuchte: feste Lichtfarbe
+                # Moebel mit eigenen Massen in Metern: Breite, Tiefe, Hoehe, Abstand zum Boden
+                vol.Optional("iw"): _SIZE,
+                vol.Optional("id"): _SIZE,
+                vol.Optional("ih"): _SIZE,
+                vol.Optional("iz"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2.5)),
                 vol.Optional("b"): _NUM,            # Treppe: Breite
                 vol.Optional("m"): _NUM,            # Treppe: zweiter Lauf
                 vol.Optional("f"): vol.In(["l", "r"]),       # Treppe: Kehre
@@ -145,6 +152,47 @@ _SHADE = {                                     # Regel eines Rollladens, siehe S
     vol.Optional("use_day"): bool,
     vol.Optional("use_sun"): bool,
     vol.Optional("scene"): _ENTITY,
+}
+
+_ENTITIES = vol.All([_ENTITY], vol.Length(max=40))
+_TIME = vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")
+_KELVIN = vol.All(int, vol.Range(min=1500, max=7000))
+_DIM = vol.All(int, vol.Range(min=1, max=100))
+_LIGHT = {                                     # Licht bei Bewegung, siehe LIGHT_DEFAULTS
+    vol.Optional("on"): bool,
+    vol.Optional("motion"): _ENTITIES,
+    vol.Optional("doors"): _ENTITIES,
+    vol.Optional("lights"): _ENTITIES,
+    vol.Optional("night_lights"): _ENTITIES,
+    vol.Optional("cond"): vol.In(["always", "sun", "lux"]),
+    vol.Optional("sun"): vol.All(int, vol.Range(min=-15, max=40)),
+    vol.Optional("lux_e"): _ENTITY,
+    vol.Optional("lux"): vol.All(int, vol.Range(min=1, max=5000)),
+    vol.Optional("after"): vol.All(int, vol.Range(min=5, max=7200)),
+    vol.Optional("adapt"): bool,
+    vol.Optional("devices"): vol.All(
+        [{vol.Required("e"): _ENTITY, vol.Required("on"): _WATT}], vol.Length(max=20)
+    ),
+    vol.Optional("block"): _ENTITY,
+}
+_LIGHT_TIMES = {
+    vol.Optional(key): kind
+    for part in ("day", "eve", "night")
+    for key, kind in ((part, _TIME), (f"{part}_bri", _DIM), (f"{part}_ct", _KELVIN))
+}
+_OPTION = vol.All(str, vol.Length(max=40))
+_PLAN = {                                      # Reinigungsplan, siehe PLAN_DEFAULTS
+    vol.Optional("on"): bool,
+    vol.Optional("vacuum"): _ENTITY,
+    vol.Optional("areas"): _ENTITIES,
+    vol.Optional("days"): vol.All([vol.All(int, vol.Range(min=0, max=6))], vol.Length(max=7)),
+    vol.Optional("time"): _TIME,
+    vol.Optional("mode"): _OPTION,
+    vol.Optional("fan"): _OPTION,
+    vol.Optional("water"): _OPTION,
+    vol.Optional("route"): _OPTION,
+    vol.Optional("passes"): vol.All(int, vol.Range(min=1, max=3)),
+    vol.Optional("away"): _ENTITIES,
 }
 
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
@@ -200,7 +248,20 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_room"): _WALL,
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
+        vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
+        vol.Optional("op_std"): {
+            vol.In(["win", "french", "door", "exit"]): {
+                vol.Optional("w"): _SIZE,
+                vol.Optional("h"): _SIZE,
+                vol.Optional("u"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2.5)),
+                vol.Optional("c"): vol.Any("", _NAME),
+                vol.Optional("n"): vol.All(int, vol.Range(min=0, max=4)),
+            }
+        },
         vol.Optional("shades"): {vol.Match(r"^cover\.[a-z0-9_]+$"): _SHADE},
+        vol.Optional("light_rules"): {vol.All(str, vol.Length(max=255)): _LIGHT},
+        vol.Optional("light_times"): _LIGHT_TIMES,
+        vol.Optional("clean_plans"): {_NAME: _PLAN},
         vol.Optional("machines"): bool,
         vol.Optional("badges"): bool,
         vol.Optional("side_picture"): bool,
@@ -270,6 +331,11 @@ def ws_subscribe(
         config["clean"] = hass.data[DOMAIN]["cleaning"].describe()   # nur Anzeige
         config["shade_defaults"] = SHADE_DEFAULTS
         config["shades_state"] = hass.data[DOMAIN]["shades"].describe()   # nur Anzeige
+        config["light_defaults"] = LIGHT_DEFAULTS
+        config["light_times"] = {**LIGHT_TIMES, **config["light_times"]}
+        config["light_state"] = hass.data[DOMAIN]["lights"].describe()    # nur Anzeige
+        config["plan_defaults"] = PLAN_DEFAULTS
+        config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
         previous = hass.data[DOMAIN]["previous"]
         config["previous"] = previous["created"] if previous else None

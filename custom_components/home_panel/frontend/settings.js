@@ -51,10 +51,12 @@ export function makeSettings(H) {
   const contacts = (a) => a._m.visible.flatMap((r) => r.of("binary_sensor"));
 
   // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
-  const editor = H.makeEditor(H, { grp, text, select, pick, swatch });
+  const editor = H.makeEditor(H, { grp, text, select, pick, swatch, drop });
   const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet, Export und Import (geraete.js)
 
   const auto = H.makeAutomations(H, { grp, text, toggle, link, pick, drop });      // Regeln fuer Rolllaeden (automationen.js)
+
+  const rules = H.makeRules(H, { grp, text, toggle, link, pick, drop });            // Licht bei Bewegung und Reinigungsplan (regeln.js)
 
   /* ---- Navigation ---- */
   /* Sechs Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
@@ -66,18 +68,20 @@ export function makeSettings(H) {
       ["start", "mdi:home-outline", "Startbildschirm", (a) => a._cfg.start === "haus" ? "Haus" : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || "Räume"],
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"]]],
     ["gestaltung", "mdi:sofa-outline", "Grundriss und Einrichtung", "Räume anordnen, Möbel, Wände", [
-      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["einrichten", "mdi:sofa-outline", "Räume einrichten"], ["waende", "mdi:wall", "Wandhöhe"]]],
+      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["haus", "mdi:home-outline", "Im Haus"], ["einrichten", "mdi:sofa-outline", "Räume einrichten"], ["standard", "mdi:window-closed-variant", "Fenster und Türen"], ["waende", "mdi:wall", "Wandhöhe"]]],
     ["geraete", "mdi:floor-plan", "Räume und Geräte", "Was im Panel vorkommt", [
       ["raeume", "mdi:floor-plan", "Räume", (a) => `${a._m.visible.length} sichtbar`], ["klassen", "mdi:shape-outline", "Gerätearten", (a) => a._cfg.hidden_kinds.length ? `${a._cfg.hidden_kinds.length} ausgeblendet` : "Alle"],
-      ["fenster", "mdi:window-open-variant", "Fenster und Türen", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
+      ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
       ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }],
       ["personen", "mdi:account-multiple", "Personen", (a) => String(a._persons().length)]]],
     ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Raumansicht, Statuskarten", [
       ["kacheln", "mdi:view-grid-outline", "Etagenübersicht", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
       ["status", "mdi:view-agenda-outline", "Statuskarten", (a) => `${a._cfg.cards.length} von ${Object.keys(CARDS).length}`],
       ["kalender", "mdi:calendar", "Kalender", (a) => a._cfg.calendars.length ? `${a._cfg.calendars.length} gewählt` : "Keiner"], ["listen", "mdi:cart-outline", "Listen", (a) => a._cfg.todo_lists.length ? `${a._cfg.todo_lists.length} gewählt` : "Keine"]]],
-    ["auto", "mdi:window-shutter-auto", "Automationen", "Rollläden und Reinigung", [
-      ["rolllaeden", "mdi:window-shutter-auto", "Rollläden", (a) => auto.status(a), (a) => auto.covers(a).length], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
+    ["auto", "mdi:window-shutter-auto", "Automationen", "Rollläden, Licht und Reinigung", [
+      ["rolllaeden", "mdi:window-shutter-auto", "Rollläden", (a) => auto.status(a), (a) => auto.covers(a).length],
+      ["licht", "mdi:lightbulb-auto-outline", "Licht", (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
+      ["putzplan", "mdi:calendar-clock", "Reinigungsplan", (a) => rules.planStatus(a), (a) => rules.planCount(a)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
     ["system", "mdi:cog-outline", "System", "Dieses Gerät, Sicherung, Version", [
       ["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => dev.owns(a) ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
@@ -88,7 +92,7 @@ export function makeSettings(H) {
 
   /* ---- Seiten ---- */
   const PAGES = {
-    rolllaeden: auto.listPage,
+    rolllaeden: auto.listPage, licht: rules.lightList, putzplan: rules.planList,
     geraet: dev.devicePage, sicherung: dev.backupPage,
     allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
@@ -100,9 +104,10 @@ export function makeSettings(H) {
           (c.start === "raeume" ? select("Etage", "Auf dem iPhone stehen alle Etagen untereinander", "f-sfloor", [["", "Erste Etage"], ...a._m.floors.map((f) => [f.floor_id, f.name])], c.start_floor, cfg("start_floor")) : "")) +
         (c.start === "haus" ? `<button class="wide" data-act="spage" data-id="grundriss">Grundriss anpassen</button>` : "")]; },
 
-    grundriss: (a) => { const on = editor.houseFloors(a).map((f) => f.floor_id);
-      return ["Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", a._m.floors.map((f) => link("mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join("")) +
-        grp("Im Haus zeigen", a._m.floors.map((f) => toggle(f.name, "", on.includes(f.floor_id), `data-act="hfloor" data-id="${esc(f.floor_id)}"`)).join(""), "Möbel, Boden, Fenster und Türen stellst du unter „Räume einrichten“ ein.")]; },
+    grundriss: (a) => { const L = [...(editor.level(a, editor.ROOF).rooms.length ? [editor.level(a, editor.ROOF)] : []), ...a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length)];
+      return ["Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", L.map((f) => link(f.roof ? "mdi:home-roof" : "mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join(""),
+        "Balkon oder Solaranlage mit ins Haus nehmen: unter „Im Haus“.")]; },
+    haus: editor.housePage, standard: editor.stdPage,
     waende: (a) => ["Wandhöhe", "Wie hoch die Wände in den Bildern sind.", grp("", editor.wallPart(a) + toggle("Kleine Räume angleichen", "In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken", a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), "Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du beim Einrichten des Raums.")],
 
     // Alle Raeume als Bild, ein Tipp oeffnet den Raum-Editor
@@ -148,7 +153,7 @@ export function makeSettings(H) {
       const S = a._hass.states, state = (i) => DEAD.includes(S[i].state) ? "Nicht erreichbar" : a._isOn(i) ? "Offen" : "Geschlossen";
       const rooms = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)).filter((r) => r.all.some((i) => kindOf(a._hass, i) === "binary_sensor"));
       const placed = new Set(rooms.flatMap((r) => r.all)), rest = Object.keys(S).filter((i) => kindOf(a._hass, i) === "binary_sensor" && !placed.has(i) && a._hass.entities[i] && !a._hass.entities[i].hidden);
-      return ["Fenster und Türen", "Die Kontakte kommen aus dem jeweiligen Raum in Home Assistant. Hier legst du fest, was sie überwachen.",
+      return ["Kontakte an Fenstern und Türen", "Die Kontakte kommen aus dem jeweiligen Raum in Home Assistant. Hier legst du fest, was sie überwachen.",
         (rooms.map((r) => grp(r.name, r.all.filter((i) => kindOf(a._hass, i) === "binary_sensor").map((i) => select(label(a._hass, i, r), [state(i), a._cfg.hidden_entities.includes(i) ? "ausgeblendet" : ""].filter(Boolean).join(", "), "ok-" + i, Object.entries(H.OPEN_KINDS), a._openKind(i), `data-act="okind" data-e="${esc(i)}"`)).join(""))).join("") || grp("", "", "Kein Fenster- oder Türkontakt in deinen Räumen gefunden."))
           + grp("Zimmertüren", `<div class="sr">${text("Als offen melden", "Auf Kacheln und in der Statuskarte")}<button class="sw${a._cfg.inner_doors ? " on" : ""}" role="switch" aria-checked="${a._cfg.inner_doors}" aria-label="Zimmertüren als offen melden" data-act="sbool" data-k="inner_doors"><i></i></button></div>`, "Aus: Zimmertüren erscheinen nur im Raumbild und in der Raumansicht.") +
           (rest.length ? grp("Ohne Raum", rest.map((i) => `<div class="sr">${text(name(a, i), i)}<span class="val">${state(i)}</span></div>`).join(""), "Diese Kontakte erscheinen nicht im Panel. Ordne ihnen in Home Assistant einen Raum mit Etage zu, falls sie zu einem Raum gehören. Zusammenfassungen brauchen keinen Raum.") : "")]; },
@@ -221,7 +226,7 @@ export function makeSettings(H) {
     let page = null;
     if (root === "b") page = group && [group[2], "", `<div class="box2 sg">${pagesOf(a, group).map(([id, ic, n, val]) => row(id, ic, n, "", val?.(a))).join("")}</div>`];     // iPhone: Seiten eines Bereichs
     else if (root === "einrichten" && sub) page = editor.roomPage(a, sub); else if (root === "grundriss" && sub) page = editor.planPage(a, sub);
-    else if (root === "raeume" && sub) page = roomPage(a, sub, part); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "rolllaeden" && sub) page = auto.coverPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[root]?.(a);
+    else if (root === "raeume" && sub) page = roomPage(a, sub, part); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "rolllaeden" && sub) page = auto.coverPage(a, sub); else if (root === "licht" && sub) page = rules.lightPage(a, sub); else if (root === "putzplan" && sub) page = rules.planPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[root]?.(a);
     const nav = `<nav class="snav" aria-label="Einstellungen"><div class="box2">${areas.map((g) => row(a._phone ? "b/" + g[0] : pagesOf(a, g)[0][0], g[1], g[2], g[3], "", g === group && !a._phone)).join("")}</div></nav>`;
     const parent = sub && group?.[4].find((n) => n[0] === root)?.[2], tabs = sub ? page?.[3] || [] : a._phone || !group ? [] : pagesOf(a, group).map((n) => [n[0], n[2]]);
     return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? "Zurück" : "Einstellungen schließen"}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : "Einstellungen"}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}Rückgängig</button>` : ""}</header>
@@ -233,7 +238,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
@@ -254,7 +259,7 @@ export function makeSettings(H) {
     return false;
   }
   function change(a, act, d, value) {
-    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value)) return true;
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };
@@ -272,7 +277,7 @@ export function makeSettings(H) {
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click, change, submit, editor, file: dev.file, watch: (a) => auto.watch(a, a._view.id) };
+  return { view, click, change, submit, editor, file: dev.file, watch: (a) => [...auto.watch(a, a._view.id), ...rules.watch(a, a._view.id)] };
 }
 
 export const SETTINGS_CSS = `

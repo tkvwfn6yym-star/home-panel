@@ -1,5 +1,18 @@
 # Verlaufsprotokoll
 
+## 0.17.0 (30.12.2026)
+
+- Neu: Einstellungen > Grundriss und Einrichtung > „Im Haus“. Je Raum wählbar, auf welcher Etage er in der Hausansicht erscheint, auch auf einem Flachdach.
+- Neu: Balkon mit Geländer. Bei der L-Form ist die Breite beider Arme einstellbar. Räume dürfen bis 20 m lang sein.
+- Neu: Die Solaranlage auf dem Dach zeigt ihre aktuelle Leistung.
+- Neu: Möbel haben eigene Maße (Breite, Tiefe, Höhe, bei Wandmöbeln auch der Abstand zum Boden).
+- Neu: Fernseher an der Wand und Wandregal.
+- Neu: „Fenster und Türen“ mit Standardmaßen und Farben für das ganze Haus.
+- Geändert: Möbel haben realistische Höhen. Die Küchenzeile verdeckt das Fenster nicht mehr.
+- Neu: Automationen > Licht. Licht bei Bewegung je Raum, mit Nachtlicht, Tageszeiten, Sonnenstand oder Helligkeitssensor und Pause bei laufendem Gerät oder Schlafmodus.
+- Neu: Automationen > Reinigungsplan mit Wochentagen, Uhrzeit, Räumen und „nur wenn unterwegs“.
+- Behoben: Der Doppeltipp auf einen Raum konnte auf langsamen Geräten verloren gehen. Eine hängende Animation sperrt den Wechsel nicht mehr.
+
 ## 0.16.0 (30.12.2026)
 
 - Geändert: Die Einstellungen sind in sechs Bereiche gegliedert: Anzeige, Grundriss und Einrichtung, Räume und Geräte, Übersicht, Automationen, System. Auf Tablet und PC stehen die Seiten eines Bereichs als Reiter oben.

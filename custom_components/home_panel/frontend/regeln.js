@@ -1,0 +1,210 @@
+/* ============================================================================
+ * Home-Panel - Einstellungen > Automationen: Licht bei Bewegung und Reinigungsplan
+ * Gerechnet und geschaltet wird in Home Assistant (lights.py und plan.py), hier stehen nur
+ * Einstellungen und Anzeige. Alles erscheint nur, wenn es passende Geraete gibt.
+ *   Licht:  Seiten "licht", "licht/<Raum>", "licht/__zeiten"      Tasten "rl..."
+ *   Plan:   Seiten "putzplan", "putzplan/<Kennung>"               Tasten "rp..."
+ * ========================================================================== */
+const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const PARTS = [["day", "Tag"], ["eve", "Abend"], ["night", "Nacht"]];
+
+export function makeRules(H, UI) {
+  const { esc, ico, num, DEAD, CLEAN_DE } = H, { grp, text, toggle, link, pick, drop } = UI;
+  const S = (a) => a._hass.states, name = (a, id) => S(a)[id]?.attributes.friendly_name || id;
+  const sorted = (a, l) => [...l].sort((x, y) => name(a, x).localeCompare(name(a, y), "de"));
+  const area = (a, id) => a._areaOf(id), room = (a, id) => a._hass.areas[id]?.name || "";
+  const all = (a, dom, ok = () => true) => sorted(a, Object.keys(S(a)).filter((i) => i.startsWith(dom + ".") && !a._hass.entities[i]?.hidden && ok(S(a)[i].attributes, i)));
+  const ready = (a) => "on" in a._cfg.light_defaults;      // fehlt, solange HA nach einem Update noch nicht neu gestartet ist
+  const motions = (a) => all(a, "binary_sensor", (x) => ["motion", "occupancy", "presence"].includes(x.device_class));
+  const doors = (a) => all(a, "binary_sensor", (x, i) => ["door", "opening", "garage_door"].includes(x.device_class) && area(a, i));
+  const lamps = (a) => all(a, "light", (x, i) => !x.entity_id && !x.is_hue_group && area(a, i));      // Gruppen wuerden doppelt schalten
+  const lux = (a) => all(a, "sensor", (x) => x.device_class === "illuminance");
+  const meters = (a) => all(a, "sensor", (x) => x.device_class === "power");
+  const toggled = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
+  const service = (a, id, on) => a._call("automation", on ? "turn_on" : "turn_off", id);
+  const secs = (n) => (n < 60 ? `${n} s` : n % 60 ? `${num(n / 60)} min` : `${n / 60} min`);
+
+  // Zahl mit Minus und Plus. set = Speicherziel "Bereich|Kennung|Feld|Nummer"
+  const number = (set, t, sub, v, step, lo, hi, unit) => { const d = `data-id="${esc(set)}" data-lo="${lo}" data-hi="${hi}"`,
+    b = (n, icon, w) => `<button class="rb" data-act="rstep" ${d} data-v="${n}" aria-label="${esc(t)} ${w}"${(n < 0 ? v <= lo : v >= hi) ? " disabled" : ""}>${ico(icon)}</button>`;
+    return `<div class="sr" data-key="${esc(set)}">${text(t, sub)}${b(-step, "mdi:minus", "kleiner")}<label class="mtr"><input type="number" inputmode="numeric" step="1" min="${lo}" max="${hi}" value="${v}" id="${esc("rn-" + set)}" data-act="rnum" ${d} aria-label="${esc(t)}"/>${unit}</label>${b(step, "mdi:plus", "größer")}</div>`; };
+  // Andere Automationen fuer dieselben Geraete, mit Schalter
+  const oldList = (a, ids, hint) => (ids.length ? grp("Andere Automationen dafür", ids.map((i) => toggle(name(a, i), a._isOn(i) ? "Aktiv" : "Ausgeschaltet", a._isOn(i), `data-act="rold" data-id="${esc(i)}"`)).join(""), hint) : "");
+  // Vor dem Einschalten anbieten, alte Automationen auszuschalten. Sonst liefen beide
+  function takeOver(a, ids, done) {
+    const busy = ids.filter((i) => a._isOn(i));
+    if (!busy.length) return done();
+    a._ask(`${busy.map((i) => `„${name(a, i)}“`).join(" und ")} ausschalten und die neue Regel einschalten?`, "Umstellen", async () => {
+      try { for (const i of busy) await a._hass.callService("automation", "turn_off", {}, { entity_id: i }); }
+      catch (e) { return a._say(`Nicht umgestellt: ${e?.message || "unbekannter Fehler"}`); }
+      done(); });
+  }
+
+  /* ---- Licht bei Bewegung ---- */
+  const L = {
+    rule: (a, r) => ({ ...a._cfg.light_defaults, ...a._cfg.light_rules[r] }),
+    save: (a, r, part) => a._save({ light_rules: { ...a._cfg.light_rules, [r]: { ...a._cfg.light_rules[r], ...part } } }),
+    live: (a, r) => a._cfg.light_state?.[r] || {},
+    others: (a, r) => (L.live(a, r).automations || []).filter((i) => S(a)[i]),
+    // Raeume mit Lampen: erst die mit eigenem Melder oder Regel, dann der Rest
+    rooms: (a) => { if (!ready(a)) return [[], []]; const lit = new Set(lamps(a).map((i) => area(a, i))), sense = motions(a), own = new Set(sense.map((i) => area(a, i)));
+      const list = a._m.visible.filter((r) => a._cfg.light_rules[r.area_id] || (sense.length && lit.has(r.area_id))); const near = (r) => a._cfg.light_rules[r.area_id] || own.has(r.area_id);
+      return [list.filter(near), list.filter((r) => !near(r))]; },
+    why: (a, r) => { const s = L.live(a, r), x = L.rule(a, r); if (!a._cfg.light_rules[r]) return "Noch keine Regel"; if (!x.on) return "Regel ist ausgeschaltet";
+      if (!x.motion.length && !x.doors.length) return "Es fehlt ein Melder"; if (!x.lights.length) return "Es fehlt eine Lampe";
+      return s.lit ? "Licht ist durch die Regel an" : s.hand ? "Von Hand geändert, pausiert bis der Raum leer ist" : "Wartet auf Bewegung"; },
+  };
+  const lightCount = (a) => L.rooms(a).flat().length;
+  const lightStatus = (a) => { const n = Object.keys(a._cfg.light_rules).filter((r) => L.rule(a, r).on).length; return n ? `${n} aktiv` : "Aus"; };
+  function lightList(a) {
+    const [near, far] = L.rooms(a), row = (r) => link(r.icon || "mdi:lightbulb-auto-outline", r.name, L.why(a, r.area_id), a._cfg.light_rules[r.area_id] ? (L.rule(a, r.area_id).on ? "Ein" : "Aus") : "", "licht/" + r.area_id);
+    return ["Licht bei Bewegung", "Eine Regel je Raum. Ausgeschaltet wird nur Licht, das die Regel selbst eingeschaltet hat.",
+      grp("Räume mit Melder", near.map(row).join("")) + (far.length ? grp("Räume ohne eigenen Melder", far.map(row).join(""), "Hier kannst du einen Melder aus einem anderen Raum verwenden.") : "") +
+      grp("Für alle Räume", link("mdi:theme-light-dark", "Helligkeit nach Tageszeit", PARTS.map(([k, t]) => `${t} ab ${a._cfg.light_times[k]}`).join(", "), "", "licht/__zeiten"))];
+  }
+  function timesPage(a) {
+    const t = a._cfg.light_times;
+    return ["Helligkeit nach Tageszeit", "Gilt für alle Lichtregeln, bei denen „Nach Tageszeit“ eingeschaltet ist.", PARTS.map(([k, n]) => grp(n, `<label class="sr">${text("Beginnt um")}<input type="time" id="rt-${k}" data-act="rtime" data-id="${k}" value="${esc(t[k])}"></label>` +
+      number(`t||${k}_bri`, "Helligkeit", "", t[k + "_bri"], 5, 1, 100, "%") + number(`t||${k}_ct`, "Lichtfarbe", k === "day" ? "Hohe Werte sind kühl, niedrige warm" : "", t[k + "_ct"], 100, 1500, 7000, "K"))).join("") +
+      grp("", "", "Kann eine Lampe einen Wert nicht, nimmt sie den nächstmöglichen. Lampen ohne Dimmer werden nur ein- und ausgeschaltet.")];
+  }
+  function lightPage(a, r) {
+    if (r === "__zeiten") return ready(a) ? timesPage(a) : null;
+    if (!a._hass.areas[r] || !ready(a)) return null;
+    const e = esc(r), title = room(a, r);
+    if (!a._cfg.light_rules[r]) return [title, "Licht bei Bewegung", grp("", "", "Für diesen Raum gibt es noch keine Regel. Sie wird ausgeschaltet angelegt, du kannst alles in Ruhe einstellen.") + `<button class="wide go" data-act="rlnew" data-id="${e}">Regel anlegen</button>`];
+    const x = L.rule(a, r), old = L.others(a, r), busy = old.some((i) => a._isOn(i));
+    const label = (i) => (area(a, i) && area(a, i) !== r ? `${name(a, i)} (${room(a, area(a, i))})` : name(a, i));
+    // Geraete des Raums als Schalter, weitere aus anderen Raeumen als Auswahl
+    const choose = (k, every, sub, more, stop = []) => { const near = every.filter((i) => area(a, i) === r || x[k].includes(i)), far = every.filter((i) => !near.includes(i) && !stop.includes(i));
+      return near.map((i) => toggle(label(i), sub(i), x[k].includes(i), `data-act="rlin" data-id="${e}" data-k="${k}" data-e="${esc(i)}"`)).join("") +
+        x[k].filter((i) => !every.includes(i)).map((i) => toggle(i, "Nicht mehr vorhanden", true, `data-act="rlin" data-id="${e}" data-k="${k}" data-e="${esc(i)}"`)).join("") +
+        (far.length ? drop(more, "", `rl-${k}`, [["", "Hinzufügen"], ...far.map((i) => [i, label(i)])], "", `data-act="rladd" data-id="${e}" data-k="${k}"`) : ""); };
+    const seen = (i) => (a._isOn(i) ? "Erkennt gerade jemanden" : DEAD.includes(S(a)[i].state) ? "Nicht erreichbar" : "Zurzeit niemand");
+    const lit = (i) => (a._isOn(i) ? "An" : DEAD.includes(S(a)[i].state) ? "Nicht erreichbar" : "Aus"), used = Object.keys(a._cfg.light_rules).filter((o) => o !== r).flatMap((o) => [...L.rule(a, o).lights, ...L.rule(a, o).night_lights]);
+    const sensors = lux(a), here = (l) => l.sort((p, q) => (area(a, q) === r) - (area(a, p) === r)), sun = S(a)["sun.sun"]?.attributes.elevation, lx = Number(S(a)[x.lux_e]?.state);
+    const own = `data-id="${e}"`, pw = meters(a).filter((i) => !x.devices.some((d) => d.e === i)), t = a._cfg.light_times;
+    let out = grp("", toggle("Regel eingeschaltet", busy ? "Eine andere Automation macht dasselbe, siehe unten" : "", x.on, `data-act="rlon" ${own}`) +
+      `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(L.why(a, r))}</div>`, "Änderst du das Licht mit Taster, App oder Szene, greift die Regel nicht mehr ein, bis der Raum wieder leer ist.");
+    out += oldList(a, old, "Schalte sie aus, bevor die Regel übernimmt. Gelöscht wird nichts, du kannst sie jederzeit wieder einschalten.");
+    out += grp("Einschalten bei Bewegung", choose("motion", motions(a), seen, "Melder aus einem anderen Raum"));
+    const dr = doors(a); if (dr.length) out += grp("Einschalten, wenn eine Tür aufgeht", choose("doors", dr, (i) => (a._isOn(i) ? "Offen" : "Geschlossen"), "Tür aus einem anderen Raum"));
+    out += grp("Diese Lampen", choose("lights", lamps(a), lit, "Lampe aus einem anderen Raum", used));
+    out += grp("Nachtlicht", choose("night_lights", lamps(a), (i) => "", "Lampe aus einem anderen Raum", used), x.night_lights.length ? `Von ${t.night} bis ${t.day} Uhr gehen nur diese Lampen an.` : "Ohne Auswahl gehen nachts dieselben Lampen an, nur dunkler.");
+    out += grp("Nur wenn es dunkel ist", pick("Bedingung", "", "rl-cond", [["sun", "Nach Sonnenstand"], ...(sensors.length ? [["lux", "Nach Helligkeit"]] : []), ["always", "Immer einschalten"]], x.cond, `data-act="rlset" ${own} data-k="cond"`) +
+      (x.cond === "sun" ? number(`l|${r}|sun`, "Sonne tiefer als", sun != null ? `Sie steht gerade bei ${num(sun, 0)}°, der Horizont ist 0°` : "Der Horizont ist 0°", x.sun, 1, -15, 40, "°") : "") +
+      (x.cond === "lux" ? drop("Helligkeitssensor", isNaN(lx) ? "" : `Misst gerade ${num(lx, 0)} lx`, "rl-lux", [["", "Bitte wählen"], ...here(sensors).map((i) => [i, label(i)])], x.lux_e, `data-act="rlset" ${own} data-k="lux_e"`) + number(`l|${r}|lux`, "Dunkler als", "", x.lux, 5, 1, 5000, "lx") : ""),
+      x.cond === "lux" ? "Geprüft wird nur beim Einschalten. Fällt der Sensor aus, gilt der Sonnenstand." : "");
+    out += grp("Ausschalten", pick("Ohne Bewegung nach", `Eingestellt: ${secs(x.after)}`, "rl-aft", [10, 30, 60, 120, 180, 300, 600].map((n) => [n, secs(n)]), x.after, `data-act="rlset" ${own} data-k="after"`));
+    out += grp("Helligkeit", toggle("Nach Tageszeit", x.adapt ? "" : "Aus: Die Lampen gehen an wie zuletzt", x.adapt, `data-act="rlbool" ${own} data-k="adapt"`) + (x.adapt ? link("mdi:theme-light-dark", "Tageszeiten einstellen", PARTS.map(([k, n]) => `${n} ${t[k + "_bri"]} %`).join(", "), "", "licht/__zeiten") : ""));
+    out += grp("Nicht einschalten, solange", drop("Ein Schalter an ist", "Zum Beispiel ein Schlafmodus", "rl-block", [["", "Kein Schalter"], ...all(a, "input_boolean").map((i) => [i, name(a, i)])], x.block, `data-act="rlset" ${own} data-k="block"`) +
+      x.devices.map((d, i) => { const w = Number(S(a)[d.e]?.state); return `<div class="sr"><span class="ic">${ico("mdi:power-socket-de")}</span>${text(label(d.e), isNaN(w) ? "Kein Messwert" : `Braucht gerade ${num(w, 0)} ${S(a)[d.e].attributes.unit_of_measurement || "W"}`)}<button class="rb" data-act="rldel" ${own} data-i="${i}" aria-label="${esc(name(a, d.e))} entfernen">${ico("mdi:delete-outline")}</button></div>` + number(`l|${r}|devices|${i}`, "Läuft über", "", d.on, 5, 1, 5000, "W"); }).join("") +
+      (pw.length ? drop("Ein Gerät läuft", "Erkannt am Stromverbrauch, zum Beispiel der Fernseher", "rl-dev", [["", "Hinzufügen"], ...here(pw).map((i) => [i, label(i)])], "", `data-act="rldev" ${own}`) : ""));
+    return [title, "Licht bei Bewegung", out + `<button class="wide" data-act="rldrop" ${own}>Regel löschen</button>`];
+  }
+  function lightNew(a, r) {              // Vorschlag aus den Geraeten des Raums
+    const used = Object.keys(a._cfg.light_rules).flatMap((o) => [...L.rule(a, o).lights, ...L.rule(a, o).night_lights]);
+    L.save(a, r, { on: false, motion: motions(a).filter((i) => area(a, i) === r), lights: lamps(a).filter((i) => area(a, i) === r && !used.includes(i)) });
+  }
+
+  /* ---- Reinigungsplan ---- */
+  const P = {
+    plan: (a, p) => ({ ...a._cfg.plan_defaults, ...a._cfg.clean_plans[p] }),
+    save: (a, p, part) => a._save({ clean_plans: { ...a._cfg.clean_plans, [p]: { ...a._cfg.clean_plans[p], ...part } } }),
+    bots: (a) => (ready(a) ? Object.keys(a._cfg.clean).filter((v) => S(a)[v]) : []),
+    others: (a, v) => (a._cfg.plan_state?.automations?.[v] || []).filter((i) => S(a)[i]),
+    days: (l) => (l.length === 7 ? "Täglich" : !l.length ? "Kein Tag gewählt" : l.join() === "0,1,2,3,4" ? "Montag bis Freitag" : l.join() === "5,6" ? "Am Wochenende" : l.map((d) => DAYS[d]).join(", ")),
+    title: (p) => `${P.days(p.days)}, ${p.time} Uhr`,
+    rooms: (a, p) => p.areas.map((r) => room(a, r)).filter(Boolean).join(", ") || "Kein Raum gewählt",
+    // Naechster Termin in Worten
+    next: (p) => { if (!p.days.length) return ""; const now = new Date(), [h, m] = p.time.split(":").map(Number);
+      for (let i = 0; i < 8; i++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m); if (d > now && p.days.includes((d.getDay() + 6) % 7)) return `${i === 0 ? "Heute" : i === 1 ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "long" })} um ${p.time} Uhr`; } return ""; },
+    state: (a, id) => { const s = a._cfg.plan_state?.plans?.[id], p = P.plan(a, id); if (!p.on) return "Ausgeschaltet"; if (!p.areas.length || !p.days.length) return "Noch unvollständig, läuft nicht";
+      const when = s?.at ? new Date(s.at).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+      return s?.result === "warten" ? `Wartet: ${s.text}` : s?.result === "ok" ? `Zuletzt gestartet: ${when} Uhr` : s?.result === "fehler" ? `Zuletzt ausgefallen: ${s.text}` : "Noch nicht gelaufen"; },
+  };
+  const planStatus = (a) => { const n = Object.keys(a._cfg.clean_plans).filter((p) => P.plan(a, p).on).length; return n ? `${n} aktiv` : "Aus"; };
+  function planList(a) {
+    const bots = P.bots(a), ids = Object.keys(a._cfg.clean_plans).sort((x, y) => P.plan(a, x).time.localeCompare(P.plan(a, y).time));
+    return ["Reinigungsplan", "Regelmäßige Reinigungen nach Wochentag und Uhrzeit. Sie starten auch, wenn kein Panel geöffnet ist.",
+      (ids.length ? grp("Pläne", ids.map((i) => { const p = P.plan(a, i); return link("mdi:calendar-clock", P.title(p), `${P.rooms(a, p)}. ${P.state(a, i)}`, p.on ? "Ein" : "Aus", "putzplan/" + i); }).join("")) : grp("", "", "Es gibt noch keinen Plan.")) +
+      bots.map((v) => `<button class="wide go" data-act="rpnew" data-id="${esc(v)}">Neuer Plan${bots.length > 1 ? " für " + esc(name(a, v)) : ""}</button>`).join("") +
+      grp("", "", "Ist der Roboter gerade beschäftigt, wird bis zu drei Stunden gewartet. Klappt es dann nicht, erhältst du eine Meldung in Home Assistant.")];
+  }
+  function planPage(a, id) {
+    if (!a._cfg.clean_plans[id] || !ready(a)) return null;
+    const p = P.plan(a, id), v = p.vacuum, e = `data-id="${esc(id)}"`, info = a._cfg.clean[v];
+    if (!info || !S(a)[v]) return [P.title(p), "", grp("", "", "Der Roboter dieses Plans ist nicht mehr vorhanden oder hat keine Raumzuordnung.") + `<button class="wide" data-act="rpdrop" ${e}>Plan löschen</button>`];
+    const old = P.others(a, v), opt = (k, t, sub, extra) => { const l = a._choices(v, k); return l.length ? pick(t, sub, "rp-" + k, [...(extra ? [["", "Nicht ändern"]] : []), ...l.map((o) => [o, CLEAN_DE[k][o] || o])], p[k], `data-act="rpset" ${e} data-k="${k}"`) : ""; };
+    const sucks = /^(|vacuum|vac_and_mop)$/.test(p.mode), mops = /^(mop|vac_and_mop)$/.test(p.mode), people = all(a, "person");
+    return [P.title(p), name(a, v), grp("", toggle("Plan eingeschaltet", old.some((i) => a._isOn(i)) ? "Eine andere Automation steuert diesen Roboter, siehe unten" : "", p.on, `data-act="rpon" ${e}`) +
+        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(P.state(a, id), p.on && p.areas.length && P.next(p) ? `Nächster Termin: ${P.next(p)}` : "")}</div>`, "Änderungen lassen den Roboter nie sofort losfahren. Es zählt immer der nächste Termin.") +
+      oldList(a, old, "Schalte sie aus, wenn der Plan ihre Aufgabe übernimmt. Gelöscht wird nichts.") +
+      grp("Wann", `<div class="sr ch" data-key="rp-days">${text("Wochentage", P.days(p.days))}<div class="seg" role="group" aria-label="Wochentage">${DAYS.map((d, i) => `<button class="opt${p.days.includes(i) ? " on" : ""}" aria-pressed="${p.days.includes(i)}" data-act="rpday" ${e} data-v="${i}">${d}</button>`).join("")}</div></div>` +
+        `<label class="sr">${text("Uhrzeit")}<input type="time" id="rp-time" data-act="rpset" ${e} data-k="time" value="${esc(p.time)}"></label>`) +
+      grp("Räume", info.areas.map((r) => toggle(room(a, r) || r, "", p.areas.includes(r), `data-act="rproom" ${e} data-e="${esc(r)}"`)).join("")) +
+      grp("Reinigung", opt("mode", "Art", "") + (sucks ? opt("fan", "Saugstufe", "", true) : "") + (mops ? opt("water", "Wassermenge", "", true) + opt("route", "Wischroute", "", true) : "") +
+        (info.repeat ? pick("Durchgänge", "", "rp-pass", [1, 2, 3].map((n) => [n, `${n}-mal`]), p.passes, `data-act="rpset" ${e} data-k="passes"`) : ""), "Danach stellt das Panel die Einstellungen des Roboters wieder zurück.") +
+      (people.length ? grp("Nur starten, wenn unterwegs ist", people.map((i) => toggle(name(a, i), DEAD.includes(S(a)[i].state) ? "Aufenthalt unbekannt, der Plan würde nie starten" : S(a)[i].state === "home" ? "Gerade zu Hause" : "Gerade unterwegs", p.away.includes(i), `data-act="rpaway" ${e} data-e="${esc(i)}"`)).join(""), "Ohne Auswahl startet der Plan immer.") : "") +
+      `<button class="wide" data-act="rpdrop" ${e}>Plan löschen</button>`];
+  }
+
+  /* ---- Bedienung ---- */
+  function put(a, d, value) {            // Zahl uebernehmen, immer innerhalb der Grenzen
+    const v = Math.round(Math.max(Number(d.lo), Math.min(Number(d.hi), value))), [kind, id, k, i] = d.id.split("|");
+    if (!Number.isFinite(v)) return a._queue();
+    if (kind === "t") return a._save({ light_times: { ...a._cfg.light_times, [k]: v } });
+    const x = L.rule(a, id);
+    L.save(a, id, i === undefined ? { [k]: v } : { devices: x.devices.map((y, n) => (n === Number(i) ? { ...y, on: v } : y)) });
+  }
+  const read = (a, set) => { const [kind, id, k, i] = set.split("|"); return kind === "t" ? a._cfg.light_times[k] : i === undefined ? L.rule(a, id)[k] : L.rule(a, id).devices[i].on; };
+  function set(a, act, d, value) {       // Auswahl aus Tasten, Listen und Uhrzeiten
+    if (act === "rlset") { L.save(a, d.id, { [d.k]: d.k === "after" ? Number(value) : value }); return true; }
+    if (act === "rpset") { if (d.k === "time" && !value) a._queue(); else P.save(a, d.id, { [d.k]: d.k === "passes" ? Number(value) : value }); return true; }
+    return false;
+  }
+  function click(a, act, d) {
+    const r = d.id;
+    switch (act) {
+      case "rstep": put(a, d, read(a, r) + Number(d.v)); return true;
+      case "rold": {
+        if (a._isOn(r)) { service(a, r, false); return true; }
+        const rl = Object.keys(a._cfg.light_rules).filter((x) => L.rule(a, x).on && L.others(a, x).includes(r)), rp = Object.keys(a._cfg.clean_plans).filter((x) => P.plan(a, x).on && P.others(a, P.plan(a, x).vacuum).includes(r));
+        if (!rl.length && !rp.length) { service(a, r, true); return true; }
+        a._ask(`„${name(a, r)}“ wieder einschalten? ${[...rl.map((x) => `Die Lichtregel für „${room(a, x)}“`), ...rp.map((x) => `Der Plan „${P.title(P.plan(a, x))}“`)].join(" und ")} wird dafür ausgeschaltet.`, "Zurückstellen", async () => {
+          const off = (all, l) => ({ ...all, ...Object.fromEntries(l.map((x) => [x, { ...all[x], on: false }])) });
+          await a._save({ light_rules: off(a._cfg.light_rules, rl), clean_plans: off(a._cfg.clean_plans, rp) }); service(a, r, true); });
+        return true;
+      }
+      case "rlnew": lightNew(a, r); return true;
+      case "rlon": if (L.rule(a, r).on) L.save(a, r, { on: false }); else takeOver(a, L.others(a, r), () => L.save(a, r, { on: true })); return true;
+      case "rlbool": L.save(a, r, { [d.k]: !L.rule(a, r)[d.k] }); return true;
+      case "rlin": L.save(a, r, { [d.k]: toggled(L.rule(a, r)[d.k], d.e) }); return true;
+      case "rldel": L.save(a, r, { devices: L.rule(a, r).devices.filter((_, i) => i !== Number(d.i)) }); return true;
+      case "rldrop": a._ask(`Lichtregel für „${room(a, r)}“ löschen?`, "Löschen", () => { const l = { ...a._cfg.light_rules }; delete l[r]; a._save({ light_rules: l }); a._show("settings", "licht"); }); return true;
+      case "rpnew": { const id = "p" + Date.now().toString(36), mode = a._choices(r, "mode"); a._save({ clean_plans: { ...a._cfg.clean_plans, [id]: { on: false, vacuum: r, areas: [], mode: mode.includes("vacuum") ? "vacuum" : mode[0] || "" } } }); a._show("settings", "putzplan/" + id); return true; }
+      case "rpon": { const p = P.plan(a, r); if (p.on) P.save(a, r, { on: false }); else takeOver(a, P.others(a, p.vacuum), () => P.save(a, r, { on: true })); return true; }
+      case "rpday": P.save(a, r, { days: toggled(P.plan(a, r).days, Number(d.v)).sort() }); return true;
+      case "rproom": P.save(a, r, { areas: toggled(P.plan(a, r).areas, d.e) }); return true;
+      case "rpaway": P.save(a, r, { away: toggled(P.plan(a, r).away, d.e) }); return true;
+      case "rpdrop": a._ask(`Plan „${P.title(P.plan(a, r))}“ löschen?`, "Löschen", () => { const l = { ...a._cfg.clean_plans }; delete l[r]; a._save({ clean_plans: l }); a._show("settings", "putzplan"); }); return true;
+    }
+    return false;
+  }
+  function change(a, act, d, value) {
+    if (set(a, act, d, value)) return true;
+    if (act === "rnum") put(a, d, value === "" ? NaN : Number(value));
+    else if (act === "rtime") { if (value) a._save({ light_times: { ...a._cfg.light_times, [d.id]: value } }); else a._queue(); }
+    else if (act === "rladd") { if (value) L.save(a, d.id, { [d.k]: [...L.rule(a, d.id)[d.k], value] }); }
+    else if (act === "rldev") { if (value) L.save(a, d.id, { devices: [...L.rule(a, d.id).devices, { e: value, on: 50 }] }); }
+    else return false;
+    return true;
+  }
+  // Diese Werte sollen auf der geoeffneten Seite sofort mitlaufen
+  function watch(a, path) {
+    const [root, id] = (path || "").split("/"); if (!id || !ready(a)) return [];
+    if (root === "licht" && a._cfg.light_rules[id]) { const x = L.rule(a, id); return [...L.others(a, id), ...x.motion, ...x.doors, ...x.lights, ...x.devices.map((d) => d.e), x.lux_e]; }
+    return root === "putzplan" && a._cfg.clean_plans[id] ? P.others(a, P.plan(a, id).vacuum) : [];
+  }
+  return { lightCount, lightStatus, lightList, lightPage, planCount: (a) => P.bots(a).length, planStatus, planList, planPage, click, change, watch };
+}

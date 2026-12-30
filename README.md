@@ -82,6 +82,25 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
 - Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
 
+## Automationen: Licht bei Bewegung
+- Einstellungen > Automationen > Licht > Raum > Regel anlegen. Neue Regeln sind ausgeschaltet.
+- Eingeschaltet wird, wenn ein Melder neu anspringt oder eine Tür aufgeht, es dunkel genug ist und noch keine der gewählten Lampen brennt. Wird es dunkel, während jemand im Raum sitzt, geht das Licht erst bei der nächsten neuen Meldung an.
+- Ausgeschaltet wird nur Licht, das die Regel eingeschaltet hat. Nach einer Änderung von Hand pausiert sie, bis der Raum leer ist.
+- Helligkeit, Lichtfarbe und Beginn von Tag, Abend und Nacht gelten für alle Lichtregeln.
+- „Andere Automationen dafür“ zeigt nur Automationen, die einen Melder und eine Lampe der Regel verbinden. Auslöser, die nur in Vorlagen stehen, erkennt das Panel nicht.
+- Der Stand liegt in `.storage/home_panel.lights`.
+
+## Automationen: Reinigungsplan
+- Einstellungen > Automationen > Reinigungsplan > Neuer Plan. Wochentage, Uhrzeit, Räume und Art der Reinigung wählen.
+- Anlegen, Ändern oder Einschalten lässt den Roboter nie sofort losfahren. Es zählt der nächste Termin.
+- Ist der Roboter beschäftigt oder jemand zu Hause, wird bis zu drei Stunden gewartet. Danach gibt es eine Meldung in Home Assistant, außer wenn nur jemand zu Hause war.
+- Eigene Automationen, die ein Skript statt des Roboters aufrufen, erkennt das Panel nicht immer.
+- Der Stand liegt in `.storage/home_panel.plans`.
+
+## Haus mit Balkon und Dach
+- Einstellungen > Grundriss und Einrichtung > Im Haus: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
+- Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
+
 ## Bildschirmschoner, Termine und Listen
 - Die Einstellungen des Bildschirmschoners gelten immer nur für das Gerät, auf dem du sie änderst.
 - Der Bildschirmschoner läuft nur im Tablet-Layout, nicht auf dem iPhone. Der Inhalt verschiebt sich jede Minute leicht, um das Display zu schonen.
@@ -100,6 +119,9 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
+| `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
+| `lights.py` | Lichtregeln auswerten und schalten |
+| `plan.py` | Geplante Reinigungen starten |
 | `frontend/geraete.js` | Eigene Einstellungen je Gerät, Export und Import |
 | `backup.py` | Exportdatei, Speichern, alte Stände anpassen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |

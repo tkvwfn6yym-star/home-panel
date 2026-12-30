@@ -4,3 +4,4 @@ __pycache__/
 # Lokale Vorschau enthaelt echte Raum- und Geraetenamen
 vorschau/
 *.bak
+blueprints/
