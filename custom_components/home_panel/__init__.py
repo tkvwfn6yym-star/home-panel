@@ -31,6 +31,7 @@ from .const import (
 from .lights import LightManager
 from .plan import PlanManager
 from .shades import ShadeManager
+from .smoke import SmokeManager
 from .startpage import StartPage
 from .timers import TimerManager
 from .websocket import async_register_commands
@@ -62,6 +63,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "plans": PlanManager(hass),
         "timers": TimerManager(hass),
         "battery": BatteryManager(hass),
+        "smoke": SmokeManager(hass),
         "start": StartPage(hass),
         "started": dt_util.utcnow().isoformat(),   # HA setzt beim Start alle Aenderungszeiten neu
     }
@@ -76,6 +78,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Raumreinigung und Automationen starten, beide Ansichten in die Seitenleiste eintragen."""
+    await hass.data[DOMAIN]["smoke"].async_setup(entry)          # zuerst: das Wichtigste
     await hass.data[DOMAIN]["cleaning"].async_setup(entry)
     await hass.data[DOMAIN]["shades"].async_setup(entry)
     await hass.data[DOMAIN]["lights"].async_setup(entry)
@@ -116,5 +119,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[DOMAIN]["plans"].async_remove()
     await hass.data[DOMAIN]["timers"].async_remove()
     await hass.data[DOMAIN]["battery"].async_remove()
+    await hass.data[DOMAIN]["smoke"].async_remove()
     await hass.data[DOMAIN]["start"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)

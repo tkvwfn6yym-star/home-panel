@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.30.0 (30.12.2026)
+
+- Neu: Rauchmelder (auch Gas- und CO-Melder). Schlägt einer an, erscheint der Alarm mit Raum und Etage auf jedem geöffneten Panel über allem, auch über dem Bildschirmschoner.
+- Neu: Einstellungen > Sicherheit > Rauchmelder. Einstellbar: laute Meldung aufs Handy mit Wiederholung, alle Rauchmelder mitheulen lassen, Lampen einschalten, Rollläden öffnen. Alles ist anfangs aus. Dazu Proben für Meldung und Sirenen und die letzten Alarme.
+- Neu: Schwache Batterie und nicht erreichbare Melder werden gemeldet, Statuskarte „Rauchmelder“.
+
 ## 0.29.0 (30.12.2026)
 
 - Kopfzeile: neben der Solarleistung jetzt auch Netz (Bezug oder Einspeisung) und Speicher (Leistung und Ladestand), einzeln einschaltbar unter Einstellungen > Energie, auch je Gerät.

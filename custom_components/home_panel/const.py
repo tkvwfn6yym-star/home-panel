@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.29.0"
+VERSION = "0.30.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -102,6 +102,7 @@ DEFAULT_CONFIG = {
     "badges": True,                   # Restzeit als Schild im Raumbild
     "energy": True,                   # Ansicht "Energie" (Quellen aus dem Energie-Dashboard)
     "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
+    "smoke": {},                      # Rauchmelder, siehe SMOKE_DEFAULTS
     "battery": {},                    # Akku nach Prognose, siehe BATTERY_DEFAULTS
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
     "head_grid": False,               # dazu die Leistung am Netzanschluss
@@ -172,6 +173,15 @@ LIGHT_TIMES = {
     "day": "07:00", "day_bri": 90, "day_ct": 5500,
     "eve": "19:00", "eve_bri": 60, "eve_ct": 4000,
     "night": "23:00", "night_bri": 30, "night_ct": 2000,
+}
+
+# Vorgaben fuer Rauchmelder (smoke.py). Der Alarm im Panel kommt immer.
+SMOKE_DEFAULTS = {
+    "phones": [],                     # Dienste wie mobile_app_iphone: kritische Meldung
+    "sirens": False,                  # die uebrigen Rauchmelder mitheulen lassen
+    "lights": False,                  # alle Lampen mit Raum hell einschalten
+    "covers": [],                     # diese Rolllaeden oeffnen
+    "service": True,                  # schwache Batterie und nicht erreichbare Melder melden
 }
 
 # Vorgaben fuer den Akku nach Prognose (battery.py). Gespeichert werden nur Abweichungen.

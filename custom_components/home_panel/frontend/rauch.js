@@ -1,0 +1,98 @@
+/* ============================================================================
+ * Home-Panel - Rauchmelder: Alarm ueber den ganzen Bildschirm, Statuskarte, Einstellungen
+ * Gemeldet und geschaltet wird in Home Assistant (smoke.py). Der Alarm hier haengt nur vom
+ * Zustand der Melder ab, damit er auch ohne diesen Teil erscheint. Tasten "sm...".
+ * ========================================================================== */
+const TYPES = { smoke: "Rauch", gas: "Gas", carbon_monoxide: "Kohlenmonoxid" };
+
+export function makeSmoke(H) {
+  const { esc, ico, DEAD } = H, S = (a) => a._hass.states;
+  const rule = (a) => a._cfg.smoke || {}, live = (a) => a._cfg.smoke_state || {};
+  const all = (a) => Object.keys(S(a)).filter((i) => i.startsWith("binary_sensor.") && TYPES[S(a)[i].attributes.device_class]);
+  const known = (a, id) => (live(a).detectors || []).find((d) => d.e === id) || {};
+  const area = (a, id) => a._hass.areas[a._areaOf(id)];
+  const place = (a, id) => { const r = area(a, id), f = r && a._hass.floors?.[r.floor_id]; return r ? [r.name, f?.name].filter(Boolean).join(", ") : "Melder ohne Raum"; };
+  // Alarm: Melder ist an, oder Home Assistant kennt ihn als ausgeloest, obwohl er inzwischen verschwunden ist
+  const active = (a) => { const h = live(a).alarms || {}, l = all(a).filter((i) => S(a)[i].state === "on" || h[i] && S(a)[i].state !== "off");
+    return [...l, ...Object.keys(h).filter((i) => !S(a)[i])].map((i) => ({ id: i, at: h[i] || S(a)[i]?.last_changed })).sort((x, y) => (x.at < y.at ? -1 : 1)); };
+  const seen = (a, l) => live(a).ack || a._smSeen === l.map((x) => x.id).join();
+  // Zustand eines Melders: [Art, Text]
+  function health(a, id) {
+    const s = S(a)[id], d = known(a, id), level = Number(S(a)[d.level]?.state);
+    if (s?.state === "on") return ["alarm", `${TYPES[s.attributes.device_class]} erkannt`];
+    if (!s || DEAD.includes(s.state)) return ["bad", "Nicht erreichbar"];
+    if (S(a)[d.low]?.state === "on" || level <= 10) return ["bad", `Batterie schwach${Number.isFinite(level) ? `, ${Math.round(level)} %` : ""}`];
+    return ["ok", `In Ordnung${Number.isFinite(level) ? `, Batterie ${Math.round(level)} %` : ""}`];
+  }
+
+  /* ---- Alarm ueber alles ---- */
+  function overlay(a) {
+    const demo = a._smDemo, l = demo ? [{ id: "", at: new Date(demo).toISOString() }] : active(a); if (!l.length) { a._smSeen = null; return ""; }
+    const kinds = demo ? "Rauch" : [...new Set(l.map((x) => TYPES[S(a)[x.id]?.attributes.device_class] || "Rauch"))].join(" und "), rooms = demo ? ["Beispielraum, EG"] : [...new Set(l.map((x) => place(a, x.id)))];
+    if (!demo && seen(a, l) && !a._smOpen) return `<button class="smbar" data-key="smbar" data-act="smopen" role="alert">${ico("mdi:smoke-detector-variant-alert")}<b>${esc(kinds)}: ${esc(rooms.join("; "))}</b></button>`;
+    const at = new Date(l[0].at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    return `<div class="smoke" data-key="smoke" role="alertdialog" aria-modal="true" aria-label="${esc(kinds)} erkannt"><div>
+      ${demo ? `<p class="probe">Probe, kein echter Alarm</p>` : ""}${ico("mdi:smoke-detector-variant-alert")}<h1>${esc(kinds)} erkannt!</h1><ul>${rooms.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <p>Seit ${at} Uhr. Alle warnen, Haus verlassen, Notruf 112.</p>
+      <div class="smb">${a._phone && !demo ? `<a class="wide" href="tel:112">${ico("mdi:phone")}112 anrufen</a>` : ""}<button class="wide" data-act="${demo ? "smdemo" : seen(a, l) ? "smclose" : "smack"}">${demo ? "Probe beenden" : seen(a, l) ? "Verkleinern" : "Gesehen"}</button></div>
+      <small>${seen(a, l) && !demo ? "Der Alarm endet, sobald kein Melder mehr anschlägt." : `„Gesehen“ beendet die Wiederholung auf den Handys und die mitlaufenden Sirenen.`} Der auslösende Melder lässt sich nur am Gerät stummschalten.</small></div></div>`;
+  }
+
+  /* ---- Statuskarte: [Kennung, Symbol, Titel, Unterzeile, hervorheben, Geraete], wie _groups in home-panel.js ---- */
+  function card(a) {
+    const l = all(a); if (!l.length) return null;
+    const h = l.map((i) => [i, ...health(a, i)]), hot = h.filter((x) => x[1] === "alarm"), bad = h.filter((x) => x[1] === "bad");
+    const title = hot.length ? hot[0][2] : bad.length === 1 ? `${area(a, bad[0][0])?.name || "Melder ohne Raum"}: ${bad[0][2]}` : bad.length ? `${bad.length} Melder prüfen` : l.length === 1 ? "In Ordnung" : `Alle ${l.length} in Ordnung`;
+    return ["smoke", hot.length ? "mdi:smoke-detector-variant-alert" : bad.length ? "mdi:smoke-detector-variant-off" : "mdi:smoke-detector-variant", title, "Rauchmelder", hot.length + bad.length, l];
+  }
+  const rows = (a, l) => `<ul class="rows">${l.map((i) => { const [k, t] = health(a, i), r = area(a, i); return `<li class="row${k === "alarm" ? " on" : ""}${k === "bad" ? " smbad" : ""}" data-key="r-${esc(i)}"><button class="who" data-act="more" data-e="${esc(i)}"><span class="ic">${ico(k === "ok" ? "mdi:smoke-detector-variant" : "mdi:smoke-detector-variant-alert")}</span><span class="tx"><b>${esc(r?.name || "Noch kein Raum")}</b><small>${esc(t)}</small></span></button></li>`; }).join("")}</ul>`;
+  const inRoom = (a, r) => { const l = all(a).filter((i) => a._areaOf(i) === r.area_id); return l.length ? `<section data-key="k-smoke"><h3>Rauchmelder</h3>${rows(a, l)}</section>` : ""; };
+  const hot = (a, r) => { const i = active(a).find((x) => a._areaOf(x.id) === r.area_id); return i ? `${TYPES[S(a)[i.id]?.attributes.device_class] || "Rauch"} erkannt!` : ""; };
+
+  /* ---- Einstellungen > Sicherheit ---- */
+  function page(a, { grp, text, toggle }) {
+    const r = rule(a), s = live(a), l = all(a), ready = "phones" in r, lost = l.filter((i) => !area(a, i)), nm = (i) => S(a)[i]?.attributes.friendly_name || i;
+    const phones = [...new Set([...Object.keys(s.phones || {}), ...(r.phones || [])])], covers = Object.keys(S(a)).filter((i) => i.startsWith("cover.") && !a._hass.entities[i]?.hidden && a._areaOf(i) && !Array.isArray(S(a)[i].attributes.entity_id)).sort((x, y) => nm(x).localeCompare(nm(y), "de"));
+    const siren = (s.detectors || []).some((d) => d.siren), on = (k, v) => `data-act="smset" data-k="${k}"${v ? ` data-id="${esc(v)}"` : ""}`;
+    const day = (t) => new Date(t).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    if (!l.length) return ["Rauchmelder", "", grp("", "", "In Home Assistant gibt es keinen Rauch-, Gas- oder CO-Melder.")];
+    return ["Rauchmelder", "Schlägt ein Melder an, erscheint der Alarm auf jedem Gerät, auf dem das Panel geöffnet ist. Das lässt sich nicht abschalten.",
+      grp("Melder", l.map((i) => { const [k, t] = health(a, i), ok = area(a, i); return `<div class="sr" data-key="sd-${esc(i)}"><span class="ic${k === "ok" ? "" : " smi"}">${ico(k === "ok" ? "mdi:smoke-detector-variant" : "mdi:smoke-detector-variant-alert")}</span>${text(ok ? place(a, i) : "Noch kein Raum", ok ? t : `${t}. ${nm(i)}`)}</div>`; }).join(""),
+        lost.length ? `<b>${lost.length === 1 ? "Ein Melder hat" : `${lost.length} Melder haben`} noch keinen Raum.</b> Im Alarmfall steht dann nicht da, wo es brennt. Weise ihn in Home Assistant unter Einstellungen > Geräte einem Raum zu.` : "") +
+      (!ready ? grp("", "", "Meldungen aufs Handy sind nach dem Neustart von Home Assistant verfügbar.") :
+        grp("Meldung aufs Handy", phones.map((p) => toggle(s.phones?.[p] || p, s.phones?.[p] ? "" : "Zurzeit nicht vorhanden", r.phones.includes(p), on("phones", p))).join("") || "", phones.length ? `Laut, auch bei „Nicht stören“. Wiederholt alle zwei Minuten, bis jemand auf „Gesehen“ tippt. Auf dem iPhone müssen kritische Hinweise in der App von Home Assistant erlaubt sein.${r.phones.length ? "" : " <b>Zurzeit bekommt niemand eine Meldung.</b>"}` : "Kein Handy mit der App von Home Assistant gefunden.") +
+        grp("Im Alarmfall", (siren ? toggle("Alle Rauchmelder mitheulen lassen", "Damit man den Alarm im ganzen Haus hört", r.sirens, on("sirens")) : "") + toggle("Alle Lampen hell einschalten", "Nur Lampen, die einem Raum zugeordnet sind", r.lights, on("lights"))) +
+        (covers.length ? grp("Im Alarmfall öffnen", covers.map((c) => toggle(nm(c), area(a, c)?.name || "", r.covers.includes(c), on("covers", c))).join(""), "Als Fluchtweg und damit man von außen hineinsieht. Danach bleiben sie offen, bis die Beschattung sie wieder fährt.") : "") +
+        grp("Wartung", toggle("Mängel melden", "Schwache Batterie oder über eine Stunde nicht erreichbar", r.service, on("service"))) +
+        `<section class="sg" data-key="sm-test"><h3>Probe</h3><div class="smt"><button class="wide" data-act="smdemo">Alarmbild ansehen</button><button class="wide" data-act="smtest" data-id="push"${r.phones.length ? "" : " disabled"}>Meldung senden</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">Sirenen testen</button>` : ""}</div><p class="hint">Drücke zusätzlich regelmäßig die Prüftaste an jedem Melder. Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht.</p></section>` +
+        (s.log?.length ? grp("Letzte Alarme", s.log.map((x) => `<div class="sr">${text(x.place, x.kind)}<span class="val">${esc(day(x.from))}</span></div>`).join("")) : ""))];
+  }
+  const status = (a) => { const c = card(a); return c ? (c[4] ? "Prüfen" : `${c[5].length} in Ordnung`) : ""; };
+
+  function click(a, act, d) {
+    const ws = (m, ok) => a._hass.callWS(m).then(ok).catch((e) => a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`));
+    if (act === "smack") { a._smSeen = active(a).map((x) => x.id).join(); a._smOpen = false; a._queue(); ws({ type: "home_panel/smoke/ack" }); return true; }
+    if (act === "smopen" || act === "smclose") { a._smOpen = act === "smopen"; a._queue(); return true; }
+    if (act === "smdemo") { a._smDemo = a._smDemo ? 0 : Date.now(); a._queue(); return true; }
+    if (act === "smtest") {
+      const push = d.id === "push", go = () => { a._say(push ? "Meldung wird gesendet" : "Sirenen laufen fünf Sekunden"); ws({ type: "home_panel/smoke/test", what: d.id }, (r) => a._say(push ? `An ${r.done === 1 ? "ein Gerät" : `${r.done} Geräte`} gesendet` : `${r.done === 1 ? "Eine Sirene" : `${r.done} Sirenen`} angesprochen`)); };
+      a._ask(push ? "Probealarm an die gewählten Handys senden? Er ist laut, auch bei „Nicht stören“." : "Alle Rauchmelder für fünf Sekunden heulen lassen? Das ist sehr laut.", push ? "Senden" : "Testen", go); return true;
+    }
+    if (act === "smset") { const r = rule(a), v = r[d.k]; a._save({ smoke: { ...r, [d.k]: Array.isArray(v) ? (v.includes(d.id) ? v.filter((x) => x !== d.id) : [...v, d.id]) : !v } }); return true; }
+    return false;
+  }
+  const watch = (a) => (live(a).detectors || []).flatMap((d) => [d.level, d.low]);
+  return { overlay, active, card, rows, inRoom, hot, page, status, click, watch, has: (a) => all(a).length > 0 };
+}
+
+export const SMOKE_CSS = `
+.smoke{position:fixed;inset:0;z-index:120;background:#b3140c;color:#fff;display:grid;place-items:center;padding:24px;overflow:auto;text-align:center}
+.smoke>div{max-width:760px}.smoke>div>ha-icon{--mdc-icon-size:clamp(88px,16vh,150px);width:var(--mdc-icon-size);height:var(--mdc-icon-size);display:inline-block;animation:smp 1s ease-in-out infinite alternate}@keyframes smp{to{opacity:.45}}
+.smoke h1{font-size:clamp(38px,7vw,76px);line-height:1.05;margin:8px 0 14px;color:#fff}.smoke ul{list-style:none;margin:0 0 18px;padding:0;font-size:clamp(26px,4.4vw,46px);font-weight:700;line-height:1.2}
+.smoke p{font-size:20px;margin:0 0 24px}.smoke .probe{display:inline-block;background:#fff;color:#8f0f09;font-weight:700;border-radius:20px;padding:6px 18px;margin-bottom:12px}
+.smb{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.smoke .wide{width:auto;min-width:230px;min-height:60px;font-size:20px;font-weight:700;background:#fff;color:#8f0f09;border-radius:30px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;padding:0 26px;margin:0}
+.smoke small{display:block;color:#ffe3e0;margin:22px auto 0;max-width:52ch;font-size:15px;line-height:1.45}
+.smbar{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:110;display:flex;align-items:center;gap:10px;background:#b3140c;color:#fff;border-radius:26px;padding:12px 22px;font-size:17px;box-shadow:0 6px 24px #0006;max-width:calc(100vw - 24px)}
+.smi,.smbad .ic{color:var(--warnc)}.card.on[data-key="g-smoke"] .ic,.row.on[data-key*="smoke"] .ic{background:#b3140c;color:#fff}.smt{display:flex;gap:10px;flex-wrap:wrap}.smt .wide{flex:1 1 200px;margin:0;background:var(--card);box-shadow:var(--sh)}.smt .wide:disabled{opacity:.45}
+.sgn .hotn{fill:#fff}.sgn.hot rect,.sgn.hot circle{fill:#b3140c;opacity:1}.sgn.hot text,.sgn.hot .nt{fill:#fff}.sgn.hot path{fill:#fff}
+`;

@@ -143,6 +143,15 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Der laufende Zeitraum wird alle 5 Minuten neu geladen, die aktuelle Leistung läuft sofort mit.
 - Der Vergleich mit dem vorherigen Zeitraum reicht bis zur gleichen Stelle und erscheint nur, wenn dieser vollständig aufgezeichnet wurde.
 
+## Rauchmelder
+
+- Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht. Fällt Strom, WLAN oder Home Assistant aus, warnt nur noch der Melder selbst.
+- Beobachtet werden alle Entitäten der Klassen `smoke`, `gas` und `carbon_monoxide`. Jeder Melder braucht einen Raum, sonst steht im Alarm nicht, wo es brennt.
+- Der Alarm im Panel kommt immer. Alles Weitere unter Einstellungen > Sicherheit > Rauchmelder, anfangs aus.
+- Meldung aufs Handy als kritischer Hinweis, wiederholt alle 2 Minuten (höchstens 15-mal), bis jemand auf „Gesehen“ tippt oder der Alarm endet.
+- „Mitheulen lassen“ schaltet die Sirenen (`siren`) der übrigen Rauchmelder ein. Bosch BSD-2 an Zigbee2MQTT lösen sich nicht gegenseitig aus. Der auslösende Melder lässt sich nur am Gerät stummschalten.
+- Verschwindet ein Melder während des Alarms, gilt das nicht als Entwarnung.
+
 ## Akku nach Prognose (Anker Solarbank)
 
 - Einstellungen > Energie > Speicher > „Akku nach Prognose“. Erscheint nur mit der offiziellen Anker-Integration (`anker_solix_official`) und einer steuerbaren Solarbank. Vorgabe: Aus.
@@ -178,6 +187,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
+| `smoke.py` | Rauchmelder: Alarm, Maßnahmen, Zustand der Melder |
+| `frontend/rauch.js` | Alarmbild, Statuskarte und Einstellungen dazu |
 | `battery.py` | Akku nach Prognose: Entscheidung und Steuerung der Anker Solarbank |
 | `frontend/akku.js` | Einstellungen dazu |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |

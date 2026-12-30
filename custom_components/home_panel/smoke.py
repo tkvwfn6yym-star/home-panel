@@ -1,0 +1,413 @@
+"""Rauchmelder: Alarm melden, die uebrigen Melder mitheulen lassen, Zustand der Melder ueberwachen.
+
+Beobachtet werden alle Melder der Klassen smoke, gas und carbon_monoxide, auch ohne Raum und auch
+neu hinzugekommene. Der Alarm im Panel kommt immer, alles Weitere wird in den Einstellungen gewaehlt.
+
+Grundsaetze:
+  - Ein Melder, der waehrend des Alarms verschwindet, gilt weiter als Alarm. Nur "aus" beendet ihn.
+  - Jede Massnahme laeuft fuer sich. Faellt eine aus, laufen die anderen trotzdem.
+  - Ausgeloest wird nur durch die Melder, die Rauch erkannt haben. Meldet ein Geraet wegen der
+    mitlaufenden Sirene selbst Rauch, haelt das den Alarm nicht endlos am Leben.
+  - Den ausloesenden Melder kann Home Assistant nicht stummschalten, das geht nur am Geraet.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.components import persistent_notification
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import (
+    TrackStates,
+    async_call_later,
+    async_track_state_change_filtered,
+    async_track_time_interval,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util, slugify
+
+from .const import DOMAIN, SIGNAL_CONFIG, SMOKE_DEFAULTS, STORAGE_VERSION
+
+_LOGGER = logging.getLogger(__name__)
+
+KINDS = {"smoke": "Rauch", "gas": "Gas", "carbon_monoxide": "Kohlenmonoxid"}
+REPEAT = 120                          # Meldung wiederholen, bis jemand reagiert (s)
+MAX_REPEAT = 15                       # hoechstens so oft
+RETRY = 15                            # nicht alle Handys erreicht: nach so vielen Sekunden erneut (s)
+MAX_RETRY = 120                       # hoechstens so oft, also 30 Minuten
+CHECK = timedelta(minutes=1)          # Melder und Batterien pruefen
+LOST = timedelta(hours=1)             # so lange nicht erreichbar, dann melden
+LOW = 10                              # Batterie schwach ab diesem Stand (%)
+SIREN_TEST = 5                        # Dauer der Sirenenprobe (s)
+NOTE = f"{DOMAIN}_smoke"
+
+
+class SmokeManager:
+    """Reagiert auf Rauchmelder und achtet darauf, dass sie erreichbar bleiben."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.smoke")
+        # told = gemeldete Maengel {Melder: Art}, log = letzte Alarme
+        self._data: dict[str, Any] = {}
+        self._alarms: dict[str, str] = {}      # Melder -> seit (UTC, ISO)
+        self._ack = False                      # jemand hat reagiert
+        self._sounding: set[str] = set()       # von hier eingeschaltete Sirenen
+        self._later: CALLBACK_TYPE | None = None
+        self._retry: CALLBACK_TYPE | None = None
+        self._count = self._fails = 0
+        self._known: list[dict[str, Any]] = []
+        self._reach: dict[str, str] = {}
+
+    # ---- Start und Ende -------------------------------------------------------
+    async def async_setup(self, entry: ConfigEntry) -> None:
+        self._data = {"told": {}, "log": [], **(await self._store.async_load() or {})}
+        tracker = async_track_state_change_filtered(self.hass, TrackStates(False, set(), {"binary_sensor"}), self._event)
+        entry.async_on_unload(tracker.async_remove)
+        entry.async_on_unload(async_track_time_interval(self.hass, self._check, CHECK))
+        entry.async_on_unload(self._stop)
+        for state in self._detectors():        # brennt es schon beim Start?
+            if state.state == STATE_ON:
+                self._raise(state)
+
+    @callback
+    def _stop(self) -> None:
+        self._cancel_retry()
+        if self._later:
+            self._later()
+            self._later = None
+
+    async def async_remove(self) -> None:
+        self._data, self._alarms = {"told": {}, "log": []}, {}
+        await self._store.async_remove()
+
+    # ---- Melder ---------------------------------------------------------------
+    @callback
+    def rule(self) -> dict[str, Any]:
+        return {**SMOKE_DEFAULTS, **self.hass.data[DOMAIN]["config"].get("smoke", {})}
+
+    @callback
+    def _detectors(self) -> list[State]:
+        return [s for s in self.hass.states.async_all("binary_sensor") if s.attributes.get("device_class") in KINDS]
+
+    @callback
+    def _related(self, entity: str) -> dict[str, str]:
+        """Batterie und Sirene desselben Geraets."""
+        registry = er.async_get(self.hass)
+        entry, out = registry.async_get(entity), {}
+        if entry is None or entry.device_id is None:
+            return out
+        for e in er.async_entries_for_device(registry, entry.device_id):
+            kind = e.device_class or e.original_device_class
+            if e.domain == "siren":
+                out["siren"] = e.entity_id
+            elif kind == "battery" and e.domain == "binary_sensor":
+                out["low"] = e.entity_id
+            elif kind == "battery" and e.domain == "sensor":
+                out["level"] = e.entity_id
+        return out
+
+    @callback
+    def _place(self, entity: str) -> str:
+        """Raum mit Etage, sonst der Name des Melders."""
+        entry = er.async_get(self.hass).async_get(entity)
+        area_id = entry.area_id if entry else None
+        if entry and not area_id and entry.device_id and (device := dr.async_get(self.hass).async_get(entry.device_id)):
+            area_id = device.area_id
+        area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
+        if area is None:
+            state = self.hass.states.get(entity)
+            return f"Melder ohne Raum ({state.name if state else entity})"
+        floor = fr.async_get(self.hass).async_get_floor(area.floor_id) if area.floor_id else None
+        return f"{area.name}, {floor.name}" if floor else area.name
+
+    @callback
+    def _kind(self, entity: str) -> str:
+        state = self.hass.states.get(entity)
+        return KINDS.get(state.attributes.get("device_class") if state else "", "Rauch")
+
+    @callback
+    def phones(self) -> dict[str, str]:
+        """Handys und Tablets mit der App von Home Assistant: Dienst -> Name."""
+        out = {}
+        for entry in self.hass.config_entries.async_entries("mobile_app"):
+            name = entry.data.get("device_name") or entry.title
+            if self.hass.services.has_service("notify", service := f"mobile_app_{slugify(name)}"):
+                out[service] = name
+        return out
+
+    @callback
+    def describe(self) -> dict[str, Any]:
+        """Stand fuer die Anzeige."""
+        self._reach = self.phones()
+        self._known = [{"e": s.entity_id, **self._related(s.entity_id)} for s in self._detectors()]
+        return {
+            "alarms": dict(self._alarms),
+            "ack": self._ack,
+            "detectors": self._known,
+            "phones": self._reach,
+            "log": self._data.get("log", []),
+        }
+
+    # ---- Alarm ----------------------------------------------------------------
+    @callback
+    def _event(self, event: Event) -> None:
+        new: State | None = event.data["new_state"]
+        if new is None or new.attributes.get("device_class") not in KINDS:
+            return
+        if new.state == STATE_ON and new.entity_id not in self._alarms:
+            self._raise(new)
+        elif new.state == STATE_OFF and new.entity_id in self._alarms:
+            self._clear(new.entity_id)
+
+    @callback
+    def _raise(self, state: State) -> None:
+        entity, rule, first = state.entity_id, self.rule(), not self._alarms or self._ack      # nach "Gesehen" ein neuer Ort: wieder alles
+        if self._alarms and self._related(entity).get("siren") in self._sounding:
+            # Meldet nur, weil wir seine Sirene eingeschaltet haben? Manche Anbindungen tun das.
+            # Als weiterer Ort melden, aber der Alarm haengt nicht von ihm ab.
+            _LOGGER.warning("Rauchmelder %s meldet, während seine Sirene mitläuft", entity)
+        self._alarms[entity] = dt_util.utcnow().isoformat()
+        self._ack = False
+        self._count = self._fails = 0
+        _LOGGER.warning("%s erkannt: %s", self._kind(entity), self._place(entity))
+        self._note()
+        self._plan()
+        self._run(self._alert())
+        if first and rule["sirens"]:
+            self._run(self._sirens(True))
+        if first and rule["lights"]:
+            self._run(self._lights())
+        if first and rule["covers"]:
+            self._run(self._covers())
+        self._changed()
+
+    @callback
+    def _clear(self, entity: str) -> None:
+        since = self._alarms.pop(entity)
+        log = [{"place": self._place(entity), "kind": self._kind(entity), "from": since, "to": dt_util.utcnow().isoformat()}]
+        self._data["log"] = (log + self._data.get("log", []))[:10]
+        self._save()
+        rest = [e for e in self._alarms if self._related(e).get("siren") not in self._sounding or not self._sounding]
+        if not self._alarms or not rest:       # niemand oder nur noch Melder, deren Sirene wir eingeschaltet haben
+            self._stop()
+            self._run(self._sirens(False))
+        if not self._alarms:
+            self._ack = False
+            persistent_notification.async_dismiss(self.hass, NOTE)
+            self._run(self._send("Entwarnung", f"Kein Melder erkennt mehr {log[0]['kind']}. Zuletzt: {log[0]['place']}", critical=False))
+        else:
+            self._note()
+        self._changed()
+
+    @callback
+    def async_ack(self) -> None:
+        """Jemand hat den Alarm gesehen: keine weiteren Meldungen, mitlaufende Sirenen aus."""
+        if not self._alarms:
+            return
+        self._ack = True
+        self._stop()
+        self._run(self._sirens(False))
+        self._changed()
+
+    def _title(self) -> str:
+        return f"{' und '.join(sorted({self._kind(e) for e in self._alarms}))} erkannt!"
+
+    def _body(self) -> str:
+        return "; ".join(self._place(e) for e in self._alarms)
+
+    @callback
+    def _note(self) -> None:
+        persistent_notification.async_create(self.hass, self._body(), self._title(), NOTE)
+
+    async def _alert(self, only: list[str] | None = None) -> None:
+        """Alarm melden. Nicht erreichte Handys bald noch einmal versuchen, nur diese.
+
+        Kurz nach einem HA-Start gibt es den Dienst des Handys noch nicht, oder das Internet ist weg.
+        """
+        wanted = self.rule()["phones"] if only is None else only
+        done = await self._send(self._title(), self._body(), critical=True, phones=wanted)
+        missed = [p for p in wanted if p not in done]
+        if missed and self._alarms and not self._ack and self._fails < MAX_RETRY:
+            self._fails += 1
+            self._cancel_retry()
+
+            @callback
+            def retry(_now: datetime) -> None:
+                self._retry = None
+                if self._alarms and not self._ack:
+                    self._run(self._alert(missed))
+
+            self._retry = async_call_later(self.hass, RETRY, retry)
+
+    @callback
+    def _cancel_retry(self) -> None:
+        if self._retry:
+            self._retry()
+            self._retry = None
+
+    @callback
+    def _plan(self) -> None:
+        """Meldung an alle wiederholen, solange niemand reagiert."""
+        self._stop()
+
+        @callback
+        def again(_now: datetime) -> None:
+            self._later = None
+            if self._alarms and not self._ack and self._count < MAX_REPEAT:
+                self._count += 1
+                self._plan()
+                self._run(self._alert())
+
+        self._later = async_call_later(self.hass, REPEAT, again)
+
+    # ---- Massnahmen -------------------------------------------------------------
+    @callback
+    def _run(self, job: Awaitable[Any]) -> None:
+        async def safe() -> None:
+            try:
+                await job
+            except Exception:
+                _LOGGER.exception("Rauchmelder: Maßnahme fehlgeschlagen")
+
+        self.hass.async_create_task(safe(), f"{DOMAIN} smoke")
+
+    async def _call(self, domain: str, service: str, data: dict[str, Any]) -> str | None:
+        """Einzeln aufrufen und Fehler nur vermerken: Ein Geraet darf die anderen nicht aufhalten."""
+        try:
+            async with asyncio.timeout(20):
+                await self.hass.services.async_call(domain, service, data, blocking=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("Rauchmelder: %s.%s für %s fehlgeschlagen: %s", domain, service, data.get("entity_id", ""), err or type(err).__name__)
+            return str(err) or type(err).__name__
+        return None
+
+    async def _send(self, title: str, body: str, *, critical: bool, phones: list[str] | None = None) -> list[str]:
+        """An die gewaehlten Handys. Kritisch: laut, auch bei "Nicht stoeren" (iPhone: muss in der App erlaubt sein)."""
+        data: dict[str, Any] = {"tag": NOTE, "group": NOTE, "url": "/home-panel-mobil", "clickAction": "/home-panel-mobil"}
+        if critical:
+            data |= {
+                "push": {"sound": {"name": "default", "critical": 1, "volume": 1.0}, "interruption-level": "critical"},
+                "ttl": 0, "priority": "high", "channel": "alarm_stream",
+            }
+        phones = [p for p in (self.rule()["phones"] if phones is None else phones) if self.hass.services.has_service("notify", p)]
+        done = await asyncio.gather(*(self._call("notify", p, {"title": title, "message": body, "data": data}) for p in phones))
+        return [p for p, err in zip(phones, done, strict=True) if err is None]
+
+    async def _sirens(self, on: bool) -> None:
+        """Die uebrigen Rauchmelder mitheulen lassen. Am ausloesenden heult die Sirene schon von selbst."""
+        if on:
+            for state in self._detectors():
+                siren = self._related(state.entity_id).get("siren")
+                if siren and state.entity_id not in self._alarms:
+                    self._sounding.add(siren)
+            await asyncio.gather(*(self._call("siren", "turn_on", self._tone(s)) for s in self._sounding))
+        elif self._sounding:
+            sirens, self._sounding = self._sounding, set()
+            await asyncio.gather(*(self._call("siren", "turn_off", {"entity_id": s}) for s in sirens))
+
+    @callback
+    def _tone(self, siren: str) -> dict[str, Any]:
+        state = self.hass.states.get(siren)
+        tones = (state.attributes.get("available_tones") if state else None) or []
+        return {"entity_id": siren, **({"tone": "smoke"} if "smoke" in tones else {})}
+
+    @callback
+    def _targets(self, domain: str) -> list[str]:
+        """Sichtbare Geraete mit Raum, ohne Gruppen, deren Mitglieder selbst dabei sind."""
+        registry, devices, out = er.async_get(self.hass), dr.async_get(self.hass), []
+        for state in self.hass.states.async_all(domain):
+            e = registry.async_get(state.entity_id)
+            if e is None or e.hidden_by or e.entity_category or state.state == STATE_UNAVAILABLE or state.attributes.get("is_hue_group"):
+                continue
+            device = devices.async_get(e.device_id) if e.device_id else None
+            if e.area_id or (device and device.area_id):
+                out.append(state.entity_id)
+        return out
+
+    async def _lights(self) -> None:
+        await asyncio.gather(*(self._call("light", "turn_on", {"entity_id": i, **({"brightness_pct": 100} if self._dims(i) else {})}) for i in self._targets("light")))
+
+    @callback
+    def _dims(self, light: str) -> bool:
+        state = self.hass.states.get(light)
+        return any(m != "onoff" for m in (state.attributes.get("supported_color_modes") if state else None) or [])
+
+    async def _covers(self) -> None:
+        """Nur die gewaehlten Rolllaeden: Fluchtweg und Sicht fuer die Feuerwehr."""
+        await asyncio.gather(*(self._call("cover", "open_cover", {"entity_id": c}) for c in self.rule()["covers"]))
+
+    # ---- Proben -----------------------------------------------------------------
+    async def async_test(self, what: str) -> int:
+        """Probe: Meldung an die Handys oder Sirenen fuer wenige Sekunden. Liefert die Zahl der erreichten Geraete."""
+        if self._alarms:
+            raise HomeAssistantError("Während eines Alarms ist keine Probe möglich")
+        if what == "push":
+            if not self.rule()["phones"]:
+                raise HomeAssistantError("Es ist noch kein Gerät für Meldungen gewählt")
+            done = await self._send("Probealarm", "Das ist nur ein Test der Rauchmelder-Meldung.", critical=True)
+            if not done:
+                raise HomeAssistantError("Die Meldung wurde von keinem Gerät angenommen")
+            return len(done)
+        sirens = [s for d in self._detectors() if (s := self._related(d.entity_id).get("siren"))]
+        if not sirens:
+            raise HomeAssistantError("Keine Sirene gefunden")
+        try:
+            errors = await asyncio.gather(*(self._call("siren", "turn_on", self._tone(s)) for s in sirens))
+            await asyncio.sleep(SIREN_TEST)
+        finally:
+            if not self._alarms:               # inzwischen echter Alarm: weiterlaufen lassen
+                await asyncio.gather(*(self._call("siren", "turn_off", {"entity_id": s}) for s in sirens))
+        return sum(e is None for e in errors)
+
+    # ---- Zustand der Melder -------------------------------------------------------
+    @callback
+    def _check(self, _now: datetime) -> None:
+        known = [{"e": s.entity_id, **self._related(s.entity_id)} for s in self._detectors()]
+        if known != self._known or self.phones() != self._reach:               # Melder neu, entfernt oder nach dem Start erst angekommen
+            self._changed()
+        told, found = self._data.setdefault("told", {}), {}
+        for d in known:
+            if problem := self._problem(d):
+                found[d["e"]] = problem
+        if self.rule()["service"]:
+            for entity, problem in found.items():
+                if told.get(entity) != problem:
+                    text = "Batterie schwach" if problem == "low" else "Seit über einer Stunde nicht erreichbar"
+                    self._run(self._send(f"Rauchmelder: {text}", self._place(entity), critical=False))
+                    persistent_notification.async_create(self.hass, self._place(entity), f"Rauchmelder: {text}", f"{NOTE}_{slugify(entity)}")
+        for entity in set(told) - set(found):
+            persistent_notification.async_dismiss(self.hass, f"{NOTE}_{slugify(entity)}")
+        if found != told:
+            self._data["told"] = found
+            self._save()
+
+    @callback
+    def _problem(self, detector: dict[str, str]) -> str | None:
+        state = self.hass.states.get(detector["e"])
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return "lost" if state is None or dt_util.utcnow() - state.last_changed >= LOST else self._data["told"].get(detector["e"])
+        if self.hass.states.is_state(detector.get("low", ""), STATE_ON):
+            return "low"
+        level = self.hass.states.get(detector.get("level", ""))
+        try:
+            return "low" if level and float(level.state) <= LOW else None
+        except ValueError:
+            return None
+
+    @callback
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: self._data, 1)
+
+    @callback
+    def _changed(self) -> None:
+        async_dispatcher_send(self.hass, f"{SIGNAL_CONFIG}_state")

@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG
+from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -198,6 +198,15 @@ _PLAN = {                                      # Reinigungsplan, siehe PLAN_DEFA
     vol.Optional("away"): _ENTITIES,
 }
 
+_SMOKE = {                                              # Rauchmelder (smoke.py)
+    vol.Optional("phones"): vol.All([vol.Match(r"^mobile_app_[a-z0-9_]+$")], vol.Length(max=20)),
+    vol.Optional("sirens"): bool,
+    vol.Optional("lights"): bool,
+    vol.Optional("covers"): vol.All([vol.Match(r"^cover\.[a-z0-9_]+$")], vol.Length(max=40)),
+    vol.Optional("service"): bool,
+}
+
+
 def _battery(rule: dict[str, Any]) -> dict[str, Any]:
     full = {**BATTERY_DEFAULTS, **rule}
     if full["low"] >= full["high"]:
@@ -301,6 +310,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("head_grid"): bool,
         vol.Optional("head_batt"): bool,
         vol.Optional("battery"): _BATTERY,
+        vol.Optional("smoke"): _SMOKE,
         vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
@@ -353,6 +363,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_shade)
     websocket_api.async_register_command(hass, ws_timer)
     websocket_api.async_register_command(hass, ws_battery)
+    websocket_api.async_register_command(hass, ws_smoke_ack)
+    websocket_api.async_register_command(hass, ws_smoke_test)
     websocket_api.async_register_command(hass, ws_start)
 
 
@@ -376,6 +388,8 @@ def ws_subscribe(
         config["light_state"] = hass.data[DOMAIN]["lights"].describe()    # nur Anzeige
         config["plan_defaults"] = PLAN_DEFAULTS
         config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
+        config["smoke"] = {**SMOKE_DEFAULTS, **config["smoke"]}
+        config["smoke_state"] = hass.data[DOMAIN]["smoke"].describe()      # nur Anzeige
         config["battery"] = {**BATTERY_DEFAULTS, **config["battery"]}
         config["battery_state"] = hass.data[DOMAIN]["battery"].describe()  # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
@@ -576,6 +590,37 @@ def ws_timer(
         connection.send_error(msg["id"], "timer_failed", str(err))
         return
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/smoke/ack"})
+@callback
+def ws_smoke_ack(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Rauchalarm gesehen. Bewusst fuer alle erlaubt: Im Ernstfall zaehlt jede Sekunde."""
+    hass.data[DOMAIN]["smoke"].async_ack()
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "home_panel/smoke/test", vol.Required("what"): vol.In(["push", "siren"])}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_smoke_test(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Probe der Meldung oder der Sirenen."""
+    try:
+        done = await hass.data[DOMAIN]["smoke"].async_test(msg["what"])
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "test_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"done": done})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/battery/resume"})

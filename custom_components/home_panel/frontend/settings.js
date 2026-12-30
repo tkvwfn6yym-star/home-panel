@@ -69,7 +69,7 @@ export function makeSettings(H) {
   const rules = H.makeRules(H, { grp, text, toggle, link, pick, drop });            // Licht bei Bewegung und Reinigungsplan (regeln.js)
 
   /* ---- Navigation ---- */
-  /* Sieben Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
+  /* Acht Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
      Seiten als Reiter oben. iPhone: Bereich -> Seite.
      Seite: [Kennung, Symbol, Name, Wert, nur zeigen wenn]. Die Kennungen stehen auch in PAGES. */
   const NAV = [
@@ -91,6 +91,8 @@ export function makeSettings(H) {
     ["strom", "mdi:lightning-bolt-outline", "Energie", "Anzeige, Speicher, Strompreis", [
       ["energie", "mdi:view-dashboard-outline", "Anzeige", (a) => (a._cfg.energy ? "Ein" : "Aus")], ["speicher", "mdi:home-battery-outline", "Speicher", (a) => akku.value(a), (a) => akku.section(a)],
       ["preis", "mdi:currency-eur", "Preis und Quellen", (a) => (a._cfg.energy_price ? `${H.num(a._cfg.energy_price * 100, 2)} ct` : "")]]],
+    ["schutz", "mdi:shield-home-outline", "Sicherheit", "Rauchmelder und Meldungen", [
+      ["rauch", "mdi:smoke-detector-variant", "Rauchmelder", (a) => H.SM.status(a)]]],
     ["auto", "mdi:window-shutter-auto", "Automationen", "Beschattung, Licht und Reinigung", [
       ["rolllaeden", "mdi:window-shutter-auto", "Beschattung", (a) => auto.status(a), (a) => auto.covers(a).length],
       ["licht", "mdi:lightbulb-auto-outline", "Licht", (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
@@ -165,6 +167,7 @@ export function makeSettings(H) {
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show")) +
       grp("Tablet und PC", toggle("Raumbild in der Bedienung", "Kleines Bild des Raums oben in der rechten Spalte", a._cfg.side_picture, 'data-act="sbool" data-k="side_picture"'), "Per Doppeltipp auf einen Raum siehst du ihn immer groß.")],
 
+    rauch: (a) => H.SM.page(a, { grp, text, toggle }),
     // Bereich Energie: was erscheint, Akku nach Prognose, Preis und Quellen
     energie: (a) => { const s = H.energy(a);
       return ["Anzeige", "Was das Panel über Strom, Solar und Speicher zeigt.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"')) +
