@@ -82,6 +82,13 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
 - Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
 
+## Startseite von Home Assistant
+
+- Einstellungen > Anzeige > Startbildschirm > „Home-Panel als Startseite für alle“, nur für Administratoren.
+- Gesetzt wird die Startseite des Systems (`default_panel` in `frontend.system_data`). Eine eigene Startseite im Benutzerprofil hätte Vorrang und wird deshalb entfernt.
+- Der Stand davor liegt in `.storage/home_panel.start` und kommt beim Ausschalten oder beim Löschen der Integration zurück. Wer danach selbst eine andere Startseite wählt, behält sie.
+- Eine feste Adresse in Fully Kiosk oder einem Lesezeichen ändert sich dadurch nicht.
+
 ## Energie: Geräte
 
 - Energie > „Geräte“ zeigt alle Geräte aus dem Energie-Dashboard nach Räumen, mit Leistung, Verbrauch und Kosten im gewählten Zeitraum.
@@ -144,6 +151,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |
 | `frontend/detail.js` | Fenster für Lampen und Steckdosen |
+| `startpage.py` | Home-Panel als Startseite von Home Assistant |
 | `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `plan.py` | Geplante Reinigungen starten |

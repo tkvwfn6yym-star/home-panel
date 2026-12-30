@@ -68,7 +68,7 @@ export function makeSettings(H) {
       ["start", "mdi:home-outline", "Startbildschirm", (a) => a._cfg.start === "haus" ? "Haus" : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || "Räume"],
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"]]],
     ["gestaltung", "mdi:sofa-outline", "Grundriss und Einrichtung", "Räume anordnen, Möbel, Wände", [
-      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["haus", "mdi:home-outline", "Im Haus"], ["einrichten", "mdi:sofa-outline", "Räume"], ["standard", "mdi:window-closed-variant", "Fenster und Türen"], ["waende", "mdi:wall", "Wände"]]],
+      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["haus", "mdi:home-outline", "Im Haus"], ["einrichten", "mdi:sofa-outline", "Räume"], ["standard", "mdi:window-closed-variant", "Fenster und Türen"], ["waende", "mdi:wall", "Wände"], ["boeden", "mdi:floor-plan", "Böden"]]],
     ["geraete", "mdi:floor-plan", "Räume und Geräte", "Was im Panel vorkommt", [
       ["raeume", "mdi:floor-plan", "Räume", (a) => `${a._m.visible.length} sichtbar`], ["klassen", "mdi:shape-outline", "Gerätearten", (a) => a._cfg.hidden_kinds.length ? `${a._cfg.hidden_kinds.length} ausgeblendet` : "Alle"],
       ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
@@ -103,13 +103,16 @@ export function makeSettings(H) {
       return ["Startbildschirm", "Erscheint beim Öffnen, nach dem Bildschirmschoner und wenn länger niemand tippt.",
         grp("", `<div class="sr col" role="radiogroup" aria-label="Startbildschirm">${r("haus", "Haus", "Alle Räume als 3D-Ansicht")}${r("raeume", "Räume", "Kacheln einer Etage")}</div>` +
           (c.start === "raeume" ? select("Etage", "Auf dem iPhone stehen alle Etagen untereinander", "f-sfloor", [["", "Erste Etage"], ...a._m.floors.map((f) => [f.floor_id, f.name])], c.start_floor, cfg("start_floor")) : "")) +
-        (c.start === "haus" ? `<button class="wide" data-act="spage" data-id="grundriss">Grundriss anpassen</button>` : "")]; },
+        (c.start === "haus" ? `<button class="wide" data-act="spage" data-id="grundriss">Grundriss anpassen</button>` : "") +
+        (a._cfg.start_panel == null ? "" : grp("Home Assistant", toggle("Home-Panel als Startseite für alle", a._cfg.start_panel ? "Öffnet sich bei allen Benutzern zuerst" : "Zurzeit öffnet sich eine andere Seite zuerst", a._cfg.start_panel, 'data-act="startall"'),
+          "Gilt für alle Benutzer und Geräte. Wer in seinem Benutzerprofil eine andere Startseite gewählt hat, bekommt ebenfalls das Home-Panel. Beim Ausschalten gilt wieder der Stand von vorher."))]; },
 
     grundriss: (a) => { const L = [...(editor.level(a, editor.ROOF).rooms.length ? [editor.level(a, editor.ROOF)] : []), ...a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length)];
       return ["Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", L.map((f) => link(f.roof ? "mdi:home-roof" : "mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join(""),
         "Balkon oder Solaranlage mit ins Haus nehmen: unter „Im Haus“.")]; },
     haus: editor.housePage, standard: editor.stdPage,
     waende: (a) => ["Wände", "Höhe und Farbe der Wände im ganzen Haus.", grp("", editor.wallPart(a) + toggle("Kleine Räume angleichen", "In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken", a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), "Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du unter „Räume“.") + editor.wallColor(a)],
+    boeden: (a) => ["Böden", "Boden für das ganze Haus.", grp("", editor.floorPart(a), "Gilt für alle Räume ohne eigenen Boden. Einzelne Räume änderst du unter „Räume“. Balkon und Terrasse behalten ihren Boden.")],
 
     // Alle Raeume als Bild, ein Tipp oeffnet den Raum-Editor
     einrichten: (a) => ["Räume", "Raum antippen und Größe, Form, Boden, Wände, Möbel, Fenster und Türen festlegen.", a._m.floors.map((f) => `<section class="sg" data-key="ein-${esc(f.floor_id)}"><h3>${esc(f.name)}</h3><div class="rpics">${f.rooms.map((r) =>
@@ -261,6 +264,8 @@ export function makeSettings(H) {
       case "track": { const p = a._hass.states[e], old = [...(p.attributes.device_trackers || [])]; a._setTrackers(e, old.includes(id) ? old.filter((t) => t !== id) : [...old, id], old); return true; }
       case "absdel": a._save({ absences: a._cfg.absences.filter((_, i) => i !== Number(id)) }); return true;
       case "scolor": a._save({ accent: H.DEFAULTS.accent, tone: H.DEFAULTS.tone }); return true;
+      case "startall": { const on = !a._cfg.start_panel, set = async () => { try { await a._hass.callWS({ type: "home_panel/start/set", on }); a._say(on ? "Home-Panel ist jetzt die Startseite" : "Startseite zurückgestellt"); } catch (x) { a._say(`Nicht geändert: ${x?.message || "unbekannter Fehler"}`); } };
+        if (on) a._ask("Home-Panel für alle Benutzer als Startseite festlegen? Eigene Startseiten werden dabei ersetzt.", "Festlegen", set); else set(); return true; }
       case "sbool": a._save({ [k]: !a._cfg[k] }); return true;
       case "undo": a._undoLast(); return true;
       case "hago": history.pushState(null, "", id); a.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true, detail: { replace: false } })); return true;

@@ -235,11 +235,13 @@ export const templateLook = (kind) => {
 };
 // Einrichtung eines Raums: eigene Angaben vor Vorlage
 // Wandfarbe fuer alle Raeume ohne eigene Farbe (Einstellungen > Waende)
-let WALLSTD = "";
+let WALLSTD = "", FLOORSTD = "";
 export const setWall = (c) => { WALLSTD = WALLS[c] && c !== "keine" ? c : ""; };
+export const setFloor = (c) => { FLOORSTD = FLOORS[c] ? c : ""; };      // ebenso der Boden (Einstellungen > Boeden)
 export function lookOf(room, own) {
   const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1];
-  const t = templateLook(test(room.name) || test(room.icon) || "plain"), l = { ...t, ...(WALLSTD && t.wall !== "keine" ? { wall: WALLSTD } : {}), ...own };
+  const t = templateLook(test(room.name) || test(room.icon) || "plain"), inside = (own?.wall || t.wall) !== "keine",      // Balkon und Terrasse behalten ihren Boden
+    l = { ...t, ...(WALLSTD && t.wall !== "keine" ? { wall: WALLSTD } : {}), ...(FLOORSTD && inside ? { floor: FLOORSTD } : {}), ...own };
   return { ...l, hall: test(room.name) === "hall" || (!test(room.name) && test(room.icon) === "hall"), items: l.items.filter((i) => ITEMS[i.t]) };
 }
 const scaleOf = (i) => (LIGHTS.includes(i.t) && !LONG.includes(i.t) ? i.s || 1 : 1);                 // Groesse einer Leuchte

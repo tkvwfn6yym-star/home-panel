@@ -250,6 +250,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_room"): _WALL,
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
+        vol.Optional("floor_all"): vol.In(["", "holz", "hell", "dunkel", "fliese", "anthrazit", "teppich", "deck", "rasen"]),
         vol.Optional("wall_color"): vol.In(["", "creme", "weiss", "grau", "salbei", "himmel", "rose", "ocker"]),
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
@@ -323,6 +324,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_clean)
     websocket_api.async_register_command(hass, ws_shade)
     websocket_api.async_register_command(hass, ws_timer)
+    websocket_api.async_register_command(hass, ws_start)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})
@@ -346,6 +348,7 @@ def ws_subscribe(
         config["plan_defaults"] = PLAN_DEFAULTS
         config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
+        config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
         previous = hass.data[DOMAIN]["previous"]
         config["previous"] = previous["created"] if previous else None
@@ -541,4 +544,24 @@ def ws_timer(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "timer_failed", str(err))
         return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "home_panel/start/set", vol.Required("on"): bool}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_start(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Home-Panel zur Startseite fuer alle Benutzer machen oder den Stand davor zurueckholen."""
+    try:
+        await hass.data[DOMAIN]["start"].async_set(msg["on"])
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "start_failed", str(err))
+        return
+    async_dispatcher_send(hass, f"{SIGNAL_CONFIG}_state")
     connection.send_result(msg["id"])

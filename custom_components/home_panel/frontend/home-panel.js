@@ -9,19 +9,19 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.23.0";
-import * as R from "./raum.js?v=0.23.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.23.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.23.0";
-import { makeAutomations } from "./automationen.js?v=0.23.0";
-import { makeRules } from "./regeln.js?v=0.23.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.23.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.23.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.23.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.23.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.23.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.23.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.23.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.24.0";
+import * as R from "./raum.js?v=0.24.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.24.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.24.0";
+import { makeAutomations } from "./automationen.js?v=0.24.0";
+import { makeRules } from "./regeln.js?v=0.24.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.24.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.24.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.24.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.24.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.24.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.24.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.24.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -43,6 +43,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
   house_rooms: {},                        // Raum -> Etage im Haus, "__dach" oder "-" (nicht zeigen)
+  floor_all: "",                         // Boden fuer alle Raeume ohne eigenen, leer = je nach Raumart
   wall_color: "",                        // Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
   signs: {}, sign_text: "wert",           // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
   op_std: {},                             // Standardmasse fuer Fenster und Tueren
@@ -404,7 +405,7 @@ class HomePanelApp extends HTMLElement {
     const sv = document.createElement("div"); sv.innerHTML = this._saver ? this._saverView() : "";
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
-    R.setStd(this._cfg.op_std); R.setWall(this._cfg.wall_color);
+    R.setStd(this._cfg.op_std); R.setWall(this._cfg.wall_color); R.setFloor(this._cfg.floor_all);
     this._m = buildModel(h, this._cfg);
     this._trackRobots(); CAMERA.begin(this);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter

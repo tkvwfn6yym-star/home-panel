@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.24.0 (30.12.2026)
+
+- Neu: Einstellungen > Grundriss und Einrichtung > „Böden“ mit einem Boden für das ganze Haus, auf Wunsch auch für Räume mit eigenem Boden. Balkon und Terrasse behalten ihren.
+- Neu: Einstellungen > Anzeige > Startbildschirm > „Home-Panel als Startseite für alle“. Home Assistant öffnet dann bei allen Benutzern zuerst das Home-Panel. Ausschalten oder Löschen der Integration stellt den Stand davor wieder her.
+
 ## 0.23.0 (30.12.2026)
 
 - Neu: Energie > „Geräte“. Leistung, Verbrauch und Kosten je Raum mit Schalter, dazu Leistungsverteilung, die fünf größten Verbraucher und Hinweise auf Standby. Tag, Woche, Monat und Jahr.

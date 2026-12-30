@@ -180,7 +180,7 @@ export function makeEditor(H, UI) {
     const { id, k, v } = d;
     if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
     if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0|rail)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto|wallall)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0|rail)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
@@ -192,6 +192,8 @@ export function makeEditor(H, UI) {
     if (act === "wallall") {
       a._ask("Eigene Wandfarben aller Räume entfernen? Danach gilt überall die Farbe für das ganze Haus.", "Übertragen", () => a._save({ looks: Object.fromEntries(Object.entries(a._cfg.looks).map(([i, l]) => {
         const { wall, walls, ...rest } = l, keep = (walls || []).map(({ c, ...w }) => w).filter((w) => w.h); return [i, { ...rest, ...(wall === "keine" ? { wall } : {}), ...(keep.length ? { walls: keep } : {}) }]; })) })); return true; }
+    if (act === "floorall") {
+      a._ask("Eigene Böden aller Räume entfernen? Danach gilt überall der Boden für das ganze Haus.", "Übertragen", () => a._save({ looks: Object.fromEntries(Object.entries(a._cfg.looks).map(([i, l]) => { const { floor, ...rest } = l; return [i, ownFloor(a, i) ? rest : l]; })) })); return true; }
     if (act === "preset") { const p = { ...a._cfg.plan }; for (const r of floorRooms(a, id)) delete p[r.area_id]; a._save({ plan: p }); return true; }
     if (act === "ereset") { const x = { ...a._cfg.looks }; delete x[id]; a._sel = null; a._save({ looks: x }); return true; }
     const l = look(a, id), s = a._sel, put = (part) => a._save(withLook(a, id, part));
@@ -369,7 +371,6 @@ export function makeEditor(H, UI) {
     }
     a._queue();
   }
-  // Wandhoehe mit Beispiel: ein eingerichteter Raum und die erste Etage des Hauses
   /* ---- Seite "Im Haus": was die Hausansicht zeigt ---- */
   function housePage(a) {
     const on = houseFloors(a).map((f) => f.floor_id), F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
@@ -396,14 +397,26 @@ export function makeEditor(H, UI) {
     return grp("Farbe", swatch("Wandfarbe", "", "wcol-all", [["", "Je nach Raumart", "var(--bg2)", "", "mdi:restore"], ...colors], a._cfg.wall_color, 'data-act="cfg" data-id="wall_color"') +
       (n ? `<button class="sr go2" data-act="wallall">${text("Auf alle Räume übertragen", `${n === 1 ? "Ein Raum hat" : `${n} Räume haben`} eigene Wandfarben, sie werden ersetzt`)}${ico("mdi:arrow-expand-all")}</button>` : ""), "Gilt für alle Räume ohne eigene Wandfarbe. Räume im Freien bleiben ohne Wände.");
   }
-  function wallPart(a) {
+  // Boden fuer das ganze Haus, gleiche Regeln wie bei der Wandfarbe
+  const ownFloor = (a, id) => { const l = a._cfg.looks[id], r = roomBy(a, id); return !!l?.floor && (!r || look(a, id).wall !== "keine"); };
+  function floorPart(a) {
+    const n = Object.keys(a._cfg.looks).filter((i) => ownFloor(a, i)).length;
+    return `<div class="wdemo">${demo(a)}</div>` + swatch("Boden", "", "floor-all", [["", "Je nach Raumart", "var(--bg2)", "sy", "mdi:restore"], ...Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti"][v[1]]])], a._cfg.floor_all, 'data-act="cfg" data-id="floor_all"') +
+      (n ? `<button class="sr go2" data-act="floorall">${text("Auf alle Räume übertragen", `${n === 1 ? "Ein Raum hat" : `${n} Räume haben`} einen eigenen Boden, er wird ersetzt`)}${ico("mdi:arrow-expand-all")}</button>` : "");
+  }
+  // Beispiel: ein eingerichteter Raum und die erste Etage des Hauses
+  function demo(a) {
     const c = a._cfg, vis = a._m.visible.filter((r) => look(a, r.area_id).wall !== "keine"), r = vis.find((q) => c.looks[q.area_id]?.items) || vis[0], f = houseFloors(a)[0];
-    const row = (k, n, sub) => measure("", k, n, sub, c[k], .5, 3, "wallh", "wallm");
     const quiet = (q) => ({ ...a._info(q), motion: null, robot: false });
-    return `<div class="wdemo"><figure>${r ? R.roomPicture("wandprobe", look(a, r.area_id), quiet(r)) : ""}<figcaption>${esc(r?.name || "")}</figcaption></figure><figure>${f ? R.floorPicture(f.rooms.map((q) => ({ id: q.area_id, name: "", note: "", look: look(a, q.area_id), info: quiet(q) })), layout(a, f.floor_id), {}, esc).svg.replace(/data-act="room"|role="button"|tabindex="0"/g, "") : ""}<figcaption>${esc(f?.name || "")}</figcaption></figure></div>` +
+    return `<figure>${r ? R.roomPicture("wandprobe", look(a, r.area_id), quiet(r)) : ""}<figcaption>${esc(r?.name || "")}</figcaption></figure><figure>${f ? R.floorPicture(f.rooms.map((q) => ({ id: q.area_id, name: "", note: "", look: look(a, q.area_id), info: quiet(q) })), layout(a, f.floor_id), {}, esc).svg.replace(/data-act="room"|role="button"|tabindex="0"/g, "") : ""}<figcaption>${esc(f?.name || "")}</figcaption></figure>`;
+  }
+  function wallPart(a) {
+    const c = a._cfg;
+    const row = (k, n, sub) => measure("", k, n, sub, c[k], .5, 3, "wallh", "wallm");
+    return `<div class="wdemo">${demo(a)}</div>` +
       row("wall_room", "Raumbilder", "Kacheln und geöffneter Raum") + row("wall_house", "Haus und Grundriss", "Niedrige Wände zeigen mehr vom Raum dahinter");
   }
-  return { ROOF, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
+  return { ROOF, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
 }
 
 export const EDITOR_CSS = `

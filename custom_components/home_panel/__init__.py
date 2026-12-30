@@ -30,6 +30,7 @@ from .const import (
 from .lights import LightManager
 from .plan import PlanManager
 from .shades import ShadeManager
+from .startpage import StartPage
 from .timers import TimerManager
 from .websocket import async_register_commands
 
@@ -59,6 +60,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "lights": LightManager(hass),
         "plans": PlanManager(hass),
         "timers": TimerManager(hass),
+        "start": StartPage(hass),
         "started": dt_util.utcnow().isoformat(),   # HA setzt beim Start alle Aenderungszeiten neu
     }
 
@@ -77,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.data[DOMAIN]["lights"].async_setup(entry)
     await hass.data[DOMAIN]["plans"].async_setup(entry)
     await hass.data[DOMAIN]["timers"].async_setup(entry)
+    await hass.data[DOMAIN]["start"].async_setup(entry)
     for path, title, icon, layout in PANELS:
         await panel_custom.async_register_panel(
             hass,
@@ -109,4 +112,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[DOMAIN]["lights"].async_remove()
     await hass.data[DOMAIN]["plans"].async_remove()
     await hass.data[DOMAIN]["timers"].async_remove()
+    await hass.data[DOMAIN]["start"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)
