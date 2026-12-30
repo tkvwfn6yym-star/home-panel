@@ -116,6 +116,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Optional("p"): vol.In(["l", "r", "b"]),  # Treppe: Gelaender
                 vol.Optional("dn"): vol.In([0, 1]),          # Treppe: 1 = nach unten
                 vol.Optional("e"): vol.All(str, vol.Length(max=255)),            # Lampe, mit der eine Leuchte leuchtet
+                vol.Optional("v"): vol.All(str, vol.Length(max=255)),            # Fernseher: laeuft, wenn dieses Geraet laeuft
             }
         ],
         vol.Length(max=60),
@@ -250,6 +251,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_room"): _WALL,
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
+        vol.Optional("guests"): {vol.All(str, vol.Length(max=255)): _ENTITIES},
         vol.Optional("floor_all"): vol.In(["", "holz", "hell", "dunkel", "fliese", "anthrazit", "teppich", "deck", "rasen"]),
         vol.Optional("wall_color"): vol.In(["", "creme", "weiss", "grau", "salbei", "himmel", "rose", "ocker"]),
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},

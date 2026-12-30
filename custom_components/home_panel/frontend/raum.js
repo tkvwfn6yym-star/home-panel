@@ -89,8 +89,10 @@ export const ITEMS = {
   armchair: ["Sessel", 2.6, 2.6, "soft", [[0, 0, 0, .7, 2.6, 2.1, "*"], [.7, 0, 0, 1.9, 2.6, 1.1, "*"]]],
   coffee: ["Couchtisch", 2, 3, "wood", [[0, 0, 0, 2, 3, .8, "*"]]],
   low: ["Lowboard", .8, 4.5, "dark", [[0, 0, 0, .8, 4.5, 1, "*"]]],
-  tv: ["Fernseher", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "dark"]]],
-  tvw: ["Fernseher an der Wand", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "*"]]],
+  tv: ["Fernseher", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
+  tva: ["Fernseher mit Ambilight", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
+  tvw: ["Fernseher an der Wand", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
+  tvwa: ["Fernseher an der Wand mit Ambilight", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
   wshelf: ["Wandregal", .8, 4, "wood", [[0, 0, 2.9, .8, 4, .22, "*"]]],
   desk: ["Schreibtisch", 7, 2.6, "wood", [[.1, .2, 0, .5, 2.2, 1.36, "dark"], [6.4, .2, 0, .5, 2.2, 1.36, "dark"], [0, 0, 1.36, 7, 2.6, .2, "*"], [1.6, .4, 1.56, 3.6, .3, 1.3, "dark"]]],
   desk2: ["Kleiner Tisch", 4, 2.2, "wood", [[.1, .2, 0, .4, 1.8, 1.36, "dark"], [3.5, .2, 0, .4, 1.8, 1.36, "dark"], [0, 0, 1.36, 4, 2.2, .2, "*"]]],
@@ -154,6 +156,9 @@ export const ITEMS = {
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
 export const LONG = ["part", "half", "books", "fairy", "strip", "stairs"];      // Moebel mit einstellbarer Laenge
+/* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
+ * Teil des Moebels: Das Licht erscheint hinter dem Bildschirm in ihrer Farbe. */
+export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "ceil", "spot", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
 export const CEILING = ["pend", "ceil", "spot"];                      // haengen von der Decke
@@ -161,7 +166,7 @@ export const ALOFT = ["ceil", "spot"];                                // direkt 
 // Feste Lichtfarben; ohne Angabe leuchtet die Leuchte wie die Lampe in Home Assistant
 export const GLOWS = { warm: ["Warmweiß", [255, 180, 90]], neutral: ["Neutralweiß", [255, 226, 180]], kalt: ["Kaltweiß", [205, 226, 255]], rot: ["Rot", [255, 70, 60]], orange: ["Orange", [255, 130, 30]], gruen: ["Grün", [80, 220, 110]], tuerkis: ["Türkis", [60, 215, 215]], blau: ["Blau", [70, 120, 255]], violett: ["Violett", [165, 85, 255]], pink: ["Pink", [255, 90, 180]] };
 /* Zu einer echten Lampe die passende Leuchte vorschlagen, nach Name und Symbol */
-const GUESS = [[/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|led|ambi|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk-lamp/, "dlamp"], [/steh|floor-lamp/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|chandelier/, "pend"],
+const GUESS = [[/ambi/, "tva"], [/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|led|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk-lamp/, "dlamp"], [/steh|floor-lamp/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|chandelier/, "pend"],
   [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
 export const guessLight = (name, icon) => (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, "lamp"])[1];
 export const HUNG = ["wlamp", "fairy", "strip"];                      // haengen an der Wand
@@ -169,7 +174,7 @@ export const ONTOP = ["tlamp", "dlamp", "candle", "pend"];                     /
 const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
   "Wände und Treppen": ["part", "half", "pillar", "stairs"],
-  Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "tvw", "low", "books", "shelf", "wshelf", "bricks", "piano", "xmas"],
+  Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "tva", "tvw", "tvwa", "low", "books", "shelf", "wshelf", "bricks", "piano", "xmas"],
   Schlafen: ["bed", "single", "loft", "night", "wardrobe", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "ochair", "server"],
   "Küche und Essen": ["counter", "counter2", "dish", "stove", "fridge", "island", "dtable", "chair", "stool"],
@@ -364,7 +369,7 @@ function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bil
     if (it.t === "stairs") { z *= rise; h *= rise; }          // endet immer an der Oberkante der Wand
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
-    return { x: b[0] + it.x, y: b[1] + it.y, z: z + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" ? main : c, glow: c === "!" };
+    return { x: b[0] + it.x, y: b[1] + it.y, z: z + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" || (c === "%" && it.t.startsWith("tvw")) ? main : c === "%" ? "dark" : c, glow: c === "!", tv: c === "%" };
   });
   if (it.t === "books" || it.t === "loft" || it.t === "stairs") return solidOrder(list);
   return list.sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2 + a.z * 1.2) - (b.x + b.w / 2 + b.y + b.d / 2 + b.z * 1.2));
@@ -377,7 +382,7 @@ function solidOrder(list) {
 }
 // light = Farbe [r,g,b], wenn die Leuchte brennt. Der Schirm wird hell und bekommt einen Schein.
 const tint = (rgb, k) => `rgb(${rgb.map((v) => Math.round(v + (255 - v) * k)).join(",")})`;
-function itemSvg(P, it, cap, light, low) {
+function itemSvg(P, it, cap, light, low, on) {
   const list = itemBoxes(it, cap, low), mid = (b) => P(b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2).map((n) => n.toFixed(1)), lv = light?.level ?? 1, hid = light && "halo" + light.join("_") + "_" + Math.round(lv * 10); let g = "", halo = "";
   if (it.t === "fairy") { const p = list.map((b) => mid(b).join(" ")).join(" "); g += `<polyline points="${p}" class="wire"/><polyline points="${p}" class="hit"/>`; }
   for (const b of list) {
@@ -388,13 +393,19 @@ function itemSvg(P, it, cap, light, low) {
     if (it.t === "strip") for (const [bw, bo] of [28, 25, 22, 19.5, 17, 14.5, 12, 9.5, 7].map((n, i) => [n, .028 + i * .009])) halo += `<polyline points="${pts(w > d ? [f(x, y, z), f(x + w, y, z)] : [f(x, y, z), f(x, y + d, z)])}" class="beam" style="stroke:${tint(light, .2)};stroke-width:${bw};opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
     else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" || it.t === "xmas" ? 7 : Math.max(12, Math.max(w, h) * S * 2.3)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
   }
-  if (halo && it.t !== "strip") halo = `<radialGradient id="${hid}"><stop offset=".1" stop-color="${tint(light, .25)}" stop-opacity="${(.35 + .45 * lv).toFixed(2)}"/><stop offset=".5" stop-color="${tint(light, .1)}" stop-opacity="${(.12 + .18 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
+  const tv = list.find((b) => b.tv);
+  if (tv) {                            // Ambilight an der Rueckseite, Bild auf der Vorderseite, soweit sie zu sehen ist
+    const { x, y, z, w, d, h } = tv, r = it.r % 4, side = r % 2 === 0, face = (t, m) => (side ? [P(t, y + m, z + m), P(t, y + d - m, z + m), P(t, y + d - m, z + h - m), P(t, y + m, z + h - m)] : [P(x + m, t, z + m), P(x + w - m, t, z + m), P(x + w - m, t, z + h - m), P(x + m, t, z + h - m)]);
+    if (light && AMBI.includes(it.t)) for (const [bw, bo] of [30, 25.5, 21, 17, 13, 9, 5].map((n, i) => [n, .05 + i * .035])) halo += `<polygon points="${pts(face(side ? (r ? x + w : x) : (r === 3 ? y + d : y), 0))}" class="beam" style="stroke:${tint(light, .12)};stroke-width:${bw};stroke-linejoin:round;opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
+    if (on && r < 2) g += poly(face(side ? x + w : y + d, .14), "url(#tvpic)") + `<linearGradient id="tvpic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe3f7"/><stop offset=".55" stop-color="#5ea6d6"/><stop offset="1" stop-color="#3c6ea8"/></linearGradient>`;
+  }
+  if (halo && it.t !== "strip" && !tv) halo = `<radialGradient id="${hid}"><stop offset=".1" stop-color="${tint(light, .25)}" stop-opacity="${(.35 + .45 * lv).toFixed(2)}"/><stop offset=".5" stop-color="${tint(light, .1)}" stop-opacity="${(.12 + .18 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
   return halo + g;
 }
 
 export function itemPreview(t) {       // kleines Bild fuer die Auswahlliste
   const [, w, d] = ITEMS[t], B = boxesOf(t), h = Math.max(...B.map((b) => b[2] + b[5])), low = Math.min(...B.map((b) => b[2]));
-  return `<svg viewBox="${(-d * .866 * S - 2).toFixed(1)} ${(-h * S - 2).toFixed(1)} ${((w + d) * .866 * S + 4).toFixed(1)} ${((w + d) * .5 * S + (h - low) * S + 4).toFixed(1)}" aria-hidden="true">${itemSvg(projector(), I(t, 0, 0), 99, LIGHTS.includes(t) ? [255, 196, 110] : null)}</svg>`;
+  return `<svg viewBox="${(-d * .866 * S - 2).toFixed(1)} ${(-h * S - 2).toFixed(1)} ${((w + d) * .866 * S + 4).toFixed(1)} ${((w + d) * .5 * S + (h - low) * S + 4).toFixed(1)}" aria-hidden="true">${itemSvg(projector(), I(t, 0, 0), 99, LIGHTS.includes(t) ? [255, 196, 110] : AMBI.includes(t) ? [120, 150, 255] : null, false, AMBI.includes(t))}</svg>`;
 }
 
 /* ---------- Fenster und Tueren ----------------------------------------------
@@ -491,7 +502,7 @@ export function manSpot(l, H = WALL, low = false) {
   if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
 }
 // Radius des Lichtflecks auf dem Boden je Leuchte (Einheiten zu 0,3 m)
-const POOL = { lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
+const POOL = { tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
@@ -609,7 +620,7 @@ function roomParts(l, info, o) {
    * Tischlampen und Haengeleuchten zu dem Moebel, auf oder ueber dem sie sind */
   const placed = l.items.map((it) => clampItem(it, l)), hosts = [];
   const lightOf = (it) => {            // brennt die Leuchte, und in welcher Farbe?
-    const c = !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? Object.assign([...info.color], { level: info.level }) : null;
+    const c = AMBI.includes(it.t) ? (it.e && info.lightOf?.(it.e)) || null : !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? Object.assign([...info.color], { level: info.level }) : null;
     return c && GLOWS[it.g] ? Object.assign([...GLOWS[it.g][1]], { level: c.level }) : c;
   };
   let over = "";                       // Leuchten unter der Decke zuletzt zeichnen
@@ -622,9 +633,9 @@ function roomParts(l, info, o) {
   });
   const draw = (n, c) => {
     if (machine.has(n)) { const m = machine.get(n), [iw, id] = sizeOf(c); badges.push([m.short, P(c.x + iw / 2, c.y + id / 2, 3.4), m.run ? "run" : m.bad ? "bad" : "done"]); }
-    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), g = itemSvg(P, c, H, lightOf(c), low);
+    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, TVS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
     // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
-    if (o.tap && LIGHTS.includes(c.t) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
+    if (o.tap && (LIGHTS.includes(c.t) || AMBI.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
   };
   placed.forEach((c, n) => {

@@ -5,7 +5,7 @@
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
 export function makeEditor(H, UI) {
-  const { esc, ico, R } = H, { grp, text, select, pick, swatch } = UI;
+  const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
   const look = (a, id) => R.lookOf(roomBy(a, id), a._cfg.looks[id]);
   const withLook = (a, id, part) => ({ looks: { ...a._cfg.looks, [id]: { ...a._cfg.looks[id], ...part } } });
@@ -18,7 +18,7 @@ export function makeEditor(H, UI) {
   const opsNow = (a, id, l = look(a, id)) => R.opsOf(l, a._info(roomBy(a, id)));
   const isContact = (a, i) => H.kindOf(a._hass, i) === "binary_sensor";
   function contactList(a, r) {           // erst der eigene Raum, dann alle anderen
-    const S = a._hass.states, own = r.of("binary_sensor"), rest = a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("binary_sensor").map((i) => [i, `${q.name}: ${H.label(a._hass, i, q)}`]));
+    const S = a._hass.states, own = r.of("binary_sensor"), rest = a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("binary_sensor").filter((i) => q.own.includes(i)).map((i) => [i, `${q.name}: ${H.label(a._hass, i, q)}`]));
     return [["", "Kein Sensor"], ...own.filter((i) => S[i]).map((i) => [i, H.label(a._hass, i, r)]), ...rest];
   }
   // Mass in Metern: Tasten in Schritten von 0,1 m, die Zahl laesst sich auch direkt eintippen
@@ -57,6 +57,14 @@ export function makeEditor(H, UI) {
       if (R.canSize(it.t)) { const m = R.itemMeters(it), own = ["iw", "id", "ih", "iz"].some((k) => it[k] != null);
         extra += measure(e, "iw", "Breite", "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", "Tiefe", "", m.id, .1, 6, "eown", "eownm")) + measure(e, "ih", "Höhe", "2,5 m entspricht der Raumhöhe", m.ih, .1, 2.5, "eown", "eownm") +
           measure(e, "iz", "Abstand zum Boden", "0 = steht auf dem Boden", m.iz, 0, 2.3, "eown", "eownm") + (own ? `<button class="sr go2" data-act="eown0" data-id="${e}">${text("Normale Größe", "Eigene Maße entfernen")}${ico("mdi:restore")}</button>` : ""); }
+      if (R.TVS.includes(it.t)) {      // Fernseher und Ambilight als ein Moebel
+        const amb = R.AMBI.includes(it.t), S = a._hass.states, put = (k) => `data-act="tvset" data-id="${e}" data-k="${k}"`, tag = (q, i) => (q === r.area_id ? "" : `${a._hass.areas[q]?.name || "Ohne Raum"}: `) + (S[i].attributes.friendly_name || i);
+        const src = Object.keys(S).filter((i) => (i.startsWith("media_player.") || (i.startsWith("sensor.") && S[i].attributes.device_class === "power")) && !a._hass.entities[i]?.hidden && a._areaOf(i)).sort((x, y) => (a._areaOf(y) === r.area_id) - (a._areaOf(x) === r.area_id) || /tv|fernseh/i.test(tag("", y)) - /tv|fernseh/i.test(tag("", x)) || tag(a._areaOf(x), x).localeCompare(tag(a._areaOf(y), y), "de"));
+        extra = pick("Platz", "", "tp-" + id, [["", "Auf dem Lowboard"], ["w", "An der Wand"]], it.t.startsWith("tvw") ? "w" : "", put("w")) + pick("Ambilight", amb ? "Antippen im geöffneten Raum schaltet es" : "", "ta-" + id, [["", "Ohne"], ["a", "Mit"]], amb ? "a" : "", put("a")) +
+          (amb ? select("Lampe für das Ambilight", "", "tl-" + id, [["", "Bitte wählen"], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", put("e")) +
+            swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) : "") +
+          drop("Bild an, wenn läuft", "Bei einem Leistungssensor ab 30 W", "tv-" + id, [["", amb ? "Mit dem Ambilight" : "Nie"], ...src.map((i) => [i, tag(a._areaOf(i), i)])], it.v || "", put("v")) + extra;      // das Wichtigste zuerst, darunter Farbe und Masse
+      }
       if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
       if (it.t === "stairs") { const turn = it.f === "l" || it.f === "r", put = (k) => `data-act="stair" data-id="${e}" data-k="${k}"`;
@@ -66,7 +74,7 @@ export function makeEditor(H, UI) {
       if (R.MACHINES[it.t]) extra += select("Zeigt den Status von", "Läuft das Gerät, steht die Restzeit im Bild", "im-" + id, [["", "Automatisch"], ["-", "Keinem Gerät"], ...a._machines().map((m) => [m.id, m.name])], it.e || "", `data-act="ilight" data-id="${e}"`);
       if (R.hangs(it.t)) extra += measure(e, "h", "Höhe über dem Boden", "Bezogen auf 2,5 m Raumhöhe", R.hangHeight(it), .3, 2.5, "ehang", "ehangm");
       if (lamp) extra += swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`);
-      if (lamp) extra += select("Leuchtet mit", "Welche Lampe sie im Bild einschaltet", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
+      if (lamp) extra += select("Leuchtet mit", "Welche Lampe sie im Bild einschaltet", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
     } else if (op) {
       const m = opMeters(op, l), glass = R.OPS[op.t][4] === "glass", C = contactList(a, r);
       if (op.e && !C.some(([i]) => i === op.e)) C.push([op.e, op.e]);
@@ -269,6 +277,14 @@ export function makeEditor(H, UI) {
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i; const m = { ...i }; if (d.k === "dn") { if (value === "1") m.dn = 1; else delete m.dn; } else if (value && value !== "g") m[d.k] = value; else delete m[d.k]; return R.clampItem(m, l); }) })); return true;
     }
     if (act === "lpick") { a._sel = Number(value); a._queue(); show(a); return true; }
+    if (act === "tvset") {                 // Platz, Ambilight, Lampe und Erkennung eines Fernsehers
+      const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
+        const m = { ...i }, wall = d.k === "w" ? !!value : i.t.startsWith("tvw"), amb = d.k === "a" ? !!value : R.AMBI.includes(i.t);
+        if (d.k === "e" || d.k === "v") { if (value) m[d.k] = value; else delete m[d.k]; }
+        m.t = "tv" + (wall ? "w" : "") + (amb ? "a" : ""); if (!amb) { delete m.e; delete m.g; }
+        if (wall !== i.t.startsWith("tvw")) for (const k of ["iw", "id", "ih", "iz", "c"]) delete m[k];      // andere Bauart, andere Masse
+        return R.clampItem(m, l); }) })); return true;
+    }
     if (act === "eart" || act === "esz" || act === "eglow") {      // Art, Groesse und Lichtfarbe einer Leuchte
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
         const m = { ...i }; if (act === "eart") { m.t = value; delete m.h; delete m.l; delete m.s; delete m.c; } else if (act === "esz") { if (Number(value) === 1) delete m.s; else m.s = Number(value); } else if (value) m.g = value; else delete m.g;

@@ -9,19 +9,19 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.24.0";
-import * as R from "./raum.js?v=0.24.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.24.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.24.0";
-import { makeAutomations } from "./automationen.js?v=0.24.0";
-import { makeRules } from "./regeln.js?v=0.24.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.24.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.24.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.24.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.24.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.24.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.24.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.24.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.25.0";
+import * as R from "./raum.js?v=0.25.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.25.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.25.0";
+import { makeAutomations } from "./automationen.js?v=0.25.0";
+import { makeRules } from "./regeln.js?v=0.25.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.25.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.25.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.25.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.25.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.25.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.25.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.25.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -43,6 +43,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
   house_rooms: {},                        // Raum -> Etage im Haus, "__dach" oder "-" (nicht zeigen)
+  guests: {},                            // Geraete aus anderen Raeumen: { Raum: [Geraete] }, der eigene Raum bleibt
   floor_all: "",                         // Boden fuer alle Raeume ohne eigenen, leer = je nach Raumart
   wall_color: "",                        // Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
   signs: {}, sign_text: "wert",           // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
@@ -68,6 +69,8 @@ const KINDS = {
   media_player: "Medien", vacuum: "Saugroboter", lock: "Schloss", camera: "Kamera",
   motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen", switch: "Schalter und Steckdosen",
 };
+// Diese Arten duerfen zusaetzlich in anderen Raeumen stehen (Einstellungen > Raum > Geraete)
+const GUEST_KINDS = ["light", "cover", "climate", "switch", "media_player", "motion", "camera"];
 const OPENINGS = ["door", "window", "opening", "garage_door"];
 // Drei Arten von Kontakten. Zimmertueren zaehlen nicht als "offen" (ausser inner_doors ist an).
 const OPEN_KINDS = { fenster: "Fenster", aussentuer: "Außentür", zimmertuer: "Zimmertür" };
@@ -164,7 +167,9 @@ function buildModel(hass, cfg) {
   const rank = (id) => { const i = cfg.area_order.indexOf(id); return i < 0 ? 1e6 : i; };
   const shown = (id) => !cfg.hidden_entities.includes(id) && !cfg.hidden_kinds.includes(kindOf(hass, id));
   const rooms = Object.values(hass.areas || {}).map((a, i) => {
-    const all = (byArea[a.area_id] || []).sort((x, y) => label(hass, x, a).localeCompare(label(hass, y, a), "de"));
+    // own = Geraete, die in HA zu diesem Raum gehoeren; all = dazu die aus anderen Raeumen hinzugefuegten
+    const own = (byArea[a.area_id] || []).sort((x, y) => label(hass, x, a).localeCompare(label(hass, y, a), "de"));
+    const all = [...own, ...(cfg.guests[a.area_id] || []).filter((id) => hass.states[id] && GUEST_KINDS.includes(kindOf(hass, id)) && !own.includes(id))];
     const of = (k) => all.filter((id) => kindOf(hass, id) === k && shown(id));
     // loud = zaehlt auch auf Kacheln und Statuskarten (nicht "Nur in der Raumansicht")
     const loud = (k) => of(k).filter((id) => !cfg.quiet_entities.includes(id) &&
@@ -175,7 +180,7 @@ function buildModel(hass, cfg) {
     const raw = sensor && !DEAD.includes(sensor.state) ? inUnit(sensor, hass)
       : climate.map((id) => hass.states[id].attributes.current_temperature).find((v) => v != null);
     const hs = hass.states[a.humidity_entity_id]?.state;
-    return { ...a, i, all, of, loud, hum: hs == null || isNaN(hs) ? null : Number(hs), temp: raw == null || isNaN(raw) ? null : Number(raw),
+    return { ...a, i, own, all, of, loud, hum: hs == null || isNaN(hs) ? null : Number(hs), temp: raw == null || isNaN(raw) ? null : Number(raw),
       // Raeume ohne Geraete bleiben weg, ausser ein Saugroboter kann sie reinigen
       empty: !all.some(shown) && raw == null && !(cfg.house_rooms[a.area_id] && cfg.house_rooms[a.area_id] !== "-") && !Object.values(cfg.clean).some((v) => v.areas.includes(a.area_id)) };
   }).sort((a, b) => rank(a.area_id) - rank(b.area_id) || a.i - b.i);
@@ -209,7 +214,7 @@ function label(hass, id, area) {
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
 const EN = makeEnergy({ esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
-const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -412,6 +417,7 @@ class HomePanelApp extends HTMLElement {
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
       ...this._m.rooms.map((r) => r.humidity_entity_id), ...this._m.visible.map((r) => this._valueId(r)), ...Object.keys(this._cfg.sensors),
+      ...Object.values(this._cfg.looks).flatMap((l) => (l.items || []).map((i) => i.v)),      // Fernseher im Raumbild
       ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
       ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : []), ...EN.watch(this), ...DV.watch(this)].filter(Boolean));
     if (this._floor !== HOUSE && !(this._floor === ENERGY && EN.has(this)) && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
@@ -457,7 +463,7 @@ class HomePanelApp extends HTMLElement {
   }
   _moves(id) { return this._isOn(id) && !this._robotMotion(id); }
   _openKind(id) { return openKind(this._hass, this._cfg.openings, id); }
-  _roomOf(id) { return this._m.rooms.find((r) => r.all.includes(id)); }
+  _roomOf(id) { return this._m.rooms.find((r) => r.own.includes(id)); }      // eigentlicher Raum, auch wenn es noch woanders steht
   _areaOf(id) { const r = this._hass.entities?.[id]; return r?.area_id || this._hass.devices?.[r?.device_id]?.area_id; }
   _value(id) {                       // Messwert so, wie HA ihn formatiert
     const s = this._hass.states[id]; if (!s) return "Nicht vorhanden";
@@ -518,6 +524,11 @@ class HomePanelApp extends HTMLElement {
   }
   _undoLast() { const f = this._undo.pop(); this._queue(); return f?.(); }
 
+  // Laeuft der Fernseher? Leistung ueber 30 W (Standby liegt darunter), Wiedergabe oder eingeschaltet
+  _tvOn(id) {
+    const s = this._hass.states[id]; if (!s || DEAD.includes(s.state)) return false;
+    return id.startsWith("sensor.") ? Number(s.state) * (s.attributes.unit_of_measurement === "kW" ? 1000 : 1) > 30 : !["off", "standby", "idle"].includes(s.state);
+  }
   _info(room) {
     const S = this._hass.states, lights = room.loud("light"), on = lights.filter((i) => this._isOn(i));
     const lead = S[on.find((i) => S[i].attributes.rgb_color)]?.attributes.rgb_color;
@@ -528,7 +539,7 @@ class HomePanelApp extends HTMLElement {
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
     const machines = this._cfg.machines ? this._machines(room.area_id) : [];
     return { badges: this._cfg.badges, machines, machineOf: (i) => { const m = this._cfg.machines && this._machineDefs().find((x) => x.id === i); return m && this._machine(m); },
-      wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
+      wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, tvOn: (i) => this._tvOn(i), isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
       canTap: (i) => (S[i] && !this._dead(i) && !this._cfg.locked_entities.includes(i) ? esc(`${S[i].attributes.friendly_name || i} ${this._isOn(i) ? "ausschalten" : "einschalten"}`) : ""), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id),
       lamp: lights.some((i) => !this._dead(i)),        // gibt es etwas zu schalten? (Schnelltaste auf der Kachel)
@@ -687,7 +698,8 @@ class HomePanelApp extends HTMLElement {
       <button class="who" data-act="more" ${at}><span class="ic">${ico(icon)}</span><span class="tx"><b>${esc(name)}</b>${text ? `<small>${esc(text)}</small>` : ""}</span></button>
       <span class="ctl">${ctl}</span>${extra}</li>`;
   }
-  _list(ids, showRoom) { return `<ul class="rows">${ids.map((i) => this._row(i, showRoom)).join("")}</ul>`; }
+  // showRoom: immer den Raum nennen; here: nur bei Geraeten, die eigentlich in einem anderen Raum stehen
+  _list(ids, showRoom, here) { return `<ul class="rows">${ids.map((i) => this._row(i, showRoom || !!here && !here.own.includes(i))).join("")}</ul>`; }
 
   /* ---------- Raumreinigung ---------- */
   _robots() { return Object.keys(this._cfg.clean).filter((v) => this._hass.states[v] && !this._cfg.hidden_entities.includes(v) && !this._cfg.locked_entities.includes(v)); }
@@ -767,7 +779,7 @@ class HomePanelApp extends HTMLElement {
   }
 
   _groups() {                        // Statuskarten der Uebersicht
-    const S = this._hass.states, all = (k) => this._m.visible.flatMap((r) => r.loud(k));
+    const S = this._hass.states, all = (k) => [...new Set(this._m.visible.flatMap((r) => r.loud(k)))];      // in mehreren Raeumen: im Haus nur einmal zaehlen
     const g = [], L = all("light"), lo = L.filter((i) => this._isOn(i));
     if (L.length) g.push(["light", lo.length ? "mdi:lightbulb-on" : "mdi:lightbulb-outline", lo.length === 1 ? "1 Licht an" : lo.length ? `${lo.length} Lichter an` : "Alle Lichter aus", "Beleuchtung", lo.length, L]);
     const C = all("cover"), co = C.filter((i) => this._open(i)).length;
@@ -836,7 +848,7 @@ class HomePanelApp extends HTMLElement {
       if (!ids.length) continue;
       if (k === "camera") { secs.push(`<section data-key="k-camera"><h3>${ids.length > 1 ? "Kameras" : "Kamera"}</h3>${ids.map((i) => CAMERA.card(this, i, r)).join("")}</section>`); continue; }
       const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : "";
-      const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${ico("mdi:palette-outline")}${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids);
+      const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${ico("mdi:palette-outline")}${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids, false, k === "sensor" ? null : r);
       secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${body}</section>`);
     }
     return this._side(r.name, [r.temp != null && `${num(r.temp)}°`, r.hum != null && `${num(r.hum, 0)} %`].filter(Boolean).join(", "), secs.join("") || `<p class="hint">Keine steuerbaren Geräte in diesem Raum.</p>`, "room-" + r.area_id);
@@ -1030,9 +1042,9 @@ class HomePanelApp extends HTMLElement {
         const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("light")), any = ids.some((i) => this._isOn(i));
         return ids.length && this._call("light", any ? "turn_off" : "turn_on", any ? ids.filter((i) => this._isOn(i)) : ids);
       }
-      case "alloff": { const ids = lights(this._m.visible.flatMap((r) => r.loud("light"))).filter((i) => this._isOn(i)); return ids.length && this._call("light", "turn_off", ids); }
+      case "alloff": { const ids = lights([...new Set(this._m.visible.flatMap((r) => r.loud("light")))]).filter((i) => this._isOn(i)); return ids.length && this._call("light", "turn_off", ids); }
       case "allcover": {
-        const ids = lights(this._m.visible.flatMap((r) => r.loud("cover")));
+        const ids = lights([...new Set(this._m.visible.flatMap((r) => r.loud("cover")))]);
         return this._ask(id === "open_cover" ? "Alles öffnen?" : "Alles schließen?", id === "open_cover" ? "Öffnen" : "Schließen", () => this._call("cover", id, ids));
       }
       // Ausschalten einer Steckdose immer mit Rueckfrage (Tablet, Netzwerk, Geraete!)

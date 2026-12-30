@@ -82,6 +82,18 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
 - Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
 
+## Geräte in mehreren Räumen
+
+- Einstellungen > Räume und Geräte > Raum > Geräte > „Aus anderen Räumen“: Lampen, Beschattung, Heizung, Schalter, Medien, Melder und Kameras.
+- Das Gerät bleibt in Home Assistant in seinem Bereich. Im Panel zählt es in jedem gewählten Raum, im ganzen Haus nur einmal. „Alle aus“ in einem Raum schaltet es mit aus.
+- Zum Einzeichnen in jedem Raum eine Leuchte einfügen und unter „Leuchtet mit“ das Gerät wählen.
+
+## Fernseher mit Ambilight
+
+- Möbel > Wohnen > „Fernseher mit Ambilight“, auf dem Lowboard oder an der Wand. Vorhandene Fernseher unter „Ambilight“ auf „Mit“ stellen.
+- „Lampe für das Ambilight“ bestimmt Farbe und Helligkeit des Scheins hinter dem Bildschirm. Antippen im geöffneten Raum schaltet sie.
+- „Bild an, wenn läuft“: Mediengerät (spielt oder ist an) oder Leistungssensor (über 30 W).
+
 ## Startseite von Home Assistant
 
 - Einstellungen > Anzeige > Startbildschirm > „Home-Panel als Startseite für alle“, nur für Administratoren.

@@ -72,7 +72,7 @@ export function makeSettings(H) {
     ["geraete", "mdi:floor-plan", "Räume und Geräte", "Was im Panel vorkommt", [
       ["raeume", "mdi:floor-plan", "Räume", (a) => `${a._m.visible.length} sichtbar`], ["klassen", "mdi:shape-outline", "Gerätearten", (a) => a._cfg.hidden_kinds.length ? `${a._cfg.hidden_kinds.length} ausgeblendet` : "Alle"],
       ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
-      ["kameras", "mdi:cctv", "Kameras", (a) => { const n = a._m.visible.flatMap((r) => r.of("camera")).length; return n ? String(n) : "Keine"; }],
+      ["kameras", "mdi:cctv", "Kameras", (a) => { const n = new Set(a._m.visible.flatMap((r) => r.of("camera"))).size; return n ? String(n) : "Keine"; }],
       ["personen", "mdi:account-multiple", "Personen", (a) => String(a._persons().length)]]],
     ["uebersicht", "mdi:view-dashboard-outline", "Übersicht", "Kacheln, Statuskarten, Energie", [
       ["kacheln", "mdi:view-grid-outline", "Etagenübersicht", (a) => a._cfg.columns ? `${a._cfg.columns} pro Zeile` : ""], ["detail", "mdi:format-list-bulleted", "Raumansicht"],
@@ -119,7 +119,7 @@ export function makeSettings(H) {
       `<button data-key="er-${esc(r.area_id)}" data-act="spage" data-id="einrichten/${esc(r.area_id)}">${H.R.roomPicture("ein_" + r.area_id, a._look(r), a._info(r))}<b>${esc(r.name)}</b><small>${a._cfg.looks[r.area_id] ? "Eingerichtet" : "Vorlage"}</small></button>`).join("")}</div></section>`).join("")],
 
     // Ganze Geraetearten aus dem Panel nehmen
-    klassen: (a) => { const all = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)), n = (k) => all.map((r) => r.all.filter((i) => kindOf(a._hass, i) === k).length).filter(Boolean);
+    klassen: (a) => { const all = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)), n = (k) => all.map((r) => r.own.filter((i) => kindOf(a._hass, i) === k).length).filter(Boolean);
       const rows = Object.entries(KINDS).map(([k, t]) => [k, t, n(k)]).filter(([k, , c]) => c.length || a._cfg.hidden_kinds.includes(k));
       return ["Gerätearten", "Was ausgeschaltet ist, erscheint nirgends im Panel: nicht auf Kacheln, in der Raumansicht oder auf Statuskarten.",
         grp("", rows.map(([k, t, c]) => { const on = !a._cfg.hidden_kinds.includes(k), sum = c.reduce((x, y) => x + y, 0);
@@ -188,12 +188,12 @@ export function makeSettings(H) {
       return ["Kameras", "Das Panel zeigt Kameras in dem Raum, dem sie in Home Assistant zugeordnet sind.",
         grp("", select("Neues Bild", "Nur solange die Kamera zu sehen ist", "f-cam", [[0, "Nur auf Antippen"], [2, "alle 2 s"], [5, "alle 5 s"], [10, "alle 10 s"], [30, "alle 30 s"], [60, "jede Minute"]], a._cfg.cam_refresh, cfg("cam_refresh")) +
           `<div class="sr">${text("Akku-Kameras automatisch laden", "Jedes Bild weckt die Kamera auf und kostet Akku")}<button class="sw${a._cfg.cam_battery ? " on" : ""}" role="switch" aria-checked="${a._cfg.cam_battery}" aria-label="Akku-Kameras automatisch laden" data-act="sbool" data-k="cam_battery"><i></i></button></div>`, "Auf Kacheln erneuert sich das Bild höchstens einmal pro Minute. Ob dort Kamerabilder erscheinen, stellst du unter Übersicht > „Etagenübersicht“ oder beim Raum ein.") +
-        (rs.length ? grp("Gefundene Kameras", rs.flatMap((r) => r.of("camera").map((i) => `<button class="sr go2" data-act="spage" data-id="raeume/${esc(r.area_id)}"><span class="ic">${ico("mdi:cctv")}</span>${text(name(a, i), r.name)}<span class="val">${DEAD.includes(a._hass.states[i].state) ? "Nicht erreichbar" : "Bereit"}</span>${ico("mdi:chevron-right")}</button>`)).join("")) : grp("", "", "Keine Kamera in deinen Räumen gefunden."))]; },
+        (rs.length ? grp("Gefundene Kameras", rs.flatMap((r) => r.of("camera").filter((i) => r.own.includes(i)).map((i) => `<button class="sr go2" data-act="spage" data-id="raeume/${esc(r.area_id)}"><span class="ic">${ico("mdi:cctv")}</span>${text(name(a, i), r.name)}<span class="val">${DEAD.includes(a._hass.states[i].state) ? "Nicht erreichbar" : "Bereit"}</span>${ico("mdi:chevron-right")}</button>`)).join("")) : grp("", "", "Keine Kamera in deinen Räumen gefunden."))]; },
 
     kalender: (a) => { const l = ids(a, "calendar"); return ["Kalender", "Termine der nächsten 14 Tage aus den gewählten Kalendern.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), l.length ? "" : "In Home Assistant ist noch kein Kalender eingerichtet.") + `<button class="wide" data-act="hago" data-id="/config/integrations/dashboard">Integrationen in Home Assistant öffnen</button>`]; },
     listen: (a) => { const l = ids(a, "todo"); return ["Listen", "Zum Beispiel deine Einkaufsliste. Einträge lassen sich im Panel abhaken und hinzufügen.", grp("", l.map((i) => toggle(name(a, i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), l.length ? "" : "In Home Assistant gibt es noch keine Liste.")]; },
 
-    info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return ["Über Home-Panel", "", grp("", row("Version", VERSION) + row("Home Assistant", a._hass.config?.version || "Unbekannt") + row("Räume im Panel", a._m.visible.length) + row("Geräte im Panel", a._m.visible.reduce((n, r) => n + r.all.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
+    info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return ["Über Home-Panel", "", grp("", row("Version", VERSION) + row("Home Assistant", a._hass.config?.version || "Unbekannt") + row("Räume im Panel", a._m.visible.length) + row("Geräte im Panel", a._m.visible.reduce((n, r) => n + r.own.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
       grp("Mitwirkende", row("Idee und Konzept", "Thomas") + row("Programmierung", "Claude")) +
       grp("Zurücksetzen", "", "Setzt alle Einstellungen des Panels auf die Vorgaben zurück. Der jetzige Stand wird vorher gesichert. Personen, Räume und Geräte in Home Assistant bleiben unverändert.") + `<button class="wide" data-act="sreset">Alle Einstellungen zurücksetzen</button>`]; },
   };
@@ -207,8 +207,13 @@ export function makeSettings(H) {
     const modeOf = (i) => c.hidden_entities.includes(i) ? "aus" : c.locked_entities.includes(i) ? "sperre" : c.quiet_entities.includes(i) ? "raum" : "an";
     const view = (key, title, all, std) => grp(title, `<div class="sr">${text("Eigene Auswahl für diesen Raum", own[key] ? "" : "Aus: es gilt die allgemeine Einstellung")}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${title}: eigene Auswahl" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
       (own[key] ? (key === "tile" ? flags(all, own[key], `rooms/${id}/${key}`) : ordered(all, own[key], `rooms/${id}/${key}`)) : ""));
-    const tabs = [["", "Raum"], ...(r.all.length ? [["geraete", "Geräte"]] : []), ["ansicht", "Ansicht"], ...(extra.length ? [["werte", "Zusätzliche Werte"]] : [])].map(([k, n]) => [k ? `raeume/${id}/${k}` : `raeume/${id}`, n]);
-    const body = part === "geraete" && r.all.length ? grp("Geräte", filterBox(a, "dev", r.all.length) + r.all.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt.")
+    const tabs = [["", "Raum"], ["geraete", "Geräte"], ["ansicht", "Ansicht"], ...(extra.length ? [["werte", "Zusätzliche Werte"]] : [])].map(([k, n]) => [k ? `raeume/${id}/${k}` : `raeume/${id}`, n]);
+    /* Geraete aus anderen Raeumen: stehen dort weiter und hier zusaetzlich, zum Beispiel eine Lichterkette ueber mehrere Raeume */
+    const guests = (c.guests[id] || []).filter((i) => !r.own.includes(i)), from = (i) => a._roomOf(i)?.name || "Ohne Raum";
+    const free = a._m.rooms.filter((q) => q !== r).flatMap((q) => q.own.filter((i) => H.GUEST_KINDS.includes(kindOf(a._hass, i)) && !guests.includes(i) && !c.hidden_entities.includes(i)).map((i) => [i, `${q.name}: ${label(a._hass, i, q)}`])).sort((x, y) => x[1].localeCompare(y[1], "de"));
+    const guestBox = () => grp("Aus anderen Räumen", guests.map((i) => `<div class="sr" data-key="gu-${esc(i)}">${text(S[i] ? label(a._hass, i, a._roomOf(i)) : i, S[i] ? `${KINDS[kindOf(a._hass, i)] || "Gerät"}, gehört zu ${from(i)}` : "Nicht mehr vorhanden")}<button class="rb" data-act="gdel" data-id="${esc(id)}" data-e="${esc(i)}" aria-label="${esc(name(a, i))} aus ${esc(r.name)} entfernen">${ico("mdi:delete-outline")}</button></div>`).join("") +
+      (free.length ? drop("Gerät hinzufügen", "", "gu-add", [["", "Bitte wählen"], ...free], "", `data-act="gadd" data-id="${esc(id)}"`) : ""), "Das Gerät bleibt in seinem Raum und erscheint hier zusätzlich, auf der Kachel und im Haus. „Alle an“ und „Alle aus“ in diesem Raum schalten es mit. In Home Assistant ändert sich nichts. Es gilt für alle Geräte mit Home-Panel.");
+    const body = part === "geraete" ? (r.own.length ? grp("Geräte", filterBox(a, "dev", r.own.length) + r.own.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), KINDS[kindOf(a._hass, i)], "m-" + i, [["an", "Anzeigen"], ["raum", "Nur in der Raumansicht"], ["sperre", "Anzeigen, aber gesperrt"], ["aus", "Ausblenden"]], modeOf(i), `data-act="mode" data-e="${esc(i)}"`)).join(""), "„Nur in der Raumansicht“ zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt.") : "") + guestBox()
       : part === "ansicht" ? view("tile", "Kachel", { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", "Raumansicht", DETAIL)
       : part === "werte" && extra.length ? grp("Zusätzliche Werte", filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), a._value(i), "s-" + i, [["", "Nicht anzeigen"], ["raum", "In der Raumansicht"], ["kachel", "Raumansicht und Kachel"]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join(""))
       : grp("", link("mdi:sofa-outline", "Raum einrichten", "Möbel, Größe, Boden, Wände, Fenster und Türen", "", `einrichten/${id}`)) + grp("", toggle("Raum anzeigen", "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
@@ -264,6 +269,7 @@ export function makeSettings(H) {
       case "track": { const p = a._hass.states[e], old = [...(p.attributes.device_trackers || [])]; a._setTrackers(e, old.includes(id) ? old.filter((t) => t !== id) : [...old, id], old); return true; }
       case "absdel": a._save({ absences: a._cfg.absences.filter((_, i) => i !== Number(id)) }); return true;
       case "scolor": a._save({ accent: H.DEFAULTS.accent, tone: H.DEFAULTS.tone }); return true;
+      case "gdel": { const g = { ...a._cfg.guests }, l = (g[d.id] || []).filter((i) => i !== d.e); if (l.length) g[d.id] = l; else delete g[d.id]; a._save({ guests: g }); return true; }
       case "startall": { const on = !a._cfg.start_panel, set = async () => { try { await a._hass.callWS({ type: "home_panel/start/set", on }); a._say(on ? "Home-Panel ist jetzt die Startseite" : "Startseite zurückgestellt"); } catch (x) { a._say(`Nicht geändert: ${x?.message || "unbekannter Fehler"}`); } };
         if (on) a._ask("Home-Panel für alle Benutzer als Startseite festlegen? Eigene Startseiten werden dabei ersetzt.", "Festlegen", set); else set(); return true; }
       case "sbool": a._save({ [k]: !a._cfg[k] }); return true;
@@ -275,6 +281,7 @@ export function makeSettings(H) {
   function change(a, act, d, value) {
     if (act === "eprice") { const v = Number(String(value).replace(",", ".")); if (value !== "" && !(v >= 0 && v <= 200)) a._queue(); else a._save({ energy_price: Math.round(v * 100) / 10000 }); return true; }
     if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value)) return true;
+    if (act === "gadd") { if (value) a._save({ guests: { ...a._cfg.guests, [d.id]: [...(a._cfg.guests[d.id] || []), value] } }); return true; }
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };

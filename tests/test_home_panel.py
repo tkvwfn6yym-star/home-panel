@@ -326,3 +326,30 @@ async def test_wall_color(hass, hass_ws_client):
     for color, ok in (("salbei", True), ("", True), ("keine", False), ("pink", False)):
         await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"wall_color": color}})
         assert (await ws.receive_json())["success"] is ok
+
+
+async def test_guest_devices(hass, hass_ws_client):
+    """Geraete zusaetzlich in anderen Raeumen: fuer alle Bildschirme gleich, nicht je Geraet."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    ws = await hass_ws_client(hass)
+    guests = {"kuche": ["light.lichterkette"], "esszimmer": ["light.lichterkette"]}
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"guests": guests}})
+    assert (await ws.receive_json())["success"] and hass.data[DOMAIN]["config"]["guests"] == guests
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"guests": {"kuche": "light.x"}}})
+    assert not (await ws.receive_json())["success"]
+    await ws.send_json_auto_id({"type": "home_panel/device/save", "device": "abcd", "data": {"name": "Tablet", "config": {"guests": guests}}})
+    assert not (await ws.receive_json())["success"]
+
+
+async def test_tv_with_ambilight(hass, hass_ws_client):
+    """Fernseher mit Ambilight: Lampe und Erkennung stehen beim Moebel."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    ws = await hass_ws_client(hass)
+    tv = {"t": "tva", "x": 0, "y": 3, "r": 0, "e": "light.ambilight", "v": "sensor.tv_power"}
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"looks": {"wohnzimmer": {"items": [tv]}}}})
+    assert (await ws.receive_json())["success"]
+    assert hass.data[DOMAIN]["config"]["looks"]["wohnzimmer"]["items"] == [tv]

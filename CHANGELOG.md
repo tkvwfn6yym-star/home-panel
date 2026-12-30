@@ -1,5 +1,12 @@
 # Verlaufsprotokoll
 
+## 0.25.0 (30.12.2026)
+
+- Neu: Ein Gerät kann zusätzlich in anderen Räumen stehen, zum Beispiel eine Lichterkette, die vom Wohnzimmer bis in die Küche reicht. Einstellungen > Räume und Geräte > Raum > Geräte > „Aus anderen Räumen“. In den Statuskarten zählt es nur einmal.
+- Neu: Möbel „Fernseher mit Ambilight“, auf dem Lowboard oder an der Wand. Fernseher und Licht sind ein Element: Lampe wählen, fertig. Das Licht erscheint hinter dem Bildschirm in der echten Farbe.
+- Neu: Fernseher können im Raumbild ein Bild zeigen, solange sie laufen, erkannt an einem Mediengerät oder am Stromverbrauch (über 30 W).
+- Vorhandene Fernseher lassen sich umstellen, ohne sie neu zu platzieren.
+
 ## 0.24.0 (30.12.2026)
 
 - Neu: Einstellungen > Grundriss und Einrichtung > „Böden“ mit einem Boden für das ganze Haus, auf Wunsch auch für Räume mit eigenem Boden. Balkon und Terrasse behalten ihren.
