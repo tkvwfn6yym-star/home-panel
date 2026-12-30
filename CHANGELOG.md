@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.25.1 (30.12.2026)
+
+- Energie, Kachel „Speicher“: Der Ladestand steht groß oben, in derselben Schrift wie die Autarkie, ohne „SOC“. Darunter Entladen und Geladen.
+
 ## 0.25.0 (30.12.2026)
 
 - Neu: Ein Gerät kann zusätzlich in anderen Räumen stehen, zum Beispiel eine Lichterkette, die vom Wohnzimmer bis in die Küche reicht. Einstellungen > Räume und Geräte > Raum > Geräte > „Aus anderen Räumen“. In den Statuskarten zählt es nur einmal.
