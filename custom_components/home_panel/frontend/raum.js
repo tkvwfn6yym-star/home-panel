@@ -234,9 +234,12 @@ export const templateLook = (kind) => {
   return { w: 10, d: 10, floor: out ? "deck" : "holz", wall: out ? "keine" : "creme", ...(kind === "terrace" ? { rail: 1 } : {}), items: TEMPLATES[kind][1] };
 };
 // Einrichtung eines Raums: eigene Angaben vor Vorlage
+// Wandfarbe fuer alle Raeume ohne eigene Farbe (Einstellungen > Waende)
+let WALLSTD = "";
+export const setWall = (c) => { WALLSTD = WALLS[c] && c !== "keine" ? c : ""; };
 export function lookOf(room, own) {
   const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1];
-  const l = { ...templateLook(test(room.name) || test(room.icon) || "plain"), ...own };
+  const t = templateLook(test(room.name) || test(room.icon) || "plain"), l = { ...t, ...(WALLSTD && t.wall !== "keine" ? { wall: WALLSTD } : {}), ...own };
   return { ...l, hall: test(room.name) === "hall" || (!test(room.name) && test(room.icon) === "hall"), items: l.items.filter((i) => ITEMS[i.t]) };
 }
 const scaleOf = (i) => (LIGHTS.includes(i.t) && !LONG.includes(i.t) ? i.s || 1 : 1);                 // Groesse einer Leuchte

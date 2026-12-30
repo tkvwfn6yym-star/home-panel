@@ -1,5 +1,15 @@
 # Verlaufsprotokoll
 
+## 0.23.0 (30.12.2026)
+
+- Neu: Energie > „Geräte“. Leistung, Verbrauch und Kosten je Raum mit Schalter, dazu Leistungsverteilung, die fünf größten Verbraucher und Hinweise auf Standby. Tag, Woche, Monat und Jahr.
+- Neu: Rekordtag, Wirkungsgrad des Speichers und Speicherzyklen in der Energie-Übersicht.
+- Neu: Einstellungen > Grundriss und Einrichtung > „Wände“ mit einer Wandfarbe für das ganze Haus, auf Wunsch auch für Räume mit eigener Farbe.
+- Neu: Steckdosen mit dem Label „Always on“ sind geschützt und lassen sich im Panel nicht ausschalten.
+- Geändert: Die Reiter heißen „Räume“ und „Wände“.
+- Behoben: War ein Gerätezähler neu begonnen worden, fehlte sein früherer Verbrauch in der Jahres- und Monatsansicht.
+- Geändert: Messwerte einer Steckdose werden schneller gefunden, das entlastet ältere Tablets.
+
 ## 0.22.2 (30.12.2026)
 
 - Geändert: Die Kachel „Aus dem Akku“ heißt „Speicher“ und zeigt Entladen, Geladen und SOC (Ladestand). Der SOC ist der aktuelle Stand und entfällt bei vergangenen Zeiträumen.

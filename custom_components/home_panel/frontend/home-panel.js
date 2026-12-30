@@ -9,18 +9,19 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.22.2";
-import * as R from "./raum.js?v=0.22.2";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.22.2";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.22.2";
-import { makeAutomations } from "./automationen.js?v=0.22.2";
-import { makeRules } from "./regeln.js?v=0.22.2";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.22.2";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.22.2";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.22.2";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.22.2";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.22.2";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.22.2";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.23.0";
+import * as R from "./raum.js?v=0.23.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.23.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.23.0";
+import { makeAutomations } from "./automationen.js?v=0.23.0";
+import { makeRules } from "./regeln.js?v=0.23.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.23.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.23.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.23.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.23.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.23.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.23.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.23.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -42,6 +43,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
   house_rooms: {},                        // Raum -> Etage im Haus, "__dach" oder "-" (nicht zeigen)
+  wall_color: "",                        // Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
   signs: {}, sign_text: "wert",           // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
   op_std: {},                             // Standardmasse fuer Fenster und Tueren
   hidden_kinds: [],                       // ganze Geraetearten, die nirgends erscheinen
@@ -204,7 +206,8 @@ function label(hass, id, area) {
 }
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
-const EN = makeEnergy({ esc, ico, num, DEAD, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null) });
+const EN = makeEnergy({ esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
+  roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SETTINGS = makeSettings({ esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
@@ -219,7 +222,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}${USAGE_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}
@@ -401,7 +404,7 @@ class HomePanelApp extends HTMLElement {
     const sv = document.createElement("div"); sv.innerHTML = this._saver ? this._saverView() : "";
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
-    R.setStd(this._cfg.op_std);
+    R.setStd(this._cfg.op_std); R.setWall(this._cfg.wall_color);
     this._m = buildModel(h, this._cfg);
     this._trackRobots(); CAMERA.begin(this);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
@@ -425,6 +428,9 @@ class HomePanelApp extends HTMLElement {
 
   /* ---------- 4 Bausteine ---------- */
   _isOn(id) { return this._hass.states[id]?.state === "on"; }
+  /* Nicht ausschaltbar: im Panel gesperrt, oder eine Steckdose mit dem Label "Always on" ist an.
+     So bleibt zum Beispiel die Steckdose von Home Assistant selbst geschuetzt */
+  _fixed(id) { return this._cfg.locked_entities.includes(id) || id.startsWith("switch.") && this._isOn(id) && !!this._hass.entities?.[id]?.labels?.includes("always_on"); }
   _dead(id) { return DEAD.includes(this._hass.states[id]?.state) && domainOf(id) !== "scene"; }
   /* Bewegungsfilter: Ein Melder zaehlt nicht, solange dort ein Saugroboter faehrt (plus Nachlauf).
      Wer schon vor dem Roboter im Raum war, zaehlt auf Wunsch weiter. */
@@ -625,7 +631,7 @@ class HomePanelApp extends HTMLElement {
   // Eine Zeile je Geraet; showRoom = Raumname dazu (in den Sammellisten)
   _row(id, showRoom) {
     const s = this._hass.states[id], a = s.attributes, k = kindOf(this._hass, id) || "sensor", room = this._roomOf(id);
-    const name = label(this._hass, id, room), dead = this._dead(id), locked = this._cfg.locked_entities.includes(id);
+    const name = label(this._hass, id, room), dead = this._dead(id), locked = this._fixed(id);
     const e = esc(id), at = `data-e="${e}"`, off = dead || locked ? " disabled" : "";
     let icon = a.icon, text = "", ctl = "", extra = "", on = false;
     const sw = (act) => `<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(name)}" data-act="${act}" ${at}${off}><i></i></button>`;
@@ -876,8 +882,8 @@ class HomePanelApp extends HTMLElement {
     const lit = (x) => x.rooms.some((r) => r.of("light").some((i) => this._isOn(i)));
     return `<div class="top">${this._head()}
       <nav class="floors" aria-label="Etagen"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">Haus</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${lit(x) ? `<i class="dot" title="Licht an"></i>` : ""}</button>`).join("")}${EN.has(this) ? `<button data-key="f-energie" data-act="floor" data-id="${ENERGY}" aria-pressed="${this._floor === ENERGY}" class="${this._floor === ENERGY ? "on" : ""}">Energie</button>` : ""}</nav>${!this._focus && EN.shown(this) ? EN.bar(this) : ""}</div>
-      <main>${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
-      <aside>${this._detail() || (EN.shown(this) ? EN.side(this) : this._groupCards())}</aside>`;
+      <main${EN.wide(this) && !this._focus && !this._detail() ? ' class="full"' : ""}>${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
+      ${EN.wide(this) && !this._focus && !this._detail() ? "" : `<aside>${this._detail() || (EN.shown(this) ? EN.side(this) : this._groupCards())}</aside>`}`;
   }
   _phoneView() {
     const d = this._detail();
@@ -1029,7 +1035,8 @@ class HomePanelApp extends HTMLElement {
         return this._ask(id === "open_cover" ? "Alles öffnen?" : "Alles schließen?", id === "open_cover" ? "Öffnen" : "Schließen", () => this._call("cover", id, ids));
       }
       // Ausschalten einer Steckdose immer mit Rueckfrage (Tablet, Netzwerk, Geraete!)
-      case "switch": return on ? this._ask(`${s.attributes.friendly_name} wirklich ausschalten?`, "Ausschalten", () => this._call("switch", "turn_off", e)) : this._call("switch", "turn_on", e);
+      case "switch": if (this._fixed(e)) return this._say("Diese Steckdose ist geschützt");
+        return on ? this._ask(`${s.attributes.friendly_name} wirklich ausschalten?`, "Ausschalten", () => this._call("switch", "turn_off", e)) : this._call("switch", "turn_on", e);
       case "scene": this._say(`${b.textContent.trim()} aktiviert`); return this._call("scene", "turn_on", e);
       case "c-open": return this._call("cover", "open_cover", e);
       case "c-stop": return this._call("cover", "stop_cover", e);
@@ -1125,7 +1132,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .rb{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:var(--sh);flex:none}
 /* Tablet */
 /* Kopf, Etagen und Zeitraum ueber die ganze Breite, darunter beginnen Inhalt und rechte Spalte auf einer Linie */
-.tablet{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 372px}.top{grid-column:1/-1;display:flex;flex-direction:column;gap:14px;padding:22px 22px 14px 26px;position:relative;z-index:2}.top .ebar{padding-inline-end:364px}.tablet main{display:flex;flex-direction:column;gap:14px;padding:0 8px 18px 26px;height:100%;min-height:0}
+.tablet{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 372px}.top{grid-column:1/-1;display:flex;flex-direction:column;gap:14px;padding:22px 22px 14px 26px;position:relative;z-index:2}.tablet main{display:flex;flex-direction:column;gap:14px;padding:0 8px 18px 26px;height:100%;min-height:0}
 .tablet aside{height:100%;min-height:0;padding:0 22px 18px 14px}
 .floors{display:flex;gap:6px}.floors button{min-height:44px;padding:0 20px;border-radius:22px;font-weight:650;color:var(--mut);display:inline-flex;align-items:center;gap:8px}
 .floors .on{background:var(--ink);color:var(--bg)}.dot{width:8px;height:8px;border-radius:50%;background:#f2b544}

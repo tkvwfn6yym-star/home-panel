@@ -29,13 +29,13 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Einstellungen darf nur ein Administrator ändern. Sie liegen in `.storage/home_panel.config`.
 
 ## Räume einrichten und Grundriss
-- Einstellungen > Grundriss und Einrichtung > Räume einrichten: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
+- Einstellungen > Grundriss und Einrichtung > Räume: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
 - Einstellungen > Grundriss und Einrichtung > Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
 - Einstellungen > Anzeige > Startbildschirm: Haus oder Etage.
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
-Maße von Fenstern und Türen (Breite, Höhe, Brüstungshöhe, Abstand zur Ecke) gelten in Metern in Schritten von 0,1 m. Höhen beziehen sich auf 2,5 m Raumhöhe; wie hoch die Wände gezeichnet werden, steht unter Haus und Grundriss > Wandhöhe. Leuchten der Gruppe „Licht“ leuchten mit dem Licht im Raum oder mit der Lampe, die unter „Leuchtet mit“ gewählt ist.
+Maße von Fenstern und Türen (Breite, Höhe, Brüstungshöhe, Abstand zur Ecke) gelten in Metern in Schritten von 0,1 m. Höhen beziehen sich auf 2,5 m Raumhöhe; wie hoch die Wände gezeichnet werden, steht unter Wände. Leuchten der Gruppe „Licht“ leuchten mit dem Licht im Raum oder mit der Lampe, die unter „Leuchtet mit“ gewählt ist.
 
 ## Personen und Karte
 Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person zugeordnet sind. Die Karte kommt von OpenStreetMap über den Server von Home Assistant (ab 2026.12). Mit älteren Versionen fehlt nur die Karte.
@@ -81,6 +81,15 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Handbedienung gilt bis zum nächsten Wechsel zwischen Tag und Nacht oder bis „Automatik fortsetzen“.
 - Nach einem Neustart von Home Assistant wartet das Panel 2 Minuten. Der Stand liegt in `.storage/home_panel.shades`.
 - Zurück zur alten Automation: auf derselben Seite unter „Andere Automationen“ wieder einschalten. Die Regel wird dabei ausgeschaltet.
+
+## Energie: Geräte
+
+- Energie > „Geräte“ zeigt alle Geräte aus dem Energie-Dashboard nach Räumen, mit Leistung, Verbrauch und Kosten im gewählten Zeitraum.
+- Kosten: Verbrauch mal Netzanteil des Hauses in derselben Stunde mal Fixpreis. Im Jahr gilt der Netzanteil je Monat. Solarstrom, auch aus dem Akku, zählt mit 0 €.
+- Beginnt ein Zähler neu, enthält die Statistik von Home Assistant ein Minus. Es zählt nicht als Verbrauch.
+- Standby: eingeschaltete Geräte mit 2 bis 20 W, ohne Saugroboter und geschützte Steckdosen.
+- Geschützt sind im Panel gesperrte Geräte und Steckdosen mit dem Label „Always on“ (`always_on`), solange sie an sind.
+- Rekordtag: bester Solartag des Jahres. Wirkungsgrad: entnommene durch geladene Energie seit Beginn der Zähler. Zyklen: entnommene Energie durch Kapazität aus dem Energie-Dashboard.
 
 ## Lampen und Steckdosen im Detail
 
@@ -133,6 +142,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
+| `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |
 | `frontend/detail.js` | Fenster für Lampen und Steckdosen |
 | `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |

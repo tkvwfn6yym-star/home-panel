@@ -40,8 +40,11 @@ export function makeDetail(H) {
   const value = (a, id) => { const s = S(a)[id], v = Number(s?.state); return !s || DEAD.includes(s.state) || s.state === "" || isNaN(v) ? null : v; };
   const watts = (a, id) => { const v = value(a, id); return v == null ? null : v * ({ kW: 1000, mW: .001 }[S(a)[id].attributes.unit_of_measurement] || 1); };
 
-  /* ---- Messwerte finden: am selben Geraet oder am gleichen Namen erkennbar ---- */
-  function meter(a, id, cls) {
+  /* ---- Messwerte finden: am selben Geraet oder am gleichen Namen erkennbar ----
+     Die Suche geht durch alle Entitaeten, deshalb wird das Ergebnis eine Minute gemerkt */
+  function memo(a, key, find) { const n = Date.now(); if (!a._dvm || a._dvm.reg !== a._hass.entities || n - a._dvm.at > 6e4) a._dvm = { reg: a._hass.entities, at: n, m: new Map() }; const m = a._dvm.m; if (!m.has(key)) m.set(key, find()); return m.get(key); }
+  const meter = (a, id, cls) => memo(a, id + cls, () => search(a, id, cls));
+  function search(a, id, cls) {
     const dev = a._hass.entities?.[id]?.device_id, base = obj(id), is = (i) => i.startsWith("sensor.") && S(a)[i].attributes.device_class === cls;
     const all = Object.keys(S(a)).filter(is), named = all.filter((i) => obj(i).startsWith(base + "_") && /^(power|leistung|energy|energie|verbrauch)/.test(obj(i).slice(base.length + 1)));
     const same = dev ? all.filter((i) => a._hass.entities?.[i]?.device_id === dev) : [];
@@ -51,6 +54,8 @@ export function makeDetail(H) {
   // Verbrauch: zuerst der Zaehler, der im Energie-Dashboard zu dieser Leistung gehoert
   const energy = (a, id, p) => EN(a)?.devices.find((d) => d.rate && d.rate === p)?.id || meter(a, id, "energy");
   const EN = (a) => a._enSrc;
+  // Steckdose zu einem Leistungssensor, auch aus Raeumen, die das Panel nicht zeigt
+  const switchFor = (a, rate) => (rate ? memo(a, "sw" + rate, () => Object.keys(S(a)).filter((i) => i.startsWith("switch.") && !a._hass.entities?.[i]?.entity_category && obj(rate).startsWith(obj(i)) || a._hass.entities?.[i]?.device_id && i.startsWith("switch.") && a._hass.entities[i].device_id === a._hass.entities?.[rate]?.device_id).sort((x, y) => obj(rate).startsWith(obj(y)) - obj(rate).startsWith(obj(x)) || y.length - x.length).find((i) => power(a, i) === rate) || null) : null);
   // Steckdose zu einem Leistungssensor, nur wenn sie im Panel bedient werden darf
   const switchOf = (a, rate) => a._m.visible.flatMap((r) => r.of("switch")).find((i) => !a._cfg.locked_entities.includes(i) && power(a, i) === rate);
 
@@ -71,10 +76,10 @@ export function makeDetail(H) {
     const [days, hours, cur, hist] = await Promise.all([stat("day", new Date(Math.min(month, week))), stat("hour", new Date(hour - 23 * HOUR)), stat("5minute", hour),
       ws(a, { type: "history/history_during_period", entity_ids: [v.id, p].filter(Boolean), start_time: from.toISOString(), end_time: now.toISOString(), minimal_response: true, no_attributes: true, significant_changes_only: false })]);
     if (a._dv !== v) return;                          // inzwischen geschlossen
-    const live = cur.reduce((n, r) => n + (r.change || 0), 0), sum = (t) => days.filter((r) => r.start >= +t).reduce((n, r) => n + (r.change || 0), live);
+    const live = cur.reduce((n, r) => n + Math.max(0, r.change || 0), 0), sum = (t) => days.filter((r) => r.start >= +t).reduce((n, r) => n + Math.max(0, r.change || 0), live);
     const rows = (i) => (hist[i] || []).map((r) => [(r.lu ?? r.lc) * 1000, r.s]), unit = p && S(a)[p]?.attributes.unit_of_measurement === "kW" ? 1000 : 1;
     const bars = Array.from({ length: 24 }, (_, i) => ({ from: +hour - (23 - i) * HOUR, kwh: 0 }));
-    for (const r of hours) { const b = bars.find((x) => x.from === r.start); if (b) b.kwh += r.change || 0; } bars[23].kwh += hours.some((r) => r.start === +hour) ? 0 : live;
+    for (const r of hours) { const b = bars.find((x) => x.from === r.start); if (b) b.kwh += Math.max(0, r.change || 0); } bars[23].kwh += hours.some((r) => r.start === +hour) ? 0 : live;
     Object.assign(v, { key, busy: false, from: +from, to: +now, bars: e && hours.length + cur.length ? bars : null, sums: e && days.length + cur.length ? { day: sum(day), week: sum(week), month: sum(month) } : null,
       watt: p ? steps(rows(p).map(([t, s]) => [t, isNaN(Number(s)) || s === "" ? null : Number(s) * unit]), +from, +now, 240) : null, on: spans(rows(v.id), +from, +now), rows: rows(v.id).length });
     a._queue();
@@ -131,8 +136,8 @@ export function makeDetail(H) {
     const bri = Math.round(held(a, "bri", (s.attributes.brightness ?? 255) / 2.55)), text = dead ? "Nicht erreichbar" : !on ? "Aus" : !sw && modes.some((m) => m !== "onoff") ? `${bri} %` : "An";
     const tint = !sw && on ? ` style="background:${s.attributes.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "#f7c04f"};color:#2b2114"` : "";
     return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead ? " disabled" : ""}>${ico("mdi:power")}${on ? "Ausschalten" : "Einschalten"}</button></div>
-      ${dead ? "" : sw ? "" : lamp(a, id, s, on)}${dead ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
+      <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead || a._fixed(id) ? " disabled" : ""}>${ico(a._fixed(id) ? "mdi:shield-lock-outline" : "mdi:power")}${a._fixed(id) ? "Geschützt" : on ? "Ausschalten" : "Einschalten"}</button></div>
+      ${dead ? "" : sw ? "" : lamp(a, id, s, on)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
       <button class="wide" data-act="dvmore" data-e="${esc(id)}">Mehr in Home Assistant</button></div></div>`;
   }
 
@@ -177,7 +182,7 @@ export function makeDetail(H) {
     ev.preventDefault(); const lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); put(a, el.dataset.sl, Math.min(hi, Math.max(lo, Number(el.getAttribute("aria-valuenow")) + dir * (hi - lo) / 20)), true);
   }
   const watch = (a) => (a._dv ? [a._dv.id, power(a, a._dv.id)] : []);
-  return { can, open, close, view, click, down, move, up, key, watch, switchOf };
+  return { can, open, close, view, click, down, move, up, key, watch, switchOf, switchFor };
 }
 
 export const DETAIL_CSS = `

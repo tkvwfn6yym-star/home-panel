@@ -315,3 +315,14 @@ def test_settings_page_scrolls() -> None:
     text = (Path(__file__).parents[1] / "custom_components" / DOMAIN / "frontend" / "home-panel.js").read_text(encoding="utf-8")
     assert ".tablet main{overflow:hidden}" not in text
     assert ".tablet main:not(.spage){overflow:hidden}" in text
+
+
+async def test_wall_color(hass, hass_ws_client):
+    """Wandfarbe fuer das ganze Haus: nur bekannte Farben, "keine Waende" gehoert zum Raum."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    ws = await hass_ws_client(hass)
+    for color, ok in (("salbei", True), ("", True), ("keine", False), ("pink", False)):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"wall_color": color}})
+        assert (await ws.receive_json())["success"] is ok

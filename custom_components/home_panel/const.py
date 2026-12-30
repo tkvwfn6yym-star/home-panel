@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.22.2"
+VERSION = "0.23.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -89,6 +89,7 @@ DEFAULT_CONFIG = {
     "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"
     "signs": {},                      # Namensschilder im Haus, von Hand gesetzt: {area_id: [x, y]}
     "sign_text": "wert",              # Text darauf: wert (mit Temperatur) | name | keine (Haus ganz ohne Beschriftung)
+    "wall_color": "",                 # Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
     "op_std": {},                     # Standardmasse je Art von Fenster und Tuer (Meter)
     "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
     "light_rules": {},                # Automationen: Licht bei Bewegung je Raum, siehe LIGHT_DEFAULTS

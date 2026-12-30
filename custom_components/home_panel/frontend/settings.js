@@ -68,7 +68,7 @@ export function makeSettings(H) {
       ["start", "mdi:home-outline", "Startbildschirm", (a) => a._cfg.start === "haus" ? "Haus" : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || "Räume"],
       ["schoner", "mdi:clock-outline", "Bildschirmschoner", (a) => a._cfg.saver_minutes ? `nach ${a._cfg.saver_minutes} min` : "Aus"]]],
     ["gestaltung", "mdi:sofa-outline", "Grundriss und Einrichtung", "Räume anordnen, Möbel, Wände", [
-      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["haus", "mdi:home-outline", "Im Haus"], ["einrichten", "mdi:sofa-outline", "Räume einrichten"], ["standard", "mdi:window-closed-variant", "Fenster und Türen"], ["waende", "mdi:wall", "Wandhöhe"]]],
+      ["grundriss", "mdi:home-floor-g", "Grundriss"], ["haus", "mdi:home-outline", "Im Haus"], ["einrichten", "mdi:sofa-outline", "Räume"], ["standard", "mdi:window-closed-variant", "Fenster und Türen"], ["waende", "mdi:wall", "Wände"]]],
     ["geraete", "mdi:floor-plan", "Räume und Geräte", "Was im Panel vorkommt", [
       ["raeume", "mdi:floor-plan", "Räume", (a) => `${a._m.visible.length} sichtbar`], ["klassen", "mdi:shape-outline", "Gerätearten", (a) => a._cfg.hidden_kinds.length ? `${a._cfg.hidden_kinds.length} ausgeblendet` : "Alle"],
       ["fenster", "mdi:window-open-variant", "Kontakte", (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? `${n} offen` : "Alles zu"; }],
@@ -109,10 +109,10 @@ export function makeSettings(H) {
       return ["Grundriss", "Ordne die Räume so an, wie sie bei dir liegen.", grp("Räume anordnen", L.map((f) => link(f.roof ? "mdi:home-roof" : "mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? "Selbst angeordnet" : "Automatisch angeordnet", `${f.rooms.length} ${f.rooms.length === 1 ? "Raum" : "Räume"}`, "grundriss/" + f.floor_id)).join(""),
         "Balkon oder Solaranlage mit ins Haus nehmen: unter „Im Haus“.")]; },
     haus: editor.housePage, standard: editor.stdPage,
-    waende: (a) => ["Wandhöhe", "Wie hoch die Wände in den Bildern sind.", grp("", editor.wallPart(a) + toggle("Kleine Räume angleichen", "In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken", a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), "Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du beim Einrichten des Raums.")],
+    waende: (a) => ["Wände", "Höhe und Farbe der Wände im ganzen Haus.", grp("", editor.wallPart(a) + toggle("Kleine Räume angleichen", "In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken", a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), "Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du unter „Räume“.") + editor.wallColor(a)],
 
     // Alle Raeume als Bild, ein Tipp oeffnet den Raum-Editor
-    einrichten: (a) => ["Räume einrichten", "Raum antippen und Größe, Form, Boden, Wände, Möbel, Fenster und Türen festlegen.", a._m.floors.map((f) => `<section class="sg" data-key="ein-${esc(f.floor_id)}"><h3>${esc(f.name)}</h3><div class="rpics">${f.rooms.map((r) =>
+    einrichten: (a) => ["Räume", "Raum antippen und Größe, Form, Boden, Wände, Möbel, Fenster und Türen festlegen.", a._m.floors.map((f) => `<section class="sg" data-key="ein-${esc(f.floor_id)}"><h3>${esc(f.name)}</h3><div class="rpics">${f.rooms.map((r) =>
       `<button data-key="er-${esc(r.area_id)}" data-act="spage" data-id="einrichten/${esc(r.area_id)}">${H.R.roomPicture("ein_" + r.area_id, a._look(r), a._info(r))}<b>${esc(r.name)}</b><small>${a._cfg.looks[r.area_id] ? "Eingerichtet" : "Vorlage"}</small></button>`).join("")}</div></section>`).join("")],
 
     // Ganze Geraetearten aus dem Panel nehmen

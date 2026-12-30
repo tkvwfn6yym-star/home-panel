@@ -69,7 +69,7 @@ export function scale(max) {
    zum Fixpreis gekauft werden muessen. Strom, der aus dem Netz in den Akku ging, zaehlt nicht. */
 export const saving = (part, price) => (part.solar + pos(part.batt - (part.gridBatt || 0))) * price;
 
-export function makeEnergy(H) {
+export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrauch.js
   const { esc, ico, num, DEAD } = H;
   const S = (a) => a._hass.states, st = (a) => (a._en ??= { span: "day", n: 0, mode: "use", at: null });
   const kwh = (v) => `${num(v, Math.abs(v) >= 100 ? 0 : 1)}\u00a0kWh`, watt = (v) => (Math.abs(v) >= 1e4 ? `${num(v / 1000, 1)} kW` : `${num(v, 0)} W`);
@@ -95,7 +95,7 @@ export function makeEnergy(H) {
   // Zeilen je Zeitabschnitt zusammenzaehlen: { Beginn: { imp, exp, ... } }
   function collect(src, res, slotOf, into = new Map()) {
     for (const [k, ids] of flows(src)) for (const id of ids) for (const r of res[id] || []) {
-      const t = slotOf(r.start); if (!into.has(t)) into.set(t, {}); const x = into.get(t); x[k] = (x[k] || 0) + (r.change || 0);
+      const t = slotOf(r.start); if (!into.has(t)) into.set(t, {}); const x = into.get(t); x[k] = (x[k] || 0) + (k === "cost" || k === "comp" ? r.change || 0 : pos(r.change));
     }
     return into;
   }
@@ -112,7 +112,7 @@ export function makeEnergy(H) {
         stats(a, ids, fine, start, new Date(end - 1)),
         live && hour >= start ? stats(a, [...new Set([...ids, ...dev])], "5minute", hour, now) : {},      // die Stunde, die noch laeuft, fehlt in der Langzeitstatistik
         stats(a, ids, fine, prev, new Date(prevEnd - 1)),
-        stats(a, dev, { day: "hour", week: "day", month: "day", year: "month" }[e.span], start, new Date(end - 1)),
+        stats(a, dev, { day: "hour", week: "day", month: "day", year: "day" }[e.span], start, new Date(end - 1)),
         e.span === "day" ? a._hass.callWS({ type: "energy/solar_forecast" }).catch(() => ({})) : {},
       ]);
       if (e.busy !== key) return;        // inzwischen wurde ein anderer Zeitraum gewaehlt
@@ -121,7 +121,7 @@ export function makeEnergy(H) {
       // Vorheriger Zeitraum nur vergleichen, wenn er von Anfang an aufgezeichnet wurde
       const before = [...collect(src, old, (t) => t)].filter(([t]) => t < prevEnd), first = Math.min(...before.map(([t]) => t));
       const width = fine === "day" ? 24 * HOUR : HOUR, was = before.length && first - prev < 24 * HOUR ? before.reduce((n, [t, x]) => n + net(x) * Math.min(1, (prevEnd - t) / width), 0) : null;
-      const devices = src.devices.map((d) => ({ ...d, kwh: [...(each[d.id] || []), ...(cur[d.id] || [])].reduce((n, r) => n + (r.change || 0), 0) }));
+      const devices = src.devices.map((d) => ({ ...d, kwh: [...(each[d.id] || []), ...(cur[d.id] || [])].reduce((n, r) => n + pos(r.change), 0) }));      // ein Minus ist ein neu begonnener Zaehler, kein Verbrauch
       const wh = {}; for (const f of Object.values(fc || {})) for (const [t, v] of Object.entries(f.wh_hours || {})) { const x = new Date(t); if (x >= start && x < end) wh[x.getHours()] = (wh[x.getHours()] || 0) + v / 1000; }
       Object.assign(e, { key, data: build(e.span, start, end, slots, was, devices, Object.keys(wh).length ? wh : null, live), err: "" });
     } catch (x) { if (e.busy === key) Object.assign(e, { key, err: x?.message || "unbekannter Fehler", data: null }); }
@@ -141,7 +141,24 @@ export function makeEnergy(H) {
     }
     if (wh && span === "day") for (const b of bars) b.fc = wh[b.from.getHours()] || 0;
     const known = devices.filter((d) => !d.part || !devices.some((o) => o.id === d.part)).reduce((n, d) => n + d.kwh, 0), total = pos(net(sum));
-    return { span, start, end, live, bars, sum, part, total, was, devices: devices.filter((d) => d.kwh >= .005).sort((x, y) => y.kwh - x.kwh), rest: pos(total - known), fc: wh && Object.values(wh).reduce((n, v) => n + v, 0), any: slots.size > 0 };
+    return { span, start, end, live, slots, bars, sum, part, total, was, devices: devices.filter((d) => d.kwh >= .005).sort((x, y) => y.kwh - x.kwh), rest: pos(total - known), fc: wh && Object.values(wh).reduce((n, v) => n + v, 0), any: slots.size > 0 };
+  }
+
+  /* ---- Rekordtag und Speicher ---- */
+  async function record(a, year) {       // bester Solartag eines Jahres, hoechstens stuendlich neu
+    const now = Date.now(), R = (a._enRec ??= {}); if (!a._enSrc.sol.length || R[year]?.at > now - HOUR) return;
+    R[year] = { ...R[year], at: now };
+    const res = await Promise.resolve(stats(a, a._enSrc.sol, "day", new Date(year, 0, 1), new Date(Math.min(now, +new Date(year + 1, 0, 1) - 1)))).catch(() => ({})), days = {};
+    for (const l of Object.values(res)) for (const r of l) days[r.start] = (days[r.start] || 0) + pos(r.change);
+    const best = Object.entries(days).sort((x, y) => y[1] - x[1])[0]; if (best) R[year] = { at: now, day: new Date(Number(best[0])), kwh: best[1] }; a._queue();
+  }
+  function records(a, d) {
+    const y = d.start.getFullYear(), src = a._enSrc; record(a, y);
+    const r = a._enRec?.[y], all = (l) => l.reduce((n, i) => n + (val(a, i) || 0) * ({ Wh: .001, MWh: 1000 }[S(a)[i]?.attributes.unit_of_measurement] || 1), 0), out = all(src.dis), into = all(src.chg), cap = src.soc.filter(([, , real]) => real).reduce((n, [, c]) => n + c, 0), out0 = [];
+    if (r?.kwh) out0.push(["Rekordtag " + y, kwh(r.kwh), `Solarstrom am ${r.day.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}`]);
+    if (into > 5 && out > 0 && out <= into * 1.05) out0.push(["Wirkungsgrad Speicher", `${num(Math.min(1, out / into) * 100, 1)}\u00a0%`, `${kwh(out)} von ${kwh(into)} entnommen`]);
+    if (cap && out > cap) out0.push(["Speicherzyklen", num(out / cap, 0), "Volle Entladungen insgesamt"]);
+    return out0.length ? `<div class="erec">${out0.map(([t, v, s]) => `<div class="et" data-key="er-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join("")}</div>` : "";
   }
 
   /* ---- Texte ---- */
@@ -227,12 +244,12 @@ export function makeEnergy(H) {
   // Zeitraum waehlen. Auf dem Tablet steht die Zeile im Kopf, damit darunter alles auf einer Linie beginnt
   function bar(a) {
     const e = st(a);
-    return `<div class="ebar">${seg("espan", SPANS, e.span, "Zeitraum")}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="Früher">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="Später"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div></div>`;
+    return `<div class="ebar">${seg("espan", SPANS, e.span, "Zeitraum")}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="Früher">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="Später"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div>${a._enSrc.devices.length ? seg("epage", [["", "Übersicht"], ["dev", "Geräte"]], e.page || "", "Ansicht") : ""}</div>`;
   }
   function main(a) {
     const e = st(a); load(a);
     const d = e.data;
-    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${a._phone ? flow(a) + bar(a) : ""}${d ? tiles(a, d) + chart(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d ? users(a, d) : ""}</div>`;
+    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d && !e.page ? users(a, d) : ""}</div>`;
   }
   // Der Energiefluss steht im Fenster der Solarleistung. Ist die ausgeblendet, bleibt er hier
   const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
@@ -241,8 +258,9 @@ export function makeEnergy(H) {
     const e = st(a);
     if (act === "pvopen") { open(a); return true; }
     if (act === "pvclose") { close(a); return true; }
-    if (act === "pvmore") { close(a); Object.assign(e, { span: "day", n: 0, at: null }); a._view = null; a._focus = null; if (a._phone) a._tab = "energy"; else a._floor = ENERGY; a._queue(); return true; }
+    if (act === "pvmore") { close(a); Object.assign(e, { span: "day", n: 0, at: null, page: "" }); a._view = null; a._focus = null; if (a._phone) a._tab = "energy"; else a._floor = ENERGY; a._queue(); return true; }
     switch (act) {
+      case "epage": e.page = d.id; break;
       case "espan": Object.assign(e, { span: d.id, n: 0, at: null, all: false }); break;
       case "estep": e.n = Math.min(0, e.n + Number(d.v)); e.at = null; break;
       case "emode": e.mode = d.id; break;
@@ -289,7 +307,9 @@ export function makeEnergy(H) {
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
   const found = (a) => a._enSrc;
-  return { setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
+  const U = H.makeUsage({ ...H, S, split, stats, power, watt, money, haPrice, now });
+  const wide = (a) => shown(a) && !!st(a).page && a._enSrc.devices.length > 0;      // Geraete: ganze Breite, keine rechte Spalte
+  return { wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,
