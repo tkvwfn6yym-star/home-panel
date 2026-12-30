@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from homeassistant.core import Context
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -179,6 +180,79 @@ async def test_manual_change_wins(raum):
     await raum.set(PIR, "off")
     await raum.wait(200)
     assert raum.on() == [A, B]
+
+
+async def _taster(raum, name="t1"):
+    """Taster im Raum anlegen, noch nie gedrueckt."""
+    entry = er.async_get(raum.hass).async_get_or_create("event", "test", name, suggested_object_id=name)
+    er.async_get(raum.hass).async_update_entity(entry.entity_id, area_id=ar.async_get(raum.hass).async_get_or_create("Flur").id)
+    await raum.set(entry.entity_id, "unknown", device_class="button")
+    return entry.entity_id
+
+
+async def test_button_keeps_light_off(raum):
+    """Taster gedrueckt, Licht war schon aus: Bewegung schaltet nicht ein, bis der Raum leer war."""
+    t = await _taster(raum)
+    await raum.rule()
+    await raum.set(t, dt_util.utcnow().isoformat())
+    await raum.set(PIR, "on")
+    assert raum.on() == []
+    await raum.set(PIR, "off")
+    await raum.wait(70)
+    await raum.set(PIR, "on")
+    assert raum.on() == [A, B]
+
+
+async def test_button_right_after_motion(raum):
+    """Direkt nach dem Einschalten gedrueckt: Die Regel schaltet nicht mehr aus."""
+    t = await _taster(raum)
+    await raum.rule()
+    await raum.set(PIR, "on")
+    await raum.set(t, dt_util.utcnow().isoformat())
+    await raum.set(PIR, "off")
+    await raum.wait(200)
+    assert raum.on() == [A, B]
+
+
+async def test_button_old_press_or_excluded(raum):
+    """Rueckkehr nach Ausfall ist kein Tastendruck, abgewaehlte Taster zaehlen nicht."""
+    t = await _taster(raum)
+    await raum.rule()
+    await raum.set(t, "unavailable")
+    await raum.set(t, (dt_util.utcnow() - timedelta(hours=1)).isoformat())
+    await raum.set(PIR, "on")
+    assert raum.on() == [A, B]
+    await raum.rule(no_buttons=[t])
+    await raum.set(t, dt_util.utcnow().isoformat())
+    await raum.set(PIR, "off")
+    await raum.wait(70)
+    assert raum.on() == []
+
+
+async def test_button_found_later_and_from_other_room(raum):
+    """Ein spaeter angelernter Taster wird gefunden, fremde Taster lassen sich ergaenzen."""
+    await raum.set("event.fremd", "unknown", device_class="button")
+    await raum.rule(buttons=["event.fremd"])
+    t = await _taster(raum, "neu")
+    await raum.wait(35)
+    for i in (t, "event.fremd"):
+        await raum.set(i, dt_util.utcnow().isoformat())
+        await raum.set(PIR, "on")
+        assert raum.on() == []
+        await raum.set(PIR, "off")
+        await raum.wait(70)
+
+
+async def test_app_counts_at_once(raum):
+    """In der App ausgeschaltet, zwei Sekunden nach dem automatischen Einschalten."""
+    await raum.rule()
+    await raum.set(PIR, "on")
+    for i in (A, B):
+        raum.hass.states.async_set(i, "off", raum.hass.states.get(i).attributes, context=Context(user_id="thomas"))
+    await raum.hass.async_block_till_done()
+    await raum.set(PIR, "off")
+    await raum.set(PIR, "on")
+    assert raum.on() == []
 
 
 async def test_sensor_returns(raum):

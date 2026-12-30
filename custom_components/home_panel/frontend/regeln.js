@@ -18,6 +18,10 @@ export function makeRules(H, UI) {
   const motions = (a) => all(a, "binary_sensor", (x) => ["motion", "occupancy", "presence"].includes(x.device_class));
   const doors = (a) => all(a, "binary_sensor", (x, i) => ["door", "opening", "garage_door"].includes(x.device_class) && area(a, i));
   const lamps = (a) => all(a, "light", (x, i) => !x.entity_id && !x.is_hue_group && area(a, i));      // Gruppen wuerden doppelt schalten
+  // Taster je Geraet zusammengefasst: [Schluessel, Name, Raum, Tasten]
+  const switches = (a) => { const by = {};
+    for (const i of all(a, "event", (x) => x.device_class === "button")) { const dev = a._hass.entities[i]?.device_id, d = a._hass.devices?.[dev]; (by[dev || i] ||= [dev || i, d?.name_by_user || d?.name || name(a, i), area(a, i), []])[3].push(i); }
+    return Object.values(by).sort((x, y) => x[1].localeCompare(y[1], "de")); };
   const lux = (a) => all(a, "sensor", (x) => x.device_class === "illuminance");
   const meters = (a) => all(a, "sensor", (x) => x.device_class === "power");
   const toggled = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
@@ -52,7 +56,7 @@ export function makeRules(H, UI) {
       return [list.filter(near), list.filter((r) => !near(r))]; },
     why: (a, r) => { const s = L.live(a, r), x = L.rule(a, r); if (!a._cfg.light_rules[r]) return "Noch keine Regel"; if (!x.on) return "Regel ist ausgeschaltet";
       if (!x.motion.length && !x.doors.length) return "Es fehlt ein Melder"; if (!x.lights.length) return "Es fehlt eine Lampe";
-      return s.lit ? "Licht ist durch die Regel an" : s.hand ? "Von Hand geändert, pausiert bis der Raum leer ist" : "Wartet auf Bewegung"; },
+      return s.lit ? "Licht ist durch die Regel an" : s.hand ? "Von Hand bedient, pausiert bis der Raum leer ist" : "Wartet auf Bewegung"; },
   };
   const lightCount = (a) => L.rooms(a).flat().length;
   const lightStatus = (a) => { const n = Object.keys(a._cfg.light_rules).filter((r) => L.rule(a, r).on).length; return n ? `${n} aktiv` : "Aus"; };
@@ -91,6 +95,13 @@ export function makeRules(H, UI) {
     const dr = doors(a); if (dr.length) out += grp("Einschalten, wenn eine Tür aufgeht", choose("doors", dr, (i) => (a._isOn(i) ? "Offen" : "Geschlossen"), "Tür aus einem anderen Raum"));
     out += grp("Diese Lampen", choose("lights", lamps(a), lit, "Lampe aus einem anderen Raum", used));
     out += grp("Nachtlicht", choose("night_lights", lamps(a), (i) => "", "Lampe aus einem anderen Raum", used), x.night_lights.length ? `Von ${t.night} bis ${t.day} Uhr gehen nur diese Lampen an.` : "Ohne Auswahl gehen nachts dieselben Lampen an, nur dunkler.");
+    if ("buttons" in a._cfg.light_defaults) {      // Taster des Raums zaehlen von selbst, andere lassen sich ergaenzen
+      const sw = switches(a), nearSw = sw.filter((s) => s[2] === r), extra = sw.filter((s) => s[2] !== r && s[3].some((i) => x.buttons.includes(i))), farSw = sw.filter((s) => s[2] !== r && !extra.includes(s));
+      const btn = (s, k, on, sub) => toggle(s[1], sub, on, `data-act="rlbtn" ${own} data-k="${k}" data-e="${esc(s[3].join())}"`);
+      if (sw.length) out += grp("Taster haben Vorrang", nearSw.map((s) => btn(s, "no_buttons", !s[3].every((i) => x.no_buttons.includes(i)), "")).join("") + extra.map((s) => btn(s, "buttons", true, room(a, s[2]))).join("") +
+        (farSw.length ? drop("Taster aus einem anderen Raum", "", "rl-buttons", [["", "Hinzufügen"], ...farSw.map((s) => [s[3].join(), room(a, s[2]) ? `${s[1]} (${room(a, s[2])})` : s[1]])], "", `data-act="rlbadd" ${own}`) : ""),
+        `Drückst du hier eine Taste, schaltet die Regel weder ein noch aus, bis ${secs(x.after)} lang keine Bewegung war.`);
+    }
     out += grp("Nur wenn es dunkel ist", pick("Bedingung", "", "rl-cond", [["sun", "Nach Sonnenstand"], ...(sensors.length ? [["lux", "Nach Helligkeit"]] : []), ["always", "Immer einschalten"]], x.cond, `data-act="rlset" ${own} data-k="cond"`) +
       (x.cond === "sun" ? number(`l|${r}|sun`, "Sonne tiefer als", sun != null ? `Sie steht gerade bei ${num(sun, 0)}°, der Horizont ist 0°` : "Der Horizont ist 0°", x.sun, 1, -15, 40, "°") : "") +
       (x.cond === "lux" ? drop("Helligkeitssensor", isNaN(lx) ? "" : `Misst gerade ${num(lx, 0)} lx`, "rl-lux", [["", "Bitte wählen"], ...here(sensors).map((i) => [i, label(i)])], x.lux_e, `data-act="rlset" ${own} data-k="lux_e"`) + number(`l|${r}|lux`, "Dunkler als", "", x.lux, 5, 1, 5000, "lx") : ""),
@@ -180,6 +191,7 @@ export function makeRules(H, UI) {
       case "rlon": if (L.rule(a, r).on) L.save(a, r, { on: false }); else takeOver(a, L.others(a, r), () => L.save(a, r, { on: true })); return true;
       case "rlbool": L.save(a, r, { [d.k]: !L.rule(a, r)[d.k] }); return true;
       case "rlin": L.save(a, r, { [d.k]: toggled(L.rule(a, r)[d.k], d.e) }); return true;
+      case "rlbtn": { const ids = d.e.split(","), l = L.rule(a, r)[d.k], rest = l.filter((i) => !ids.includes(i)); L.save(a, r, { [d.k]: ids.every((i) => l.includes(i)) || d.k === "buttons" ? rest : [...rest, ...ids] }); return true; }
       case "rldel": L.save(a, r, { devices: L.rule(a, r).devices.filter((_, i) => i !== Number(d.i)) }); return true;
       case "rldrop": a._ask(`Lichtregel für „${room(a, r)}“ löschen?`, "Löschen", () => { const l = { ...a._cfg.light_rules }; delete l[r]; a._save({ light_rules: l }); a._show("settings", "licht"); }); return true;
       case "rpnew": { const id = "p" + Date.now().toString(36), mode = a._choices(r, "mode"); a._save({ clean_plans: { ...a._cfg.clean_plans, [id]: { on: false, vacuum: r, areas: [], mode: mode.includes("vacuum") ? "vacuum" : mode[0] || "" } } }); a._show("settings", "putzplan/" + id); return true; }
@@ -196,6 +208,7 @@ export function makeRules(H, UI) {
     if (act === "rnum") put(a, d, value === "" ? NaN : Number(value));
     else if (act === "rtime") { if (value) a._save({ light_times: { ...a._cfg.light_times, [d.id]: value } }); else a._queue(); }
     else if (act === "rladd") { if (value) L.save(a, d.id, { [d.k]: [...L.rule(a, d.id)[d.k], value] }); }
+    else if (act === "rlbadd") { if (value) L.save(a, d.id, { buttons: [...L.rule(a, d.id).buttons, ...value.split(",")] }); }
     else if (act === "rldev") { if (value) L.save(a, d.id, { devices: [...L.rule(a, d.id).devices, { e: value, on: 50 }] }); }
     else return false;
     return true;

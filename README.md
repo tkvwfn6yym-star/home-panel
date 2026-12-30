@@ -86,6 +86,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Einstellungen > Automationen > Licht > Raum > Regel anlegen. Neue Regeln sind ausgeschaltet.
 - Eingeschaltet wird, wenn ein Melder neu anspringt oder eine Tür aufgeht, es dunkel genug ist und noch keine der gewählten Lampen brennt. Wird es dunkel, während jemand im Raum sitzt, geht das Licht erst bei der nächsten neuen Meldung an.
 - Ausgeschaltet wird nur Licht, das die Regel eingeschaltet hat. Nach einer Änderung von Hand pausiert sie, bis der Raum leer ist.
+- Taster des Raums (Entitäten `event.*` mit der Geräteklasse `button`) haben Vorrang: Nach einem Druck schaltet die Regel weder ein noch aus, bis der Raum für den Nachlauf ohne Bewegung war. Was die Taste selbst schaltet, bestimmt weiter das Gerät, zum Beispiel die Hue Bridge.
 - Helligkeit, Lichtfarbe und Beginn von Tag, Abend und Nacht gelten für alle Lichtregeln.
 - „Andere Automationen dafür“ zeigt nur Automationen, die einen Melder und eine Lampe der Regel verbinden. Auslöser, die nur in Vorlagen stehen, erkennt das Panel nicht.
 - Der Stand liegt in `.storage/home_panel.lights`.

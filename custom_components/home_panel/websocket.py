@@ -164,6 +164,8 @@ _LIGHT = {                                     # Licht bei Bewegung, siehe LIGHT
     vol.Optional("doors"): _ENTITIES,
     vol.Optional("lights"): _ENTITIES,
     vol.Optional("night_lights"): _ENTITIES,
+    vol.Optional("buttons"): _ENTITIES,
+    vol.Optional("no_buttons"): _ENTITIES,
     vol.Optional("cond"): vol.In(["always", "sun", "lux"]),
     vol.Optional("sun"): vol.All(int, vol.Range(min=-15, max=40)),
     vol.Optional("lux_e"): _ENTITY,

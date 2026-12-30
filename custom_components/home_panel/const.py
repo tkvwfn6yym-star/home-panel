@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -146,6 +146,8 @@ LIGHT_DEFAULTS = {
     "motion": [],                     # Melder, auch aus anderen Raeumen
     "doors": [],                      # Tuerkontakte, die ebenfalls einschalten
     "lights": [],                     # Lampen
+    "buttons": [],                    # Taster aus anderen Raeumen, die die Regel uebersteuern
+    "no_buttons": [],                 # Taster des Raums, die sie nicht uebersteuern
     "night_lights": [],               # nachts nur diese Lampen, leer = dieselben wie sonst
     "cond": "sun",                    # wann: always | sun (Sonnenstand) | lux (Helligkeitssensor)
     "sun": 5,                         # Sonne tiefer als x Grad

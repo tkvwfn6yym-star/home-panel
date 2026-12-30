@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.21.0 (30.12.2026)
+
+- Neu: Taster übersteuern die Lichtregel ihres Raums. Nach einem Tastendruck schaltet die Regel weder ein noch aus, bis im Raum für die eingestellte Zeit keine Bewegung war. Taster lassen sich je Regel abwählen oder aus anderen Räumen ergänzen.
+- Geändert: Schaltet jemand das Licht in der App aus, gilt das auch direkt nach dem automatischen Einschalten und auch dann, wenn das Licht nicht von der Regel kam.
+
 ## 0.20.0 (30.12.2026)
 
 - Neu: Die Energie-Ansicht zeigt beim Solarstrom die Ersparnis: selbst verbrauchter Solarstrom, direkt und über den Akku, mal Fixpreis.

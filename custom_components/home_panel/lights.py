@@ -6,6 +6,7 @@ nach der Tageszeit, nachts brennt auf Wunsch nur ein Nachtlicht.
 
 Ausgeschaltet wird nur, was die Regel selbst eingeschaltet hat. Wer das Licht dazwischen
 mit Taster, App oder Szene aendert, behaelt das letzte Wort, bis der Raum wieder leer ist.
+Ein Tastendruck im Raum zaehlt immer, auch wenn die Lampen dabei schon passend stehen.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -41,6 +43,7 @@ DEAD = (None, STATE_UNAVAILABLE, STATE_UNKNOWN)
 TICK = timedelta(seconds=30)          # so oft wird spaetestens geprueft
 GRACE = 60                            # nach einem HA-Start erst alle Geraete ankommen lassen
 SETTLE = 5                            # so lange gehoeren Aenderungen noch zum eigenen Befehl (s)
+PRESS = 10                            # aelter darf ein Tastendruck beim Eintreffen nicht sein (s)
 DIMMED = 26                           # Helligkeit um mehr als 10 % veraendert = von Hand gedimmt
 
 
@@ -52,6 +55,10 @@ def level_at(times: dict[str, Any], clock: str) -> str:
         if clock >= start:
             current = key
     return current
+
+
+def _is_button(state: Any) -> bool:
+    return state is not None and state.attributes.get("device_class") == "button"
 
 
 class LightManager:
@@ -66,6 +73,7 @@ class LightManager:
         self._ready = False
         self._unwatch: CALLBACK_TYPE | None = None
         self._watched: set[str] = set()
+        self._press: dict[str, set[str]] = {}      # Taster je Regel
         self._later: dict[str, CALLBACK_TYPE] = {}
         self._public: dict[str, Any] = {}
 
@@ -74,7 +82,7 @@ class LightManager:
         """Merker von vorher laden, damit auch nach einem Neustart ausgeschaltet wird."""
         self._run = await self._store.async_load() or {}
         entry.async_on_unload(async_dispatcher_connect(self.hass, SIGNAL_CONFIG, self._rules_changed))
-        entry.async_on_unload(async_track_time_interval(self.hass, self._tick, TICK))
+        entry.async_on_unload(async_track_time_interval(self.hass, self._refresh, TICK))
         entry.async_on_unload(self._stop)
         if self.hass.is_running:
             self._begin()
@@ -126,6 +134,24 @@ class LightManager:
         return {**LIGHT_TIMES, **self.hass.data[DOMAIN]["config"].get("light_times", {})}
 
     @callback
+    def _buttons(self) -> dict[str, set[str]]:
+        """Taster je Raum, der Raum kommt vom Geraet oder von der Entitaet."""
+        entities, devices = er.async_get(self.hass), dr.async_get(self.hass)
+        result: dict[str, set[str]] = {}
+        for state in self.hass.states.async_all("event"):
+            if not _is_button(state) or not (entry := entities.async_get(state.entity_id)):
+                continue
+            device = devices.async_get(entry.device_id) if entry.device_id else None
+            if area := entry.area_id or (device.area_id if device else None):
+                result.setdefault(area, set()).add(state.entity_id)
+        return result
+
+    @callback
+    def _refresh(self, _now: datetime) -> None:
+        """Regelmaessig pruefen, dabei auch neu angelernte oder umgezogene Taster finden."""
+        self._rules_changed()
+
+    @callback
     def _rules_changed(self) -> None:
         if not self._ready:
             return
@@ -134,8 +160,12 @@ class LightManager:
             self._run.pop(area)            # ausgeschaltet: Licht bleibt, wie es ist
             self._save()
         ids: set[str] = set()
-        for rule in rules.values():
-            ids |= {*rule["motion"], *rule["doors"], *rule["lights"], *rule["night_lights"]}
+        found = self._buttons() if rules else {}
+        self._press = {
+            a: (found.get(a, set()) - set(r["no_buttons"])) | set(r["buttons"]) for a, r in rules.items()
+        }
+        for area, rule in rules.items():
+            ids |= {*rule["motion"], *rule["doors"], *rule["lights"], *rule["night_lights"], *self._press[area]}
         if ids != self._watched:
             if self._unwatch:
                 self._unwatch()
@@ -151,6 +181,9 @@ class LightManager:
     @callback
     def _event(self, event: Event) -> None:
         entity, old, new = event.data["entity_id"], event.data["old_state"], event.data["new_state"]
+        if self._ready and entity.startswith("event."):
+            self._pressed(entity, new)
+            return
         if not self._ready or old is None or new is None or old.state in DEAD or new.state in DEAD:
             return                         # Ausfall oder Rueckkehr eines Geraets ist keine Bewegung
         rises = old.state != STATE_ON and new.state == STATE_ON
@@ -168,18 +201,37 @@ class LightManager:
         self._tick()
 
     @callback
+    def _pressed(self, entity: str, new: Any) -> None:
+        """Taster im Raum gedrueckt: Ab jetzt entscheidet der Mensch, bis der Raum leer ist."""
+        # Der Zustand ist der Zeitpunkt des Drucks. Kommt ein Geraet nach einem Ausfall
+        # zurueck, steht dort ein alter Zeitpunkt, das ist kein neuer Tastendruck.
+        stamp = dt_util.parse_datetime(new.state) if new and new.state not in DEAD else None
+        if stamp is None or abs((dt_util.utcnow() - stamp).total_seconds()) > PRESS:
+            return
+        for area in self.rules():
+            if entity in self._press.get(area, ()):
+                self._by_hand(area)
+        self._tick()
+
+    @callback
+    def _by_hand(self, area: str) -> None:
+        run = self._run.setdefault(area, {"set": [], "last": None, "hand": False, "sent": None})
+        run.update(set=[], hand=True, last=dt_util.utcnow().isoformat())
+        self._save()
+
+    @callback
     def _touched(self, area: str, entity: str, old: Any, new: Any) -> None:
         """Hat jemand anderes eine Lampe dieser Regel veraendert?"""
-        run = self._run.get(area)
-        if run is None or not run["set"] and new.state == STATE_ON:
+        run = self._run.get(area) or {"set": [], "sent": None}
+        if not run["set"] and new.state == STATE_ON:
             return                         # Licht von Hand an: gehoert nicht zur Regel
-        if run["sent"] and self._ago(run["sent"]) < SETTLE:
+        # Eigene Befehle wirken nach. Hat ein Benutzer in der App geschaltet, zaehlt es sofort
+        if new.context.user_id is None and run["sent"] and self._ago(run["sent"]) < SETTLE:
             return
         before, after = old.attributes.get("brightness"), new.attributes.get("brightness")
         dimmed = before is not None and after is not None and abs(before - after) > DIMMED
         if old.state != new.state or (entity in run["set"] and dimmed):
-            run.update(set=[], hand=True)
-            self._save()
+            self._by_hand(area)
 
     @staticmethod
     def _ago(stamp: str) -> float:
