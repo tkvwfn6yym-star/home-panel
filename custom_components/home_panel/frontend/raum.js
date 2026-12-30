@@ -43,6 +43,38 @@ function loftBed() {
   return out;
 }
 
+/* Treppe. Einstellbar: l Laenge, b Breite, h Hoehe in Metern, dn = 1 fuehrt nach unten,
+ * f Form (g gerade, l/r Viertelkehre nach links/rechts), m zweiter Lauf, p Gelaender (l, r, b).
+ * Links und rechts gelten beim Hinaufgehen. Der erste Lauf beginnt vorn (y gross). */
+const stairSize = (it) => { const b = it.b || 3, turn = it.f === "l" || it.f === "r", m = turn ? it.m || 5 : 0; return { b, turn, m, L: Math.max(it.l || 10, turn ? b + 1.8 : 1.8) }; };
+function stairs(D, it = {}) {
+  const { b, turn, m, L } = stairSize(it), H = (it.h ?? 2.5) * WALL / ROOM_H, L1 = turn ? L - b : L, n1 = Math.max(2, Math.round(L1 / .9)), n2 = turn ? Math.max(1, Math.round(m / .9)) : 0;
+  const rise = H / (n1 + (turn ? 1 : 0) + n2), W = b + m, steps = [], out = [];
+  for (let i = 0; i < n1; i++) steps.push([0, L - (i + 1) * L1 / n1, b, L1 / n1]);
+  if (turn) { steps.push([0, 0, b, b]); for (let j = 0; j < n2; j++) steps.push([b + j * m / n2, 0, m / n2, b]); }
+  steps.forEach(([x, y, w, d], i) => {
+    const top = (i + 1) * rise;
+    if (it.dn) out.push([x, y, -H - .1, w, d, Math.max(.02, H + .1 - top - .12), "white"], [x, y, -top - .12, w, d, .12, "*"]);
+    else out.push([x, y, 0, w, d, top - .12, "white"], [x, y, top - .12, w, d, .12, "*"]);
+  });
+  return it.f === "l" ? out.map(([x, ...rest]) => [W - x - rest[2], ...rest]) : out;
+}
+
+/* Gelaender der Treppe: durchgehender Handlauf mit Pfosten, als Linien in Raumkoordinaten.
+ * Nach unten steht es auf dem Boden um die Oeffnung herum. */
+function stairRails(it, scale) {
+  if (!it.p) return [];
+  const { b, turn, m, L } = stairSize(it), H = it.dn ? 0 : (it.h ?? 2.5) * WALL / ROOM_H, L1 = turn ? L - b : L, n1 = Math.max(2, Math.round(L1 / .9)), n2 = turn ? Math.max(1, Math.round(m / .9)) : 0, r = H / (n1 + (turn ? 1 : 0) + n2), W = b + m, e = .12;
+  const outer = [[e, L, r], [e, L - L1, n1 * r], ...(turn ? [[e, e, (n1 + 1) * r], [b, e, (n1 + 1) * r], [W, e, H]] : [])], inner = [[b - e, L, r], [b - e, L - L1, n1 * r], ...(turn ? [[W, b - e, H]] : [])];
+  const want = it.f === "l" ? { l: "r", r: "l" }[it.p] || it.p : it.p, lines = [...(want !== "r" ? [outer] : []), ...(want !== "l" ? [inner] : [])], top = 1.75 / scale, out = [];
+  const put = ([x, y, z]) => { if (it.f === "l") x = W - x; let A = W, B = L; for (let k = 0; k < it.r % 4; k++) { [x, y] = [B - y, x]; [A, B] = [B, A]; } return [x + it.x, y + it.y, z * scale]; };
+  for (const q of lines) {
+    out.push(q.map(([x, y, z]) => put([x, y, z + top])));
+    for (let i = 0; i < q.length - 1; i++) { const [a, c] = [q[i], q[i + 1]], n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 1.9)); for (let k = i ? 1 : 0; k <= n; k++) { const p = a.map((v, j) => v + (c[j] - v) * k / n); out.push([put(p), put([p[0], p[1], p[2] + top])]); } }
+  }
+  return out;
+}
+
 /* ---------- Moebel: Name, Breite, Tiefe, Farbe, Kaesten [x,y,z,b,t,h,Farbe] --
  * Farbe "*" = waehlbare Hauptfarbe, "!" = Lampenschirm: Hauptfarbe, bei Licht in Lichtfarbe.
  * Statt der Kaesten kann eine Funktion stehen, die sie passend zur Laenge baut. Gruppen bestimmen die Auswahl im Editor. */
@@ -77,6 +109,7 @@ export const ITEMS = {
   vanity: ["Waschtisch", 1.8, 2.8, "wood", [[0, 0, 0, 1.8, 2.8, 1.8, "*"], [0, 0, 1.8, 1.8, 2.8, .3, "white"]]],
   basin: ["Waschbecken", 2.4, 1.6, "white", [[0, 0, 1.4, 2.4, 1.6, .6, "*"]]],
   toilet: ["Toilette", 3, 2, "white", [[0, 0, 0, .8, 2, 2.6, "*"], [.8, .2, 0, 2.2, 1.6, 1.1, "*"]]],
+  stairs: ["Treppe", 3, 10, "wood", stairs],
   loft: ["Hochbett mit Regal", 6.2, 3.12, "blue", loftBed],
   dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 2.2, "*"], [.15, 2, 1.75, 1.7, .05, .3, "dark"]]],
   washer: ["Waschmaschine", 2, 2, "white", [[0, 0, 0, 2, 2, 2.2, "*"], [.4, 2, .5, 1.2, .05, 1.2, "blue"]]],
@@ -118,7 +151,7 @@ export const ITEMS = {
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
-export const LONG = ["part", "half", "books", "fairy", "strip"];      // Moebel mit einstellbarer Laenge
+export const LONG = ["part", "half", "books", "fairy", "strip", "stairs"];      // Moebel mit einstellbarer Laenge
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "ceil", "spot", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
 export const CEILING = ["pend", "ceil", "spot"];                      // haengen von der Decke
@@ -131,9 +164,9 @@ const GUESS = [[/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|l
 export const guessLight = (name, icon) => (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, "lamp"])[1];
 export const HUNG = ["wlamp", "fairy", "strip"];                      // haengen an der Wand
 export const ONTOP = ["tlamp", "dlamp", "candle", "pend"];                     // stehen auf Moebeln oder haengen darueber
-const boxesOf = (t, D = ITEMS[t][2]) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D) : ITEMS[t][4];
+const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
-  "Wände im Raum": ["part", "half", "pillar"],
+  "Wände und Treppen": ["part", "half", "pillar", "stairs"],
   Wohnen: ["sofa", "corner", "armchair", "coffee", "tv", "low", "books", "shelf", "bricks", "piano", "xmas"],
   Schlafen: ["bed", "single", "loft", "night", "wardrobe", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "ochair", "server"],
@@ -198,7 +231,7 @@ export function lookOf(room, own) {
   return { ...l, hall: test(room.name) === "hall" || (!test(room.name) && test(room.icon) === "hall"), items: l.items.filter((i) => ITEMS[i.t]) };
 }
 const scaleOf = (i) => (LIGHTS.includes(i.t) && !LONG.includes(i.t) ? i.s || 1 : 1);                 // Groesse einer Leuchte
-const dimsOf = (i) => [ITEMS[i.t][1] * scaleOf(i), LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2] * scaleOf(i)];
+const dimsOf = (i) => i.t === "stairs" ? (({ b, m, L }) => [b + m, L])(stairSize(i)) : [ITEMS[i.t][1] * scaleOf(i), LONG.includes(i.t) && i.l ? i.l : ITEMS[i.t][2] * scaleOf(i)];
 // Leuchten an Wand und Decke: Unterkante in Metern (it.h) oder die Vorgabe der Art
 export const hangs = (t) => HUNG.includes(t) || CEILING.includes(t);
 const baseZ = (t) => Math.min(...boxesOf(t).map((b) => b[2]));
@@ -264,7 +297,7 @@ export function wallStyle(l, q) {
 }
 export const clampItem = (i, l) => {   // im Raum halten und aus Ausschnitten herausschieben
   const [w, d] = sizeOf(i), put = (x, y) => ({ x: Math.max(0, Math.min(x, l.w - w)), y: Math.max(0, Math.min(y, l.d - d)) });
-  let p = put(i.x, i.y);
+  let p = put(i.x, i.y); if (i.t === "stairs") return { ...i, ...p };        // eine Treppe darf auch im Ausschnitt neben dem Raum liegen
   for (let n = 0; n < 3; n++) for (const [cx, cy, cw, cd] of geometry(l).cuts) {
     if (p.x + w <= cx || p.x >= cx + cw || p.y + d <= cy || p.y >= cy + cd) continue;
     const ways = [[cx - w, p.y], [cx + cw, p.y], [p.x, cy - d], [p.x, cy + cd]].filter(([x, y]) => x >= 0 && y >= 0 && x + w <= l.w && y + d <= l.d).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
@@ -296,18 +329,19 @@ export function backToFront(list) {
 }
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
-  const list = boxesOf(it.t, D).map(([x, y, z, w, d, h, c]) => {
+  const list = boxesOf(it.t, D, it).map(([x, y, z, w, d, h, c]) => {
     if (wall && LONG.includes(it.t)) d = D;
     if (wall) h = Math.min(h, cap);
     if (k !== 1) { x *= k; y *= k; w *= k; d *= k; h *= k; z = hung ? bz + (z - bz) * k : z * k; }
     if (hung) z = (z + (it.h == null ? 0 : it.h * WALL / ROOM_H - bz)) * rise;      // haengt immer im selben Verhaeltnis zur Wand
     if (low && (it.t === "lamp" || it.t === "tube")) { z *= .75; h *= .75; }
     if (low && (it.t === "books" || it.t === "loft")) { z *= .72; h *= .72; }     // sonst verdeckt es die Raeume dahinter
+    if (it.t === "stairs") { z *= rise; h *= rise; }          // endet immer an der Oberkante der Wand
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
     return { x: b[0] + it.x, y: b[1] + it.y, z: z + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" ? main : c, glow: c === "!" };
   });
-  if (it.t === "books" || it.t === "loft") return solidOrder(list);
+  if (it.t === "books" || it.t === "loft" || it.t === "stairs") return solidOrder(list);
   return list.sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2 + a.z * 1.2) - (b.x + b.w / 2 + b.y + b.d / 2 + b.z * 1.2));
 }
 // Kaesten eines Moebels genau von hinten nach vorn: hinter, links davon oder darunter kommt zuerst
@@ -407,7 +441,7 @@ const SPOTS = new Map(), MAN = .65;    // halbe Breite der Standflaeche
 export function manSpot(l, H = WALL, low = false) {
   if (l.man) { const c = clampItem({ t: "cube", r: 0, x: l.man[0] - MAN, y: l.man[1] - MAN }, l); return [c.x + MAN, c.y + MAN]; }
   const key = JSON.stringify([l.w, l.d, shapeOf(l), l.items, l.wall, H, low]); if (SPOTS.has(key)) return SPOTS.get(key);
-  const G = geometry(l), B = G.big, cx = B.x + B.w / 2, cy = B.y + B.d / 2, tall = (i) => Math.max(...boxesOf(i.t).map((b) => b[2] + b[5]));
+  const G = geometry(l), B = G.big, cx = B.x + B.w / 2, cy = B.y + B.d / 2, tall = (i) => Math.max(...boxesOf(i.t, undefined, i).map((b) => b[2] + b[5]));
   const T = l.items.map((i) => clampItem(i, l)).filter((i) => !HUNG.includes(i.t) && !ONTOP.includes(i.t) && !ALOFT.includes(i.t) && tall(i) > .1).map((i) => { const [w, d] = sizeOf(i); return { x: i.x, y: i.y, w, d, h: tall(i) }; });
   let best = [cx, cy], low0 = 1e9;
   for (const r of G.rects) for (let x = r.x + .9; x <= r.x + r.w - .9 + .01; x += .5) for (let y = r.y + .9; y <= r.y + r.d - .9 + .01; y += .5) {
@@ -475,17 +509,18 @@ function roomParts(l, info, o) {
     let g = "";
     // Fenster vor einer offenen Seite: Bruestung andeuten, damit es nicht in der Luft haengt
     if (!q.back && st.h === "keine" && lo > .3) g += `<g opacity=".6">${quad(a - .25, b + .25, 0, lo, `var(--wl-${st.c})`, "")}</g>`;
-    g += quad(a, b, lo, hi, show && N === 1 ? "var(--gap)" : col, open && low ? ' class="frame ajar"' : ' class="frame"');
+    g += quad(a, b, lo, hi, show && N === 1 ? "var(--gap)" : col, ' class="frame"');
     if (!low) for (let i = 1; i < N; i++) g += `<polyline points="${pts([at(a + i * L, lo), at(a + i * L, hi)])}" class="frame"${COLORS[op.c] ? ` style="stroke:var(--f-${own}-1);stroke-width:2.4"` : ""}/>`;
-    if (show && !low) {                // Fluegel steht offen, die Oeffnung dahinter ist hell
-      const far = hinge + dir * L * .15, dep = L * .85 * (away ? -1 : 1);
+    if (show) {                        // Fluegel steht offen, die Oeffnung dahinter ist hell
+      // nach aussen hinter eine Wand: so weit geoeffnet, dass das Blatt in der Oeffnung sichtbar bleibt
+      const slim = away && q.back && hinge === b, far = hinge + dir * L * (slim ? .8 : .15), dep = L * (slim ? .5 : .85) * (away ? -1 : 1);
       if (N > 1) g += quad(hinge, hinge + dir * L, lo, hi, "var(--gap)");
       const wing = poly([at(hinge, lo), at(far, lo, dep), at(far, hi, dep), at(hinge, hi)], col, open ? ' class="frame ajar"' : ' class="frame"');
       if (away && q.back) {            // geht hinter die Wand: nur durch die Oeffnung zu sehen
         const hole = pts([at(a, lo), at(b, lo), at(b, hi), at(a, hi)]), cid = "cp" + hole.replace(/[^0-9]/g, "_");
         g += `<clipPath id="${cid}"><polygon points="${hole}"/></clipPath><g clip-path="url(#${cid})">${wing}</g>`;
       } else g += wing;
-    } else if (leaf && !low) {         // Klinke auf der Seite gegenueber den Baendern
+    } else if (leaf) {                 // Klinke auf der Seite gegenueber den Baendern
       const k = hinge + dir * (W - .32); g += quad(k - .13, k + .13, hi * .47, hi * .47 + .16, own === "dark" ? "var(--f-soft-1)" : "var(--f-dark-1)", "");
     }
     const cover = op.b === "-" || !glass ? null : op.b ? info.coverOf?.(op.b) : info.cover;
@@ -552,6 +587,14 @@ function roomParts(l, info, o) {
       const wall = parts.find((p) => c.r % 2 ? !p.d && Math.abs(p.y - oy - c.y) < .1 && c.x < p.x - ox + p.w && c.x + iw > p.x - ox : !p.w && Math.abs(p.x - ox - c.x) < .1 && c.y < p.y - oy + p.d && c.y + id > p.y - oy);
       if (wall) { wall.svg += g; return; }
     }
+    if (c.t === "stairs") {            // Boden darunter; nach unten: Oeffnung im Boden, durch die man die Stufen sieht
+      const area = [P(c.x, c.y), P(c.x + iw, c.y), P(c.x + iw, c.y + id), P(c.x, c.y + id)], grab = (x) => o.edit ? `<g class="mv" data-drag="item" data-id="${n}">${x}${poly(area, "transparent", o.sel === n ? ' class="picked"' : "")}</g>` : x;
+      const box = itemBoxes(c, H, low), rails = stairRails(c, H / WALL).map((q) => `<polyline points="${pts(q.map((p) => P(...p)))}" class="rail"/>`).join(""), draws = (list) => list.map((b) => boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])).join("");
+      if (!c.dn) { ground += poly(area, `var(--fl-${floor})`); part(c.x, c.y, iw, id, grab(draws(box) + rails)); return; }
+      const deep = Math.min(...box.map((b) => b.z)), cid = "st" + pts(area).replace(/[^0-9]/g, "_");
+      ground += grab(`<clipPath id="${cid}"><polygon points="${pts(area)}"/></clipPath><g clip-path="url(#${cid})">${poly(area, "var(--f-dark-3)")}${poly([P(c.x, c.y), P(c.x, c.y + id), P(c.x, c.y + id, deep), P(c.x, c.y, deep)], "var(--f-soft-2)")}${poly([P(c.x, c.y), P(c.x + iw, c.y), P(c.x + iw, c.y, deep), P(c.x, c.y, deep)], "var(--f-soft-3)")}${draws(box)}</g>${poly(area, "none", ' class="well"')}`);
+      if (rails) part(c.x, c.y, iw, id, rails); return;
+    }
     if (boxesOf(c.t).every((b) => b[2] + b[5] <= .1)) { ground += g; return; }
     part(c.x, c.y, iw, id, g); hosts.push({ c, p: parts[parts.length - 1] });
   });
@@ -592,7 +635,7 @@ export function roomPicture(areaId, l, info, o = {}) {
   const out = l.wall === "keine", { w, d } = l, H = wallUnits(l, info, false), P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
   const { edge, ground, parts, labels, badges, over } = roomParts(l, info, o);
   // Oberkante des Bildes: Wand und hohe Moebel muessen hineinpassen
-  const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t).map((b) => b[2] + b[5])) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
+  const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t, undefined, it).map((b) => b[2] + b[5])) * (it.t === "stairs" ? H / WALL : 1) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
   const top = Math.ceil(Math.max(out ? (o.edit ? 40 : 20) : H * S + 8, ...high.map((n) => n + 6)));
   let glow = "", defs = "";
   if (info.lit) {                      // Lichtschein in der echten Lampenfarbe

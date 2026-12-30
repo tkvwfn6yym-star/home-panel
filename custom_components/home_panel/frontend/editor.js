@@ -56,6 +56,10 @@ export function makeEditor(H, UI) {
       extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
+      if (it.t === "stairs") { const turn = it.f === "l" || it.f === "r", put = (k) => `data-act="stair" data-id="${e}" data-k="${k}"`;
+        extra += pick("Richtung", "", "sd-" + id, [["0", "Nach oben"], ["1", "Nach unten"]], it.dn ? "1" : "0", put("dn")) + pick("Form", "", "sf-" + id, [["g", "Gerade"], ["l", "Kehre links"], ["r", "Kehre rechts"]], it.f || "g", put("f")) +
+          pick("Geländer", "Links und rechts beim Hinaufgehen", "sp-" + id, [["", "Ohne"], ["l", "Links"], ["r", "Rechts"], ["b", "Beide"]], it.p || "", put("p")) +
+          measure(e, "b", "Breite", "", toM(it.b || 3), .5, 3, "stairm", "stairs") + (turn ? measure(e, "m", "Zweiter Lauf", "Nach der Kehre", toM(it.m || 5), .3, 6, "stairm", "stairs") : "") + measure(e, "h", "Höhe", "2,5 m entspricht der Raumhöhe", it.h ?? 2.5, .5, 3, "stairm", "stairs"); }
       if (R.MACHINES[it.t]) extra += select("Zeigt den Status von", "Läuft das Gerät, steht die Restzeit im Bild", "im-" + id, [["", "Automatisch"], ["-", "Keinem Gerät"], ...a._machines().map((m) => [m.id, m.name])], it.e || "", `data-act="ilight" data-id="${e}"`);
       if (R.hangs(it.t)) extra += measure(e, "h", "Höhe über dem Boden", "Bezogen auf 2,5 m Raumhöhe", R.hangHeight(it), .3, 2.5, "ehang", "ehangm");
       if (lamp) extra += swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`);
@@ -139,7 +143,7 @@ export function makeEditor(H, UI) {
   /* ---- Tasten ---- */
   function click(a, act, d) {
     const { id, k, v } = d;
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|hfloor|mreset|wallh|ehang)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|hfloor|mreset|wallh|ehang|stairm)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
@@ -183,6 +187,7 @@ export function makeEditor(H, UI) {
         put({ walls: act === "wreset" ? rest : [...rest, { ...st.own, ...R.wallPoint(wq), [k]: v }] }); break;
       }
       case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
+      case "stairm": edit((i) => { const now = k === "h" ? i.h ?? 2.5 : toM(i[k] || { b: 3, m: 5 }[k]), n = Math.round((d.set ? Number(v) : now + Number(v)) * 10) / 10, [lo, hi] = { h: [.5, 3], b: [.5, 3], m: [.3, 6] }[k], c = Math.max(lo, Math.min(hi, n)); return { ...i, [k]: k === "h" ? c : toU(c) }; }); break;
       case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, c: v })); break;
@@ -211,6 +216,9 @@ export function makeEditor(H, UI) {
   const slim = (a, id, n) => ({ w: n.w, d: n.d, ...(n.shape ? { shape: R.shapeOf(n) } : {}), ...(n.ops ? { ops: n.ops } : {}), ...(n.walls ? { walls: n.walls } : {}), ...(n.man ? { man: n.man } : {}), ...(a._cfg.looks[id]?.items ? { items: n.items } : {}) });
   const show = (a) => requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".tablet .spage, .phone .sbody")?.scrollTo({ top: 0, behavior: "smooth" })));   // Neues im Bild zeigen
   function change(a, act, d, value) {
+    if (act === "stair") {                 // Richtung, Form und Gelaender einer Treppe
+      const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i; const m = { ...i }; if (d.k === "dn") { if (value === "1") m.dn = 1; else delete m.dn; } else if (value && value !== "g") m[d.k] = value; else delete m[d.k]; return R.clampItem(m, l); }) })); return true;
+    }
     if (act === "lpick") { a._sel = Number(value); a._queue(); show(a); return true; }
     if (act === "eart" || act === "esz" || act === "eglow") {      // Art, Groesse und Lichtfarbe einer Leuchte
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
@@ -219,7 +227,7 @@ export function makeEditor(H, UI) {
     }
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }
     if (act === "ecol" || act === "wset") return click(a, act, { ...d, v: value });
-    const typed = { esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
+    const typed = { esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", stairs: "stairm", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
     if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
     if (act === "om") { sizeOp(a, d.id, d.k, parseFloat(String(value).replace(",", "."))); return true; }
     if (act === "ilight") {                // welche Lampe die Leuchte im Bild einschaltet

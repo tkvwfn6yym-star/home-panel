@@ -103,6 +103,11 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Optional("s"): vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3)),   # Leuchte: Groesse
                 vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0, max=3)),     # Leuchte: Hoehe in m
                 vol.Optional("g"): _NAME,           # Leuchte: feste Lichtfarbe
+                vol.Optional("b"): _NUM,            # Treppe: Breite
+                vol.Optional("m"): _NUM,            # Treppe: zweiter Lauf
+                vol.Optional("f"): vol.In(["l", "r"]),       # Treppe: Kehre
+                vol.Optional("p"): vol.In(["l", "r", "b"]),  # Treppe: Gelaender
+                vol.Optional("dn"): vol.In([0, 1]),          # Treppe: 1 = nach unten
                 vol.Optional("e"): vol.All(str, vol.Length(max=255)),            # Lampe, mit der eine Leuchte leuchtet
             }
         ],

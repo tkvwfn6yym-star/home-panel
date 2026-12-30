@@ -1,5 +1,12 @@
 # Verlaufsprotokoll
 
+## 0.14.0 (30.12.2026)
+
+- Neu: Doppeltipp auf einen Raum (im Haus oder auf der Kachel) fährt mit einer Animation in den Raum hinein. Er steht dann groß im Hauptbereich, daneben die Bedienung. Auf dem iPhone genügt im Haus ein Tipp.
+- Neu: Treppe als Element im Raum: nach oben oder unten, gerade oder mit Kehre, mit Geländer, Länge, Breite und Höhe in 0,1 m. Sie darf auch im Ausschnitt neben dem Raum liegen.
+- Behoben: Offene Türen und Fenster sind im Haus als geöffneter Flügel zu sehen. Bisher war dort nur ein heller Rahmen.
+- Geändert: Türen, die nach außen öffnen, bleiben auch geöffnet erkennbar.
+
 ## 0.13.1 (30.12.2026)
 
 - Geändert: Rollläden zeigen ihre Stellung nur noch als Bild, ohne Text. Fensterrahmen, Lamellen und Endstab sind deutlicher gezeichnet.

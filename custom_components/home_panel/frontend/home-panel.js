@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.13.1";
-import * as R from "./raum.js?v=0.13.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.13.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.13.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.13.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.13.1";
-import { makeDevices, deviceId } from "./geraete.js?v=0.13.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.13.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.14.0";
+import * as R from "./raum.js?v=0.14.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.14.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.14.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.14.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.14.0";
+import { makeDevices, deviceId } from "./geraete.js?v=0.14.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.14.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -206,6 +206,7 @@ class HomePanelApp extends HTMLElement {
     this._cfg = { ...DEFAULTS };
     this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}
+    this._focus = null;              // Raum, der gross im Hauptbereich steht (Doppeltipp)
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
     this._opt = {};                  // gewaehlte Reinigung je Roboter
     this._events = {}; this._todos = {}; this._forecast = null; this._daily = []; this._feedKey = null; this._feedOff = [];
@@ -389,6 +390,8 @@ class HomePanelApp extends HTMLElement {
       ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
       ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : [])].filter(Boolean));
     if (this._floor !== HOUSE && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
+    // Der grosse Raum gilt nur, solange er auch daneben geoeffnet ist
+    if (this._focus && (this._phone || this._view?.type !== "room" || this._view.id !== this._focus || !this._m.rooms.some((r) => r.area_id === this._focus))) this._focus = null;
     const next = document.createElement("div");
     next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
@@ -779,7 +782,7 @@ class HomePanelApp extends HTMLElement {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of this._detailShow(r.area_id)) {
-      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
+      if (k === "picture") { if (this._focus !== r.area_id) secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
         if (info.machines.length) secs.push(`<section data-key="k-mach"><h3>Haushaltsgeräte</h3><ul class="rows">${info.machines.map((m) => `<li class="row mr${m.run ? " on" : ""}" data-key="ma-${esc(m.id)}"><button class="who" data-act="more" data-e="${esc(m.id)}"><span class="ic">${ico(R.MACHINES.dish.test(m.name) ? "mdi:dishwasher" : R.MACHINES.stove.test(m.name) ? "mdi:stove" : "mdi:washing-machine")}</span><span class="tx"><b>${esc(m.name)}</b><small>${esc([m.time ? `${m.word}, noch ${m.time}` : m.word, m.until && `fertig um ${m.until}`, m.prog].filter(Boolean).join(", "))}</small></span></button>${m.pct != null ? `<div class="mbar" role="img" aria-label="${Math.round(m.pct)} Prozent"><i style="width:${Math.min(100, m.pct)}%"></i></div>` : ""}</li>`).join("")}</ul></section>`);
         continue; }
       if (k === "clean") { secs.push(clean); continue; }
@@ -839,7 +842,7 @@ class HomePanelApp extends HTMLElement {
     const lit = (x) => x.rooms.some((r) => r.of("light").some((i) => this._isOn(i)));
     return `<main>${this._head()}
       <nav class="floors" aria-label="Etagen"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">Haus</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${lit(x) ? `<i class="dot" title="Licht an"></i>` : ""}</button>`).join("")}</nav>
-      ${house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
+      ${this._focus ? this._focusView() : house && this._m.floors.length ? this._houseView() : `<div class="grid${this._cfg.columns > 0 && ((this._w || 1280) - 414) / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
       <aside>${this._detail() || this._groupCards()}</aside>`;
   }
   _phoneView() {
@@ -874,6 +877,42 @@ class HomePanelApp extends HTMLElement {
     }
     catch (e) { this._cfg = { ...this._cfg, ...old }; if (!isUndo) this._undo.pop(); this._say(`Nicht gespeichert: ${e?.message || "unbekannter Fehler"}`); }
   }
+  /* Uebergang Haus/Etage <-> Raum. Wer in seinem Geraet "Bewegung reduzieren" eingestellt hat,
+     bekommt den Wechsel ohne Animation. */
+  _animate(el, frames, ms, easing = "cubic-bezier(.3,.1,.2,1)") {
+    if (!el?.animate || matchMedia("(prefers-reduced-motion:reduce)").matches) return Promise.resolve();
+    return el.animate(frames, { duration: ms, easing, fill: "both" }).finished.catch(() => {});
+  }
+  _drawn() { return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }       // nach dem naechsten Zeichnen
+  async _enter(id) {
+    if (this._zoom) return; this._zoom = true;
+    const $ = (q) => this.shadowRoot.querySelector(q), box = $(".house") || $(".tablet .grid"), safe = CSS_ESC(id);
+    const parts = box ? [...box.querySelectorAll(box.matches(".house") ? `g.hr[data-id="${safe}"]` : `[data-key="t-${safe}"] svg`)].map((e) => e.getBoundingClientRect()).filter((q) => q.width) : [];
+    if (parts.length) {                // Kamerafahrt: der Raum wandert in die Mitte und fuellt die Flaeche
+      const B = box.getBoundingClientRect(), x0 = Math.min(...parts.map((q) => q.left)), x1 = Math.max(...parts.map((q) => q.right)), y0 = Math.min(...parts.map((q) => q.top)), y1 = Math.max(...parts.map((q) => q.bottom));
+      const cx = (x0 + x1) / 2 - B.left, cy = (y0 + y1) / 2 - B.top, k = Math.max(1.15, Math.min(6, B.width * .85 / (x1 - x0), B.height * .85 / (y1 - y0))), transformOrigin = `${cx}px ${cy}px`;
+      await this._animate(box, [{ transformOrigin, transform: "none", opacity: 1 }, { opacity: 1, offset: .55 }, { transformOrigin, transform: `translate(${B.width / 2 - cx}px,${B.height / 2 - cy}px) scale(${k})`, opacity: 0 }], 460);
+    }
+    if (!this._phone) this._focus = id;
+    this._show("room", id); await this._drawn();
+    if (this._phone) box?.getAnimations().forEach((x) => x.cancel());
+    else await this._animate($(".focus .fpic"), [{ transform: "scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], 300);
+    this._zoom = false;
+  }
+  async _leave() {
+    if (this._zoom) return; this._zoom = true;
+    const $ = (q) => this.shadowRoot.querySelector(q);
+    await this._animate($(".focus .fpic"), [{ transform: "none", opacity: 1 }, { transform: "scale(.7)", opacity: 0 }], 220);
+    this._focus = null; this._view = null; this._queue(); await this._drawn();
+    const box = $(".house") || $(".tablet .grid");
+    await this._animate(box, [{ transform: "scale(1.25)", opacity: 0 }, { transform: "none", opacity: 1 }], 300); box?.getAnimations().forEach((x) => x.cancel());
+    this._zoom = false;
+  }
+  _focusView() {                     // ein Raum gross im Hauptbereich, Bedienung daneben
+    const r = this._m.rooms.find((x) => x.area_id === this._focus), arrow = (v, i, t) => `<button class="rb" data-act="fnext" data-v="${v}" aria-label="${t}">${ico(i)}</button>`;
+    return `<section class="focus" data-key="focus"><div class="fbar"><button class="chip" data-act="back">${ico("mdi:chevron-left")}${esc(this._floor === HOUSE ? "Haus" : this._m.floors.find((f) => f.floor_id === this._floor)?.name || "Zurück")}</button><b>${esc(r.name)}</b>${arrow(-1, "mdi:chevron-left", "Voriger Raum")}${arrow(1, "mdi:chevron-right", "Nächster Raum")}</div>
+      <div class="fpic" data-key="fp-${esc(r.area_id)}">${R.roomPicture(r.area_id + "_fokus", this._look(r), this._info(r), { tap: true })}</div></section>`;
+  }
   async _saveDevice(id, data, isUndo) {          // Geraet mit eigenen Einstellungen anlegen, aendern, entfernen (null)
     const old = this._base.devices?.[id] || null;
     try {
@@ -885,6 +924,7 @@ class HomePanelApp extends HTMLElement {
     if (this._confirm) this._confirm = null;
     else if (this._wx) return WX.close(this);
     else if (this._camBig) this._camBig = null;
+    else if (this._focus) return this._leave();
     else if (this._view?.type === "person" && this._persons().length > 1) this._view = { type: "group", id: "persons" };   // zurueck zur Liste
     else this._view = null;
     this._queue();
@@ -907,7 +947,12 @@ class HomePanelApp extends HTMLElement {
     };
     if (SETTINGS.click(this, act, b.dataset) || PERSON.click(this, act, b.dataset) || CAMERA.click(this, act, b.dataset) || WX.click(this, act)) return;
     switch (act) {
-      case "room": return this._show("room", id);
+      case "room": {                   // einmal tippen: Details daneben; doppelt: in den Raum hineinfahren
+        const now = Date.now(), twice = this._tap?.id === id && now - this._tap.t < 450; this._tap = { id, t: now };
+        if (this._focus !== id && (twice || (this._phone && b.closest(".house")))) return this._enter(id);
+        return this._show("room", id);
+      }
+      case "fnext": { const all = this._m.floors.flatMap((f) => f.rooms), i = all.findIndex((r) => r.area_id === this._focus), n = all[(i + Number(b.dataset.v) + all.length) % all.length]; if (n) { this._focus = n.area_id; if (this._floor !== HOUSE) this._floor = n.floor_id; this._show("room", n.area_id); } return; }
       case "group": return this._show("group", id);
       case "settings": this._undo = []; return this._show("settings", "");
       case "roomcover": { const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("cover")); return ids.length && this._call("cover", b.dataset.v, ids); }
@@ -1032,7 +1077,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.fbar{display:flex;align-items:center;gap:12px}.fbar b{flex:1;font-size:22px;font-weight:680;letter-spacing:-.01em}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main{overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

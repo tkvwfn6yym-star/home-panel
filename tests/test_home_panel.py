@@ -155,7 +155,7 @@ async def test_room_shapes(hass, hass_ws_client):
     await _setup(hass)
     ws = await hass_ws_client(hass)
     good = {"looks": {"flur": {"shape": {"k": "l", "cw": 4, "cd": 5.5, "r": 2}, "walls": [{"x": 0, "y": 5, "h": "niedrig", "c": "salbei"}],
-            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0, "s": "r", "v": 1, "n": 2}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur", "s": 1.4, "h": 1.9, "g": "warm"}]},
+            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0, "s": "r", "v": 1, "n": 2}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur", "s": 1.4, "h": 1.9, "g": "warm"}, {"t": "stairs", "x": 0, "y": 2, "l": 9, "b": 3, "m": 4, "f": "l", "p": "b", "dn": 1, "h": 2.5}]},
             "wc": {"shape": None, "ops": None}}}
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]
