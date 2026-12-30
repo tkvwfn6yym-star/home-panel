@@ -1,5 +1,12 @@
 # Verlaufsprotokoll
 
+## 0.20.0 (30.12.2026)
+
+- Neu: Die Energie-Ansicht zeigt beim Solarstrom die Ersparnis: selbst verbrauchter Solarstrom, direkt und über den Akku, mal Fixpreis.
+- Neu: Einstellungen > Übersicht > Energie > Fixpreis. Ohne Eintrag gilt der Preis aus dem Energie-Dashboard.
+- Geändert: Namensschilder im Haus sind etwas kleiner und bleiben eher im eigenen Raum. In engen Räumen steht die Temperatur unter dem Namen.
+- Neu: Einstellungen > Grundriss und Einrichtung > Grundriss > Etage > „Namen“. Dort lassen sich die Schilder verschieben, einzeln oder alle wieder automatisch platzieren und auf den reinen Namen kürzen.
+
 ## 0.19.0 (30.12.2026)
 
 - Neu: Ein Tipp auf die Solarleistung im Kopf öffnet ein Popup mit dem aktuellen Energiefluss, Verbrauch, Solarstrom und Autarkie von heute sowie dem Speicherstand. Von dort geht es zur Energie-Ansicht.

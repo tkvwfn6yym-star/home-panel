@@ -65,6 +65,10 @@ export function scale(max) {
   return { top: n * step, ticks: Array.from({ length: n + 1 }, (_, i) => i * step) };
 }
 
+/* Ersparnis: Solarstrom, der im Haus verbraucht wurde (direkt und ueber den Akku), haette sonst
+   zum Fixpreis gekauft werden muessen. Strom, der aus dem Netz in den Akku ging, zaehlt nicht. */
+export const saving = (part, price) => (part.solar + pos(part.batt - (part.gridBatt || 0))) * price;
+
 export function makeEnergy(H) {
   const { esc, ico, num, DEAD } = H;
   const S = (a) => a._hass.states, st = (a) => (a._en ??= { span: "day", n: 0, mode: "use", at: null });
@@ -128,8 +132,8 @@ export function makeEnergy(H) {
   function build(span, start, end, slots, was, devices, wh, live) {
     // Balken: Stunden, Tage oder Monate
     const step = { day: (i) => new Date(+start + i * HOUR), week: (i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), year: (i) => new Date(start.getFullYear(), i, 1) }, at = step[span] || step.week, bars = [];
-    for (let i = 0; at(i) < end; i++) bars.push({ from: at(i), to: at(i + 1), grid: 0, solar: 0, batt: 0, solBatt: 0, solGrid: 0 });
-    const sum = { imp: 0, exp: 0, sol: 0, chg: 0, dis: 0, cost: 0, comp: 0 }, part = { grid: 0, solar: 0, batt: 0, solBatt: 0, solGrid: 0 };
+    for (let i = 0; at(i) < end; i++) bars.push({ from: at(i), to: at(i + 1), grid: 0, solar: 0, batt: 0, solBatt: 0, solGrid: 0, gridBatt: 0 });
+    const sum = { imp: 0, exp: 0, sol: 0, chg: 0, dis: 0, cost: 0, comp: 0 }, part = { grid: 0, solar: 0, batt: 0, solBatt: 0, solGrid: 0, gridBatt: 0 };
     for (const [t, x] of slots) {
       const b = bars.find((y) => t >= y.from && t < y.to); if (!b) continue;
       const p = split(x); for (const k of Object.keys(part)) { b[k] += p[k]; part[k] += p[k]; }
@@ -154,13 +158,14 @@ export function makeEnergy(H) {
   }
 
   /* ---- Kennzahlen ---- */
+  const haPrice = (a) => { const p = a._enSrc?.price; return typeof p === "string" ? val(a, p) : p ?? null; };
   function tiles(a, d) {
-    const src = a._enSrc, s = d.sum, p = d.part, got = p.grid + p.solar + p.batt, price = typeof src.price === "string" ? val(a, src.price) : src.price;
+    const src = a._enSrc, s = d.sum, p = d.part, got = p.grid + p.solar + p.batt, price = haPrice(a), fix = a._cfg.energy_price || price;      // eigener Fixpreis, sonst der Preis aus dem Energie-Dashboard
     const box = (t, v, sub) => `<div class="et" data-key="et-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`, meter = src.imp.length === 1 ? S(a)[src.imp[0]] : null, reading = meter && val(a, src.imp[0]);
     const wide = ((a._w || 1280) - 414) / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
     return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
       ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? `Ø ${money(a, s.cost / s.imp)}, gerade ${money(a, price)} je kWh` : price != null ? `${money(a, price)} je kWh` : "") : ""}
-      ${src.sol.length ? box("Solarstrom", kwh(s.sol), d.fc != null ? `Prognose ${kwh(d.fc)}` : `${kwh(p.solar)} direkt verbraucht`) : ""}
+      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [fix > 0 ? `${money(a, saving(p, fix))} gespart` : "", d.fc != null ? `Prognose ${kwh(d.fc)}` : ""].filter(Boolean).join(", ") || `${kwh(p.solar)} direkt verbraucht`) : ""}
       ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", `Solar ${num(p.solar, 1)}${src.dis.length ? `, Akku ${num(p.batt, 1)}` : ""} kWh`) : ""}
       ${src.dis.length ? box("Aus dem Akku", kwh(s.dis), `${kwh(s.chg)} geladen`) : ""}
       ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)} ${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""].filter(Boolean).join(", ")) : ""}</div>`;
@@ -273,7 +278,7 @@ export function makeEnergy(H) {
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
   const found = (a) => a._enSrc;
-  return { setup, has, chip, popup, close, shown, main, side, click, hover, watch, found };
+  return { setup, has, haPrice, chip, popup, close, shown, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,

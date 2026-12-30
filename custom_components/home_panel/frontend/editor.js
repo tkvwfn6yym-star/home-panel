@@ -137,14 +137,25 @@ export function makeEditor(H, UI) {
     const pos = R.layoutFloor(same, looksOf(a, same), a._cfg.plan), here = floorRooms(a, fid), plan = { ...a._cfg.plan, ...Object.fromEntries(Object.entries(pos).map(([i, q]) => [i, [q.x, q.y]])) };
     return R.layoutFloor(here, looksOf(a, here), plan);
   }
+  /* Namensschilder verschieben: gezeigt wird genau das Bild der Hausansicht */
+  const modeRow = (a) => `<div class="pmode">${[["", "Räume"], ["1", "Namen"]].map(([v, t]) => `<button class="opt${!!a._names === !!v ? " on" : ""}" aria-pressed="${!!a._names === !!v}" data-act="names" data-v="${v}">${t}</button>`).join("")}</div>`;
+  function namePage(a, fid, f) {
+    const fit = [a._phone ? (a._w || 390) - 60 : 700, a._phone ? 400 : 520], sel = String(a._sel || "").startsWith("sign:") ? a._sel.slice(5) : null, r = sel && f.rooms.find((x) => x.area_id === sel);
+    const pic = R.floorPicture(f.rooms.map((x) => a._sign(x)), layout(a, fid), { names: true, sel: a._sel, fit, ...(f.roof ? { roof: roofOf(a) } : {}) }, esc), own = f.rooms.some((x) => a._cfg.signs[x.area_id]);
+    return [`Grundriss ${f.name}`, "Namen dorthin ziehen, wo sie gut lesbar sind.",
+      `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", "Automatisch", `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">Jeder Name steht automatisch auf freiem Boden, bis du ihn verschiebst.</p>`}</div></div>` +
+      grp("", pick("Auf den Schildern", "Offene Fenster und laufende Reinigung stehen immer dort", "f-sign", [["wert", "Name und Temperatur"], ["name", "Nur Name"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"')) +
+      (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">Alle Namen automatisch platzieren</button>` : "")];
+  }
   function planPage(a, fid) {
     const f = level(a, fid); if (!f || !f.rooms.length) return null;
+    if (a._names) return namePage(a, fid, f);
     const pos = layout(a, fid), s = f.rooms.some((r) => r.area_id === a._sel) ? a._sel : null, l = s && look(a, s);
     const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover, wallHouse: a._cfg.wall_house } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480], ...(f.roof ? { roof: roofOf(a) } : {}) }, esc);
     a._box = pic.box;
     const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.overlaps(pos[r.area_id], pos[q.area_id])));
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
-      `<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
+      `${modeRow(a)}<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
       (hit ? `<p class="warn">${ico("mdi:alert-outline")}Die markierten Räume überlappen sich.</p>` : "") +
       (s ? grp(roomBy(a, s).name, wallSizes(s, l)) : "") +
       (f.rooms.some((r) => a._cfg.plan[r.area_id]) ? `<button class="wide" data-act="preset" data-id="${esc(fid)}">Automatisch anordnen</button>` : "")];
@@ -167,7 +178,9 @@ export function makeEditor(H, UI) {
   /* ---- Tasten ---- */
   function click(a, act, d) {
     const { id, k, v } = d;
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0|rail)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm)$/.test(act)) return false;
+    if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
+    if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0|rail)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
@@ -295,10 +308,11 @@ export function makeEditor(H, UI) {
     if (!g) { if (stage && a._sel != null) { a._sel = null; a._queue(); } return; }
     if (ev.button || a._drag) return;
     ev.preventDefault();
-    const kind = g.dataset.drag, id = kind === "room" ? g.dataset.id : Number(g.dataset.id), room = stage.dataset.id;
+    const kind = g.dataset.drag, id = kind === "room" || kind === "sign" ? g.dataset.id : Number(g.dataset.id), room = stage.dataset.id;
     const z = g.ownerSVGElement.getScreenCTM().a, D = a._drag = { kind, id, room, z, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, old: a._cfg };
-    a._sel = kind === "item" || kind === "room" ? id : kind === "cut" ? null : kind + id;
-    if (kind === "room") { D.pos = layout(a, room); D.box = a._box; }
+    a._sel = kind === "sign" ? "sign:" + id : kind === "item" || kind === "room" ? id : kind === "cut" ? null : kind + id;
+    if (kind === "sign") D.at = [Number(g.dataset.x), Number(g.dataset.y)];
+    else if (kind === "room") { D.pos = layout(a, room); D.box = a._box; }
     else {
       const l = D.look = look(a, room);
       if (kind === "op") { D.ops = opsNow(a, room, l).map((o) => { const p = R.placeOp(o, l); return { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; }); }
@@ -317,7 +331,8 @@ export function makeEditor(H, UI) {
     D.on = true;
     const half = (n) => Math.round(n * 2) / 2, [mx, my] = R.unproject(dx, dy);
     let part;
-    if (D.kind === "item") part = withLook({ _cfg: D.old }, D.room, { items: D.look.items.map((it, i) => i === D.id ? R.clampItem({ ...it, x: half(it.x + mx), y: half(it.y + my) }, D.look) : it) });
+    if (D.kind === "sign") part = { signs: { ...D.old.signs, [D.id]: [D.at[0] + mx, D.at[1] + my].map((n) => Math.round(n * 100) / 100) } };
+    else if (D.kind === "item") part = withLook({ _cfg: D.old }, D.room, { items: D.look.items.map((it, i) => i === D.id ? R.clampItem({ ...it, x: half(it.x + mx), y: half(it.y + my) }, D.look) : it) });
     else if (D.kind === "op") {            // folgt dem Finger und rastet an der naechsten Wand ein
       const l = D.look, o = D.ops[D.id], p = R.placeOp({ ...o, x: o.x + mx, y: o.y + my }, l);
       part = withLook({ _cfg: D.old }, D.room, { rad: 1, ops: D.ops.map((q, i) => (i === D.id ? { ...o, ...R.wallPoint(p.q, Math.max(p.q.a + p.w / 2, Math.min(p.q.b - p.w / 2, p.q.a + Math.round((p.a - p.q.a) * R.UNIT * 10) / 10 / R.UNIT + p.w / 2))) } : q)) });
@@ -346,7 +361,7 @@ export function makeEditor(H, UI) {
     const D = a._drag; if (!D || ev.pointerId !== D.pid) return;
     a._drag = null;
     if (D.part) {
-      a._cfg = { ...a._cfg, looks: D.old.looks, plan: D.old.plan };              // alter Stand fuer "Rueckgaengig"
+      a._cfg = { ...a._cfg, looks: D.old.looks, plan: D.old.plan, signs: D.old.signs };              // alter Stand fuer "Rueckgaengig"
       if (ev.type !== "pointercancel") a._save(D.part);
     }
     a._queue();
@@ -388,6 +403,6 @@ export const EDITOR_CSS = `
 .cats{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;scrollbar-width:none}.cats .opt{flex:none}.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:8px 16px 16px}.picks button{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:16px;background:var(--bg);text-align:center;font-size:14px;font-weight:600;line-height:1.2;grid-template-rows:56px auto;hyphens:auto;overflow-wrap:break-word}.picks span{max-width:100%}.spage>.warn{margin:-8px 6px 18px}.picks svg{height:56px}
 .wdemo{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg2)}.wdemo figure{margin:0;display:grid;grid-template-rows:200px auto;justify-items:center;gap:6px;min-width:0}.wdemo svg{width:100%;height:200px;pointer-events:none}.wdemo figcaption{font-size:14px;color:var(--mut)}.phone .wdemo figure{grid-template-rows:130px auto}.phone .wdemo svg{height:130px}
 .house{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}.house.flat{flex-direction:row}.hf{flex:1 1 0;min-height:0;min-width:0;position:relative;display:flex}.hf>.lvl2{position:absolute;left:4px;top:4px;z-index:1;min-height:36px;padding:0 14px}.hf>button{position:absolute;left:4px;top:4px;z-index:1}.hf svg{height:100%;width:100%}.hr{cursor:pointer;outline:none}.hr:focus-visible .plank{stroke:var(--acc);stroke-width:2}
-.lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.sgn{pointer-events:none}.sgn rect{fill:var(--card);opacity:.93;filter:drop-shadow(0 1px 1.5px #0003)}.sgn text{font-family:Roboto,system-ui,sans-serif;font-size:var(--ls,11px);font-weight:700;fill:var(--ink)}.sgn.lit rect{fill:var(--sign);opacity:1}.sgn path{fill:var(--bulb)}#app{--sign:#ffdf9e;--bulb:#a35c00}#app.dark{--sign:#6a5222;--bulb:#ffd166}.sgn .nt{font-weight:600;font-size:calc(var(--ls,11px)*.92);fill:var(--mut)}.sgn .nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{position:static;margin-bottom:4px}.phone .stage svg{height:auto;max-height:46vh}
+.lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.pmode{display:flex;gap:8px;margin:0 0 12px}.sgn{pointer-events:none}.sgn.mv{pointer-events:auto}.sgn.pickd rect{stroke:var(--acc);stroke-width:1.6px}.sgn rect{fill:var(--card);opacity:.93;filter:drop-shadow(0 1px 1.5px #0003)}.sgn text{font-family:Roboto,system-ui,sans-serif;font-size:var(--ls,11px);font-weight:700;fill:var(--ink)}.sgn.lit rect{fill:var(--sign);opacity:1}.sgn path{fill:var(--bulb)}#app{--sign:#ffdf9e;--bulb:#a35c00}#app.dark{--sign:#6a5222;--bulb:#ffd166}.sgn .nt{font-weight:600;font-size:calc(var(--ls,11px)*.92);fill:var(--mut)}.sgn .nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{position:static;margin-bottom:4px}.phone .stage svg{height:auto;max-height:46vh}
 .tiny{gap:10px!important}.phone .tiny .btns{display:flex;left:6px;right:6px;top:6px;justify-content:center}.phone .tiny .lamp{width:42px;height:42px}.phone .tiny .open{padding:52px 9px 10px}.phone .tiny .cap{display:block}.phone .tiny .cap b{display:block;font-size:14px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .temp{position:static}.phone .tiny .tile svg{height:84px;min-height:0;margin-top:4px}.tablet .tiny .cap{display:block}.tablet .tiny .cap b{display:block;font-size:15px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .sub{font-size:13px}.phone .hf svg{height:auto}
 `;

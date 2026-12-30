@@ -153,6 +153,8 @@ export function makeSettings(H) {
     energie: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
       const have = s && s.imp.length + s.sol.length;
       return ["Energie", "Stromverbrauch, Solarstrom, Akku und größte Verbraucher.", grp("", toggle("Energie anzeigen", "Neben den Etagen, auf dem iPhone in der unteren Leiste", a._cfg.energy, 'data-act="sbool" data-k="energy"') + toggle("Solarleistung im Kopf", "Neben Wetter und Personen", a._cfg.head_solar, 'data-act="sbool" data-k="head_solar"')) +
+        (have ? grp("Ersparnis durch Solarstrom", `<label class="sr">${text("Fixpreis", H.haPrice(a) != null ? `Leer: Preis aus Home Assistant, zurzeit ${H.num(H.haPrice(a) * 100, 2)} ct` : "Ohne Preis zeigt die Energie-Ansicht keine Ersparnis")}<span class="mtr"><input type="number" inputmode="decimal" step="0.01" min="0" max="200" id="f-eprice" data-act="eprice" value="${a._cfg.energy_price ? +(a._cfg.energy_price * 100).toFixed(4) : ""}" aria-label="Fixpreis in Cent je Kilowattstunde"/>ct je kWh</span></label>`,
+          "Gerechnet wird der Solarstrom, den du selbst verbraucht hast, direkt und über den Akku. Der Preis gilt für alle Zeiträume, auch für zurückliegende. Die Stromkosten kommen weiter aus Home Assistant.") : "") +
         (have ? grp("Gefundene Quellen", [["mdi:transmission-tower", "Netzbezug", n(s.imp)], ["mdi:transmission-tower-export", "Einspeisung", n(s.exp)], ["mdi:solar-power-variant", "Solarstrom", n(s.sol)], ["mdi:home-battery-outline", "Akku", n([...s.dis, ...s.chg])], ["mdi:power-socket-de", "Einzelne Geräte", `${s.devices.length}`]].map(([i, t, x]) => `<div class="sr"><span class="ic">${ico(i)}</span>${text(t, x)}</div>`).join(""), "Die Quellen stammen aus dem Energie-Dashboard von Home Assistant und werden dort geändert. Danach das Panel neu laden.")
           : grp("", "", "Im Energie-Dashboard von Home Assistant ist noch kein Netzbezug und kein Solarstrom eingerichtet. Solange erscheint hier nichts."))]; },
 
@@ -266,6 +268,7 @@ export function makeSettings(H) {
     return false;
   }
   function change(a, act, d, value) {
+    if (act === "eprice") { const v = Number(String(value).replace(",", ".")); if (value !== "" && !(v >= 0 && v <= 200)) a._queue(); else a._save({ energy_price: Math.round(v * 100) / 10000 }); return true; }
     if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value)) return true;
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern

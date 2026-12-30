@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -86,6 +86,8 @@ DEFAULT_CONFIG = {
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"
+    "signs": {},                      # Namensschilder im Haus, von Hand gesetzt: {area_id: [x, y]}
+    "sign_text": "wert",              # Text darauf: wert (mit Temperatur) | name
     "op_std": {},                     # Standardmasse je Art von Fenster und Tuer (Meter)
     "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
     "light_rules": {},                # Automationen: Licht bei Bewegung je Raum, siehe LIGHT_DEFAULTS
@@ -94,6 +96,7 @@ DEFAULT_CONFIG = {
     "machines": True,                 # Haushaltsgeraete mit Restzeit anzeigen
     "badges": True,                   # Restzeit als Schild im Raumbild
     "energy": True,                   # Ansicht "Energie" (Quellen aus dem Energie-Dashboard)
+    "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
     "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder

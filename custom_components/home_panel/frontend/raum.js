@@ -786,16 +786,17 @@ function textWidth(t, px, weight) {
 }
 function signs(at, px, o, P, esc) {
   const L = at.map((r) => {
-    const note = String(r.note || ""), below = note.length > 6, lit = !!r.info.lit && !o.edit, icon = lit ? px * 1.25 : 0, gap = px * .4;
-    const wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0, top = icon + wn + (note && !below ? gap + wt : 0);
-    return { r, note, below, lit, icon, wn, wt, top, w: Math.max(top, below ? wt : 0) + px * 1.3, h: px * (below ? 2.75 : 1.75) };
+    const note = String(r.note || ""), lit = !!r.info.lit && !o.edit, icon = lit ? px * 1.25 : 0, wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0;
+    // Der Wert steht hinter dem Namen oder darunter. In schmalen Raeumen gewinnt die schmalere Form
+    const shape = (below) => { const top = icon + wn + (note && !below ? px * .4 + wt : 0); return { below, top, w: Math.max(top, below ? wt : 0) + px * 1.1, h: px * (below ? 2.65 : 1.65) }; };
+    return { r, note, lit, icon, wn, wt, forms: !note ? [shape(false)] : note.length > 6 ? [shape(true)] : [shape(false), shape(true)] };
   });
   // Lage merken: sie haengt von Einrichtung, Grundriss und Schildgroesse ab, nicht von Licht oder Bewegung
-  const key = JSON.stringify([px, !!o.edit, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse]), L.map((q) => [Math.round((q.w - q.icon) / px * 2), q.below])]);
-  let spots = SIGNS.get(key); if (!spots) { spots = o.edit ? new Map(L.map((q) => { const B = geometry(q.r.look).big; return [q.r.id, P(q.r.x + B.x + B.w / 2, q.r.y + B.y + B.d / 2)]; })) : placeSigns(L, px, P); if (SIGNS.size > 60) SIGNS.clear(); SIGNS.set(key, spots); }
-  return L.map((q) => {
-    const [cx, cy] = spots.get(q.r.id), x0 = cx - q.top / 2, y1 = cy + (q.below ? -px * .18 : px * .35), f = (n) => n.toFixed(1);
-    return `<g class="sgn${q.lit ? " lit" : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
+  const key = JSON.stringify([px, !!o.edit, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse, r.sign]), L.map((q) => q.forms.map((f) => [f.below, Math.round((f.w - q.icon) / px * 2)]))]);
+  let spots = SIGNS.get(key); if (!spots) { spots = o.edit ? new Map(L.map((q) => { const B = geometry(q.r.look).big; return [q.r.id, { at: P(q.r.x + B.x + B.w / 2, q.r.y + B.y + B.d / 2), n: 0 }]; })) : placeSigns(L, px, P); if (SIGNS.size > 60) SIGNS.clear(); SIGNS.set(key, spots); }
+  return L.map((q0) => {
+    const spot = spots.get(q0.r.id), q = { ...q0, ...(q0.forms[spot.n] || q0.forms[0]) }, [cx, cy] = spot.at, [fx, fy] = unproject(cx, cy), x0 = cx - q.top / 2, y1 = cy + (q.below ? -px * .18 : px * .35), f = (n) => n.toFixed(1);
+    return `<g class="sgn${q.lit ? " lit" : ""}${o.names ? ` mv${o.sel === "sign:" + q.r.id ? " pickd" : ""}" data-drag="sign" data-id="${esc(q.r.id)}" data-x="${(fx - q.r.x).toFixed(3)}" data-y="${(fy - q.r.y).toFixed(3)}` : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
   }).join("");
 }
 function placeSigns(L, px, P) {
@@ -808,25 +809,29 @@ function placeSigns(L, px, P) {
   const hidden = (x, y) => walls.some((q) => { const [u, v] = q.ax === "x" ? [x, y] : [y, x], t = q.c - u; return t > .05 && t < q.h && v + t > q.a - .8 && v + t < q.b + .8; });
   const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   const order = L.map((q, i) => ({ q, G: rooms[i].G, H: rooms[i].H })).sort((a, b) => a.q.r.w * a.q.r.d - b.q.r.w * b.q.r.d);      // kleine Raeume haben weniger Auswahl
+  const put = (q, at, n) => { const f = q.forms[n]; spots.set(q.r.id, { at, n }); done.push([at[0] - f.w / 2, at[1] - f.h / 2, at[0] + f.w / 2, at[1] + f.h / 2]); };
+  for (const q of L) if (q.r.sign) put(q, P(q.r.x + q.r.sign[0], q.r.y + q.r.sign[1]), 0);      // von Hand gesetzt: hat Vorrang
   for (const { q, G, H } of order) {
+    if (q.r.sign) continue;
     const { r } = q, B = G.big, mid = P(r.x + B.x + B.w / 2, r.y + B.y + B.d / 2), inside = (x, y) => G.rects.some((k) => x >= r.x + k.x && x <= r.x + k.x + k.w && y >= r.y + k.y && y <= r.y + k.y + k.d);
-    const [px0, py0] = manSpot(r.look, H, true), foot = P(r.x + px0, r.y + py0), man = [foot[0] - 8, foot[1] - 38, foot[0] + 8, foot[1] + 5], step = Math.max(.4, Math.sqrt(r.w * r.d) / 26), full = q.w * q.h;
-    let best = mid, low = 1e9;
-    for (const k of G.rects) for (let x = k.x + step / 2; x < k.x + k.w; x += step) for (let y = k.y + step / 2; y < k.y + k.d; y += step) {
-      const [cx, cy] = P(r.x + x, r.y + y), box = [cx - q.w / 2, cy - q.h / 2, cx + q.w / 2, cy + q.h / 2];
-      let s = Math.hypot(cx - mid[0], (cy - mid[1]) * 1.3) / S * .95;
-      for (const fx of [-.5, -.25, 0, .25, .5]) for (const fy of [-.5, .5]) {      // liegt das ganze Schild auf sichtbarem Boden dieses Raums?
-        const sx = (cx + fx * q.w) / (.866 * S), sy = (cy + fy * q.h) / (.5 * S), gx = (sx + sy) / 2, gy = (sy - sx) / 2;
-        if (!inside(gx, gy)) s += 1.6; else if (hidden(gx, gy)) s += 1.3;
-      }
-      if (hidden(r.x + x, r.y + y)) s += 9;
-      if (s >= low) continue;
-      const pad = px * .15, wide = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
-      for (const t of things) s += area(box, t) / full * 9;
-      s += area(box, man) / full * 26; for (const t of done) s += area(wide, t) / full * 120;
-      if (s < low) { low = s; best = [cx, cy]; }
-    }
-    spots.set(r.id, best); done.push([best[0] - q.w / 2, best[1] - q.h / 2, best[0] + q.w / 2, best[1] + q.h / 2]);
+    const [px0, py0] = manSpot(r.look, H, true), foot = P(r.x + px0, r.y + py0), man = [foot[0] - 8, foot[1] - 38, foot[0] + 8, foot[1] + 5], step = Math.max(.4, Math.sqrt(r.w * r.d) / 26);
+    let best = [mid, 0], low = 1e9;
+    q.forms.forEach((f, n) => { const full = f.w * f.h;
+      for (const k of G.rects) for (let x = k.x + step / 2; x < k.x + k.w; x += step) for (let y = k.y + step / 2; y < k.y + k.d; y += step) {
+        const [cx, cy] = P(r.x + x, r.y + y), box = [cx - f.w / 2, cy - f.h / 2, cx + f.w / 2, cy + f.h / 2];
+        let s = Math.hypot(cx - mid[0], (cy - mid[1]) * 1.3) / S * .95 + n * 1.5;
+        for (const fx of [-.5, -.25, 0, .25, .5]) for (const fy of [-.5, .5]) {      // liegt das ganze Schild auf sichtbarem Boden dieses Raums?
+          const sx = (cx + fx * f.w) / (.866 * S), sy = (cy + fy * f.h) / (.5 * S), gx = (sx + sy) / 2, gy = (sy - sx) / 2;
+          if (!inside(gx, gy)) s += 3; else if (hidden(gx, gy)) s += 2.4;
+        }
+        if (hidden(r.x + x, r.y + y)) s += 9;
+        if (s >= low) continue;
+        const pad = px * .15, wide = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+        for (const t of things) s += area(box, t) / full * 10;
+        s += area(box, man) / full * 26; for (const t of done) s += area(wide, t) / full * 120;
+        if (s < low) { low = s; best = [[cx, cy], n]; }
+      } });
+    put(q, ...best);
   }
   return spots;
 }
@@ -836,7 +841,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const roof = o.roof || [], b = o.box || [...at, ...roof].reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
   const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
-  const hook = (r, first) => o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
+  const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
   const near = (r) => at.filter((q) => q !== r && q.look.wall !== "keine").flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
   const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), bare: !!o.roof }) }));
   // Flachdach: Platte mit umlaufender Kante; innen liegende Kanten verschwinden unter den Nachbarflaechen
@@ -847,7 +852,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
-  const size = Math.max(9, Math.min(19, 13.5 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
+  const size = Math.max(6, Math.min(19, 13 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
   const names = signs(at, Number(size), o, P, esc);
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }

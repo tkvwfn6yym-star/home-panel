@@ -1,7 +1,7 @@
 // Prueft die Rechenregeln der Energie-Ansicht. Aufruf: node --test tests/energie.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { split, sources, range, scale } from "../custom_components/home_panel/frontend/energie.js";
+import { saving, split, sources, range, scale } from "../custom_components/home_panel/frontend/energie.js";
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} statt ${b}`);
 
 test("Aufteilung geht in allen Faellen auf", () => {
@@ -33,3 +33,6 @@ test("Zeitraeume", () => {
   assert.deepEqual(r("month", -1), ["2026-11-01", "2026-12-01", "2026-10-01"]); assert.deepEqual(r("year", 0), ["2026-01-01", "2027-01-01", "2025-01-01"]);
 });
 test("Achse", () => { for (const m of [.03, .7, 1, 9.3, 14.9, 316, 1011]) { const s = scale(m); assert.ok(s.top >= m && s.ticks.length <= 5 && Math.abs(s.ticks.at(-1) - s.top) < 1e-9); } });
+test("Ersparnis: direkt und ueber den Akku, ohne Netzstrom im Akku", () => {
+  near(saving({ solar: 242, batt: 240, gridBatt: 0 }, .3207), 482 * .3207); near(saving({ solar: 1, batt: 2, gridBatt: 1.5 }, .3), .45); near(saving({ solar: 1, batt: 1, gridBatt: 4 }, .3), .3);
+});

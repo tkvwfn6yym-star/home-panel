@@ -170,7 +170,8 @@ async def test_house_sizes_and_rules(hass, hass_ws_client):
     await _setup(hass)
     ws = await hass_ws_client(hass)
     good = {
-        "energy": False, "head_solar": False,
+        "energy": False, "head_solar": False, "energy_price": 0.3207,
+        "signs": {"wc": [2.5, 3.35]}, "sign_text": "name",
         "house_rooms": {"balkon": "og", "pv": "__dach", "schuppen": "-"},
         "op_std": {"win": {"w": 1.2, "h": 1.3, "u": 0.9, "c": "white", "n": 2}, "door": {"c": ""}},
         "looks": {"balkon": {"rail": 1, "items": [{"t": "tub", "x": 0, "y": 0, "iw": 1.7, "id": 0.75, "ih": 0.6, "iz": 0}]}},
@@ -181,7 +182,7 @@ async def test_house_sizes_and_rules(hass, hass_ws_client):
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]
     for nr, bad in enumerate((
-        {"op_std": {"dach": {}}}, {"looks": {"balkon": {"rail": 2}}},
+        {"op_std": {"dach": {}}}, {"signs": {"wc": [1]}}, {"sign_text": "gross"}, {"energy_price": 32.07}, {"looks": {"balkon": {"rail": 2}}},
         {"light_rules": {"flur": {"after": 0}}}, {"light_rules": {"flur": {"cond": "mond"}}},
         {"light_times": {"day": "7"}}, {"clean_plans": {"p1": {"days": [7]}}}, {"clean_plans": {"p1": {"time": ""}}},
     ), start=2):

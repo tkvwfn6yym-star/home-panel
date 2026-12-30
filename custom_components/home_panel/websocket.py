@@ -249,6 +249,8 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
+        vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
+        vol.Optional("sign_text"): vol.In(["wert", "name"]),
         vol.Optional("op_std"): {
             vol.In(["win", "french", "door", "exit"]): {
                 vol.Optional("w"): _SIZE,
@@ -267,6 +269,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("side_picture"): bool,
         vol.Optional("energy"): bool,
         vol.Optional("head_solar"): bool,
+        vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
         vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),
