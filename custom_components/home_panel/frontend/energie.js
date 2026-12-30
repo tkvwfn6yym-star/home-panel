@@ -164,12 +164,15 @@ export function makeEnergy(H) {
   function tiles(a, d) {
     const src = a._enSrc, s = d.sum, p = d.part, got = p.grid + p.solar + p.batt, price = haPrice(a), fix = a._cfg.energy_price || price;      // eigener Fixpreis, sonst der Preis aus dem Energie-Dashboard
     const box = (t, v, sub) => `<div class="et" data-key="et-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`, meter = src.imp.length === 1 ? S(a)[src.imp[0]] : null, reading = meter && val(a, src.imp[0]);
+    // Speicher: drei gleichwertige Werte. Der Ladestand gilt jetzt, bei vergangenen Zeitraeumen fehlt er deshalb
+    const soc = d.live ? now(a).soc : null, rows = [["Entladen", kwh(s.dis)], ["Geladen", kwh(s.chg)], ...(soc != null ? [["SOC", `${num(soc, 0)}\u00a0%`]] : [])];
+    const store = `<div class="et" data-key="et-Speicher"><h3>Speicher</h3><dl>${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
     const wide = ((a._w || 1280) - 414) / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
     return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
       ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [`Ø ${money(a, s.cost / s.imp)} je kWh`, `gerade ${money(a, price)} je kWh`] : price != null ? `${money(a, price)} je kWh` : "") : ""}
       ${src.sol.length ? box("Solarstrom", kwh(s.sol), [d.fc != null ? `Prognose ${kwh(d.fc)}` : "", fix > 0 ? `${money(a, saving(p, fix))} gespart` : d.fc != null ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}
       ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", [`Solar ${kwh(p.solar)}`, src.dis.length ? `Akku ${kwh(p.batt)}` : ""]) : ""}
-      ${src.dis.length ? box("Aus dem Akku", kwh(s.dis), `${kwh(s.chg)} geladen`) : ""}
+      ${src.dis.length ? store : ""}
       ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)}\u00a0${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""]) : ""}</div>`;
   }
 
@@ -298,7 +301,7 @@ export const ENERGY_CSS = `
 .energy{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;transition:opacity .2s}.energy.busy{opacity:.55}.tablet .energy{overflow-y:auto;margin:0 -12px;padding:0 12px 18px}
 .ebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.enav{display:flex;align-items:center;gap:8px}.enav b{min-width:150px;text-align:center;font-weight:650}.enav .rb:disabled{opacity:.4}
 .eseg{display:inline-flex;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:4px}.eseg button{text-align:center;min-height:40px;padding:0 16px;border-radius:20px;font-weight:600;color:var(--mut)}.eseg .on{background:var(--ink);color:var(--bg)}
-.ets{display:grid;gap:10px;flex:none}.et{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:10px 13px 11px}.et h3,.ecard h3{font-size:14px;color:var(--mut);font-weight:600;margin:0}.et b{display:block;font-size:21px;letter-spacing:-.015em;white-space:nowrap;font-weight:650;margin:1px 0;font-variant-numeric:tabular-nums}.et small span{display:block}.et small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.ets{display:grid;gap:10px;flex:none}.et{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:10px 13px 11px}.et h3,.ecard h3{font-size:14px;color:var(--mut);font-weight:600;margin:0}.et b{display:block;font-size:21px;letter-spacing:-.015em;white-space:nowrap;font-weight:650;margin:1px 0;font-variant-numeric:tabular-nums}.et small span{display:block}.et dl{margin:4px 0 0;display:grid;gap:3px;font-size:13px;line-height:1.4;letter-spacing:-.015em}.et dl div{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:3px}.et dt{color:var(--mut)}.et dd{margin:0;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}.et small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
 .ecard{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:14px 18px}.ec{display:flex;flex-direction:column;gap:10px;flex:1 0 310px}.phone .ec{flex:none}
 .emo{display:flex;align-items:center;justify-content:space-between;gap:10px}.emo .eseg{background:var(--bg2);box-shadow:none}.emo .rb{background:var(--bg2);box-shadow:none}
 .ech{display:flex;justify-content:space-between;gap:4px 18px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}.ech ul{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0;padding:0;color:var(--mut)}.ech li{display:flex;align-items:center;gap:6px}.ech li span,.ech strong{color:var(--ink);font-weight:650}.ech p{margin:0;color:var(--mut)}.ech p b{font-weight:600}

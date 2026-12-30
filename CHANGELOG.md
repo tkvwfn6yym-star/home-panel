@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.22.2 (30.12.2026)
+
+- Geändert: Die Kachel „Aus dem Akku“ heißt „Speicher“ und zeigt Entladen, Geladen und SOC (Ladestand). Der SOC ist der aktuelle Stand und entfällt bei vergangenen Zeiträumen.
+
 ## 0.22.1 (30.12.2026)
 
 - Geändert: In der Kachel „Solarstrom“ steht die Prognose über der Ersparnis.
