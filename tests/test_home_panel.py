@@ -155,7 +155,7 @@ async def test_room_shapes(hass, hass_ws_client):
     await _setup(hass)
     ws = await hass_ws_client(hass)
     good = {"looks": {"flur": {"shape": {"k": "l", "cw": 4, "cd": 5.5, "r": 2}, "walls": [{"x": 0, "y": 5, "h": "niedrig", "c": "salbei"}],
-            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur", "s": 1.4, "h": 1.9, "g": "warm"}]},
+            "ops": [{"t": "exit", "x": 3, "y": 0, "w": 2.5, "e": "binary_sensor.tuer", "b": "-", "c": "blue", "h": 2.1, "u": 0, "s": "r", "v": 1, "n": 2}], "items": [{"t": "part", "x": 2, "y": 2, "r": 1, "l": 6}, {"t": "lamp", "x": 1, "y": 1, "e": "light.flur", "s": 1.4, "h": 1.9, "g": "warm"}]},
             "wc": {"shape": None, "ops": None}}}
     await ws.send_json({"id": 1, "type": "home_panel/config/save", "config": good})
     assert (await ws.receive_json())["success"]
@@ -270,3 +270,11 @@ async def test_floor_plan_is_shared(hass, hass_ws_client, hass_storage):
     await ws.send_json_auto_id({"type": "home_panel/config/replace", "config": {}, "devices": old["devices"]})
     assert (await ws.receive_json())["success"]
     assert data["config"]["plan"] == own["plan"] and "plan" not in data["devices"]["tablet-1"]["config"]
+
+
+def test_saver_layout_class_is_unique():
+    """Die Klasse "duo" gehoert dem Bildschirmschoner; doppelt vergeben zerstoert sie sein Layout."""
+    base = Path(__file__).parents[1] / "custom_components" / DOMAIN / "frontend"
+    for file in base.glob("*.js"):
+        if file.name != "home-panel.js":
+            assert ".duo" not in file.read_text(encoding="utf-8"), file.name

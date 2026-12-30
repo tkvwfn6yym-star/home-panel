@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.12.0";
-import * as R from "./raum.js?v=0.12.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.12.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.12.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.12.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.12.0";
-import { makeDevices, deviceId } from "./geraete.js?v=0.12.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.12.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.13.0";
+import * as R from "./raum.js?v=0.13.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.13.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.13.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.13.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.13.0";
+import { makeDevices, deviceId } from "./geraete.js?v=0.13.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.13.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -37,6 +37,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
+  machines: true, badges: true,           // Haushaltsgeraete anzeigen, Schilder in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
   // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
   cam_refresh: 10, cam_battery: false,     // Kameras: neues Bild alle x Sekunden (0 = nur auf Antippen)
@@ -385,6 +386,7 @@ class HomePanelApp extends HTMLElement {
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
       ...Object.values(this._cfg.clean).flatMap((v) => Object.values(v.entities)), ...Object.values(this._cfg.clean_scripts),
       ...this._m.rooms.map((r) => r.humidity_entity_id), ...Object.keys(this._cfg.sensors),
+      ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
       ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : [])].filter(Boolean));
     if (this._floor !== HOUSE && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     const next = document.createElement("div");
@@ -440,6 +442,30 @@ class HomePanelApp extends HTMLElement {
   _tileShow(area) { return this._cfg.rooms[area]?.tile || this._cfg.tile_show; }
   _detailShow(area) { return this._cfg.rooms[area]?.detail || this._cfg.detail_show; }
 
+  /* ---------- Haushaltsgeraete ----------
+     Erkannt an einem Zustandssensor mit den Werten "run"/"running" (z. B. Home Connect).
+     Endzeit, Fortschritt und Programm kommen von den Nachbarn am selben Geraet. */
+  _machineDefs() {
+    const h = this._hass; if (this._mk?.e === h.entities && this._mk.n === Object.keys(h.states).length) return this._mk.list;
+    const list = [], S = h.states;
+    for (const id in S) {
+      const e = id.startsWith("sensor.") && h.entities[id], o = e && S[id].attributes.options;
+      if (!e?.device_id || !Array.isArray(o) || !o.some((x) => /^(run|running|in_use)$/.test(x))) continue;
+      const sib = Object.values(h.entities).filter((x) => x.device_id === e.device_id && S[x.entity_id]), key = (x) => `${x.translation_key || ""} ${x.entity_id}`, d = h.devices[e.device_id];
+      const find = (dom, re, cls) => sib.find((x) => x.entity_id.startsWith(dom + ".") && re.test(key(x)) && (!cls || S[x.entity_id].attributes.device_class === cls))?.entity_id;
+      list.push({ id, name: d?.name_by_user || d?.name || S[id].attributes.friendly_name || id, end: find("sensor", /finish|remain|end|complet|rest/i, "timestamp"), progress: find("sensor", /progress|fortschritt/i), program: find("select", /active_program|aktives/i) || find("sensor", /active_program|program(?!.*(finish|progress|end|fort))/i) });
+    }
+    this._mk = { e: h.entities, n: Object.keys(S).length, list }; return list;
+  }
+  _machine(m) {                      // Zustand in Worten; short = Schild im Raumbild
+    const S = this._hass.states, st = S[m.id]?.state, at = new Date(S[m.end]?.state || NaN), left = Math.round((at - Date.now()) / 60000), run = /^(run|running|in_use)$/.test(st), p = Number(S[m.progress]?.state);
+    const time = run && left > 0 ? (left < 60 ? `${left} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} h`) : "", done = /^(finished|end|complete|completed|finish)$/.test(st), bad = /^(error|actionrequired|action_required|failure)$/.test(st);
+    const word = run ? "Läuft" : done ? "Fertig" : { pause: "Pausiert", paused: "Pausiert", delayedstart: "Startet später", ready: "Bereit", inactive: "Aus", off: "Aus", aborting: "Wird abgebrochen", error: "Störung", actionrequired: "Braucht dich" }[st] || (DEAD.includes(st) ? "Nicht erreichbar" : this._value(m.id));
+    const prog = S[m.program], name = prog && !DEAD.includes(prog.state) ? this._value(m.program) : "";
+    return { ...m, run, done, bad, word, time, pct: run && p >= 0 ? p : null, prog: name, until: time ? HM(at) : "", on: run || done || bad || /^paused?$/.test(st), short: run ? time || "läuft" : done ? "fertig" : bad ? "prüfen" : /^paused?$/.test(st) ? "Pause" : "" };
+  }
+  _machines(area) { return this._machineDefs().filter((m) => !this._cfg.hidden_entities.includes(m.id) && (!area || this._areaOf(m.id) === area)).map((m) => this._machine(m)); }
+
   /* ---------- Personen ---------- */
   _persons() { return Object.keys(this._hass.states).filter((i) => i.startsWith("person.") && !this._cfg.hidden_persons.includes(i)); }
   _place(st) { return st === "home" ? "Zuhause" : st === "not_home" ? "Unterwegs" : DEAD.includes(st) ? "Ort unbekannt" : st; }
@@ -477,7 +503,10 @@ class HomePanelApp extends HTMLElement {
     const heat = room.loud("climate").filter((i) => !this._dead(i));
     // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
-    return { wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
+    const machines = this._cfg.machines ? this._machines(room.area_id) : [];
+    return { badges: this._cfg.badges, machines, machineOf: (i) => { const m = this._cfg.machines && this._machineDefs().find((x) => x.id === i); return m && this._machine(m); },
+      coverText: (i) => { const st = S[i || room.loud("cover").find((x) => !this._dead(x))]?.state; return st === "opening" ? "öffnet" : st === "closing" ? "schließt" : ""; },
+      wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
       canTap: (i) => (S[i] && !this._dead(i) && !this._cfg.locked_entities.includes(i) ? esc(`${S[i].attributes.friendly_name || i} ${this._isOn(i) ? "ausschalten" : "einschalten"}`) : ""), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id),
       lamp: lights.some((i) => !this._dead(i)),        // gibt es etwas zu schalten? (Schnelltaste auf der Kachel)
@@ -553,7 +582,7 @@ class HomePanelApp extends HTMLElement {
       <button class="open" data-act="room" data-id="${esc(r.area_id)}">
         ${has("camera") && cam ? cam : has("picture") ? R.roomPicture(r.area_id, this._look(r), { ...n, motion: has("motion") && n.motion, ...(has("openings") ? {} : { isOpen: () => false }) }) : ""}
         <span class="cap"><b>${esc(r.name)}</b>${clim.length ? `<span class="temp">${clim.join(" ")}</span>` : ""}</span>
-        <span class="sub">${esc(sub.join(", "))}</span>${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
+        <span class="sub">${esc(sub.join(", "))}</span>${n.machines.filter((m) => m.on).map((m) => `<span class="sub mach">${ico(m.run ? "mdi:progress-clock" : m.bad ? "mdi:alert-circle-outline" : m.done ? "mdi:check-circle-outline" : "mdi:pause-circle-outline")}<span>${esc(m.time ? `${m.name} ${m.time}` : `${m.name}: ${m.word}`)}</span></span>`).join("")}${vals.length ? `<span class="sub vals">${vals.map(esc).join(", ")}</span>` : ""}
       </button><div class="btns">
       ${has("b_light") && n.lamp ? `<button class="lamp${n.lit ? " on" : ""}" data-act="roomlight" data-id="${esc(r.area_id)}" aria-pressed="${n.lit}" aria-label="Licht ${esc(r.name)}">${ico(n.lit ? "mdi:lightbulb-on" : "mdi:lightbulb-outline")}</button>` : ""}
       ${has("b_clean") && bot && !this._dead(bot) ? `<button class="lamp${n.robot ? " run" : ""}" data-act="quick" data-id="${esc(r.area_id)}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `${esc(r.name)} saugen`}">${ico("mdi:robot-vacuum")}</button>` : ""}
@@ -751,7 +780,9 @@ class HomePanelApp extends HTMLElement {
     const S = this._hass.states, info = this._info(r), secs = [], bot = this._botFor(r.area_id);
     const clean = bot ? `<section data-key="k-clean"><h3>Reinigung</h3>${this._cleanBox(bot, r.area_id)}</section>` : "";
     for (const k of this._detailShow(r.area_id)) {
-      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`); continue; }
+      if (k === "picture") { secs.push(`<div class="hero${info.lit ? " lit" : ""}" data-key="k-pic">${R.roomPicture(r.area_id + "_gross", this._look(r), info, { tap: true })}</div>`);
+        if (info.machines.length) secs.push(`<section data-key="k-mach"><h3>Haushaltsgeräte</h3><ul class="rows">${info.machines.map((m) => `<li class="row mr${m.run ? " on" : ""}" data-key="ma-${esc(m.id)}"><button class="who" data-act="more" data-e="${esc(m.id)}"><span class="ic">${ico(R.MACHINES.dish.test(m.name) ? "mdi:dishwasher" : R.MACHINES.stove.test(m.name) ? "mdi:stove" : "mdi:washing-machine")}</span><span class="tx"><b>${esc(m.name)}</b><small>${esc([m.time ? `${m.word}, noch ${m.time}` : m.word, m.until && `fertig um ${m.until}`, m.prog].filter(Boolean).join(", "))}</small></span></button>${m.pct != null ? `<div class="mbar" role="img" aria-label="${Math.round(m.pct)} Prozent"><i style="width:${Math.min(100, m.pct)}%"></i></div>` : ""}</li>`).join("")}</ul></section>`);
+        continue; }
       if (k === "clean") { secs.push(clean); continue; }
       let ids = k === "sensor" ? Object.keys(this._cfg.sensors).filter((i) => S[i] && this._areaOf(i) === r.area_id) : r.of(k);
       // Lautsprecher nur zeigen, wenn etwas laeuft (vermeidet doppelte Eintraege
@@ -1002,7 +1033,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.slat{fill:none;stroke:#0000002b;stroke-width:.7}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
@@ -1040,10 +1071,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 /* Bildschirmschoner */
 #saver{display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;overflow:hidden;font:20px/1.35 Inter,Roboto,system-ui,-apple-system,sans-serif}#saver.on{display:block}
 .sv{height:100%;color:#fffdf6;cursor:none;--s:#fffdf6b8;--mdc-icon-size:56px;--ha-icon-size:56px}.sv.light{color:#14201c;--s:#14201cb0}.mv{height:100%;display:grid;align-items:center;justify-items:center;padding:5vh 6vw;transition:transform 3s}
-.sv.duo .mv{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6vw;justify-items:start}.clock{display:block;font-size:min(23vw,42vh);line-height:.9;font-weight:650;letter-spacing:-.055em;margin-left:-.045em;font-variant-numeric:tabular-nums;color:inherit}.sv.duo .clock{font-size:min(17.5vw,34vh)}
+.sv.duo .mv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:5vw;justify-items:start}.sv.duo .info{align-self:end}.clock{display:block;font-size:min(23vw,42vh);line-height:.9;font-weight:650;letter-spacing:-.055em;margin-left:-.045em;font-variant-numeric:tabular-nums;color:inherit}.sv.duo .clock{font-size:min(17.5vw,34vh)}
 .date{font-size:clamp(24px,3vw,42px);font-weight:550;margin-top:3vh}.wx{display:flex;align-items:center;gap:16px;margin-top:3vh;font-size:20px;line-height:1.3}.wx ha-icon{width:56px;height:56px}.wx b{font-size:clamp(32px,4vw,54px);font-weight:600;font-variant-numeric:tabular-nums}.wx span,#saver section p{color:var(--s)}
 .info{display:grid;gap:5vh;width:100%}#saver h2{font-size:clamp(22px,2.1vw,30px);font-weight:650;margin-bottom:1.2vh}#saver li{display:flex;gap:16px;padding:5px 0}#saver li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#saver li time{flex:0 0 5.4em;font-weight:500;color:var(--s);font-variant-numeric:tabular-nums}#saver .day{font-size:17px;font-weight:600;padding-top:10px}#saver .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
-@media(orientation:portrait){.sv.duo .mv{grid-template-columns:minmax(0,1fr);align-content:center}.sv.duo .clock{font-size:min(28vw,24vh)}}
+@media(orientation:portrait){.sv.duo .mv{grid-template-columns:minmax(0,1fr);align-content:space-evenly}.sv.duo .clock{font-size:min(28vw,24vh)}}
 /* iPhone */
 .phone{display:flex;flex-direction:column}.phone main{flex:1;min-height:0;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 24px}.phone h1{font-size:30px}.phone .ti p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phone .chips{flex-basis:100%}.phone .head{margin-bottom:16px}
 .phone .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phone .tile .open{padding:8px 12px 12px}.phone .tile svg{flex:none;height:112px;margin-top:22px}.phone .tile .temp{position:absolute;top:18px;left:16px;font-size:18px}.fl{font-size:20px;margin:22px 0 10px;letter-spacing:-.01em}

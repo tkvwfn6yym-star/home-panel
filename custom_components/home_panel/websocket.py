@@ -65,6 +65,9 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                     vol.Optional("e"): vol.All(str, vol.Length(max=255)),
                     vol.Optional("b"): vol.All(str, vol.Length(max=255)),
                     vol.Optional("c"): _NAME,           # Farbe von Tuerblatt oder Rahmen
+                    vol.Optional("s"): vol.In(["l", "r"]),   # Anschlag links oder rechts
+                    vol.Optional("v"): vol.In([0, 1]),       # 1 = oeffnet nach aussen
+                    vol.Optional("n"): vol.All(int, vol.Range(min=1, max=4)),   # Fluegel
                     vol.Optional("to"): vol.All(str, vol.Length(max=255)),   # Raum hinter der Tuer
                     vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0.1, max=2.5)),  # Hoehe in m
                     vol.Optional("u"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2.5)),    # Unterkante in m
@@ -159,6 +162,8 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_room"): _WALL,
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
+        vol.Optional("machines"): bool,
+        vol.Optional("badges"): bool,
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
         vol.Optional("clean_motion"): vol.In(["aus", "raum", "etage"]),

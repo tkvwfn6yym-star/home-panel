@@ -56,6 +56,7 @@ export function makeEditor(H, UI) {
       extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
+      if (R.MACHINES[it.t]) extra += select("Zeigt den Status von", "Läuft das Gerät, steht die Restzeit im Bild", "im-" + id, [["", "Automatisch"], ["-", "Keinem Gerät"], ...a._machines().map((m) => [m.id, m.name])], it.e || "", `data-act="ilight" data-id="${e}"`);
       if (R.hangs(it.t)) extra += measure(e, "h", "Höhe über dem Boden", "Bezogen auf 2,5 m Raumhöhe", R.hangHeight(it), .3, 2.5, "ehang", "ehangm");
       if (lamp) extra += swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`);
       if (lamp) extra += select("Leuchtet mit", "Welche Lampe sie im Bild einschaltet", "il-" + id, [["", "Licht im Raum"], ...a._m.rooms.flatMap((q) => q.of("light").map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
@@ -68,6 +69,11 @@ export function makeEditor(H, UI) {
         (["door", "exit", "gap"].includes(op.t) ? select("Führt nach", "Der Raum hinter der Tür", "od-" + id, [["", "Keine Angabe"], ...near(a, r).map((q) => [q.area_id, q.name])], op.to || "", `data-act="oset" data-id="${e}" data-k="to"`) : "") +
         (op.t === "gap" || op.t === "rad" ? "" : select("Sensor", "Zeigt offen und geschlossen", "oe-" + id, C, op.e || "", `data-act="oset" data-id="${e}" data-k="e"`)) +
         (glass ? select("Rollladen", "", "ob-" + id, [["", "Aus diesem Raum"], ["-", "Keiner"], ...Object.keys(a._hass.states).filter((i) => i.startsWith("cover.")).map((i) => [i, a._hass.states[i].attributes.friendly_name || i])], op.b || "", `data-act="oset" data-id="${e}" data-k="b"`) : "") +
+        (["door", "exit", "french"].includes(op.t) ? (() => { const sw = R.swingOf(op, l, R.placeOp(op, l).q);
+          return pick("Anschlag", "Wo die Bänder sitzen, so wie du die Tür im Bild siehst", "os-" + id, [["l", "Links"], ["r", "Rechts"]], sw.side, `data-act="oset" data-id="${e}" data-k="s"`) +
+            pick("Öffnet", "Solange die Tür ausgewählt ist, zeigt das Bild sie offen", "ov-" + id, [["0", "In den Raum"], ["1", "Nach außen"]], sw.out ? "1" : "0", `data-act="oset" data-id="${e}" data-k="v"`); })() : "") +
+        (glass ? pick("Flügel", "", "on-" + id, [1, 2, 3, 4].map((x) => [x, String(x)]), R.panesOf(op, m.w / R.UNIT), `data-act="oset" data-id="${e}" data-k="n"`) : "") +
+        `<div class="sr">${text("Ausrichten", "An der Wand, links und rechts wie im Bild")}<div class="seg">${[["l", "mdi:format-horizontal-align-left", "Links"], ["m", "mdi:format-horizontal-align-center", "Mittig"], ["r", "mdi:format-horizontal-align-right", "Rechts"], ["v", "mdi:distribute-horizontal-center", "Alle Öffnungen dieser Wand gleichmäßig verteilen"]].map(([v, i, n]) => `<button class="opt" data-act="oalign" data-id="${e}" data-v="${v}" aria-label="${n}" title="${n}">${ico(i)}</button>`).join("")}</div></div>` +
         measure(e, "w", "Breite", "", m.w, .3, m.maxW) + measure(e, "h", "Höhe", "", m.h, .3, R.ROOM_H - m.u) + (op.t === "win" || op.t === "rad" ? measure(e, "u", op.t === "rad" ? "Abstand zum Boden" : "Brüstungshöhe", "Vom Boden bis zur Unterkante", m.u, 0, R.ROOM_H - .3) : "") +
         measure(e, "p", "Abstand zur Ecke", "Von der hinteren Ecke gemessen", m.p, 0, m.maxP);
     } else if (wall) {
@@ -133,7 +139,7 @@ export function makeEditor(H, UI) {
   /* ---- Tasten ---- */
   function click(a, act, d) {
     const { id, k, v } = d;
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto)|w(set|reset)|shape|sturn|scut|preset|hfloor|mreset|wallh|ehang)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|hfloor|mreset|wallh|ehang)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
@@ -163,6 +169,14 @@ export function makeEditor(H, UI) {
       }
       case "odel": a._sel = null; put({ rad: 1, ops: ops().filter((_, i) => i !== on) }); break;
       case "osize": { const o = ops()[on]; if (o) sizeOp(a, id, k, opMeters(o, l)[k] + Number(v)); break; }
+      case "oalign": {
+        const list = ops(), me = list[on]; if (!me) break; const q = R.placeOp(me, l).q, left = (v === "l") === (q.ax === "x");      // links im Bild ist je nach Wand Anfang oder Ende
+        if (v === "v") {
+          const row = list.map((o, i) => ({ i, p: R.placeOp(o, l) })).filter((x) => x.p.q === q && list[x.i].t !== "rad").sort((x, y) => x.p.t - y.p.t), gap = (q.b - q.a - row.reduce((n, x) => n + x.p.w, 0)) / (row.length + 1); let t = q.a;
+          for (const x of row) { t += gap; Object.assign(list[x.i], R.wallPoint(q, t + x.p.w / 2)); t += x.p.w; }
+        } else Object.assign(me, R.wallPoint(q, v === "m" ? (q.a + q.b) / 2 : left ? q.b - me.w / 2 - .1 : q.a + me.w / 2 + .1));
+        put({ rad: 1, ops: list }); break;
+      }
       case "oauto": a._sel = null; put({ ops: null, rad: 0 }); break;
       case "wset": case "wreset": {
         if (!wq) break; const st = R.wallStyle(l, wq), rest = (l.walls || []).filter((w) => w !== st.own);
@@ -213,7 +227,7 @@ export function makeEditor(H, UI) {
     }
     if (act === "oset") {
       const l = look(a, d.id), on = selected(a, "op");
-      const list = opsNow(a, d.id, l).map((o, i) => { const p = R.placeOp(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n; if (value) n[d.k] = value; else delete n[d.k]; if (d.k === "to" && value && !n.e) { const s = doorOf(a, roomBy(a, value)); if (s) n.e = s; } if (d.k === "t") { n.w = R.OPS[value][1]; delete n.c; delete n.h; delete n.u; if (value === "rad") { delete n.e; delete n.to; } } return n; });
+      const list = opsNow(a, d.id, l).map((o, i) => { const p = R.placeOp(o, l), n = { ...o, ...R.wallPoint(p.q, p.t), w: p.w }; if (i !== on) return n; if (value) n[d.k] = value; else delete n[d.k]; if ("nv".includes(d.k)) n[d.k] = Number(value); if (d.k === "to" && value && !n.e) { const s = doorOf(a, roomBy(a, value)); if (s) n.e = s; } if (d.k === "t") { n.w = R.OPS[value][1]; delete n.c; delete n.h; delete n.u; delete n.n; delete n.s; delete n.v; if (value === "rad") { delete n.e; delete n.to; } } return n; });
       a._save(withLook(a, d.id, { rad: 1, ops: list })); return true;
     }
     if (act === "wcol") {
@@ -297,7 +311,7 @@ export function makeEditor(H, UI) {
     const c = a._cfg, vis = a._m.visible.filter((r) => look(a, r.area_id).wall !== "keine"), r = vis.find((q) => c.looks[q.area_id]?.items) || vis[0], f = houseFloors(a)[0];
     const row = (k, n, sub) => measure("", k, n, sub, c[k], .5, 3, "wallh", "wallm");
     const quiet = (q) => ({ ...a._info(q), motion: null, robot: false });
-    return `<div class="duo"><figure>${r ? R.roomPicture("wandprobe", look(a, r.area_id), quiet(r)) : ""}<figcaption>${esc(r?.name || "")}</figcaption></figure><figure>${f ? R.floorPicture(f.rooms.map((q) => ({ id: q.area_id, name: "", note: "", look: look(a, q.area_id), info: quiet(q) })), layout(a, f.floor_id), {}, esc).svg.replace(/data-act="room"|role="button"|tabindex="0"/g, "") : ""}<figcaption>${esc(f?.name || "")}</figcaption></figure></div>` +
+    return `<div class="wdemo"><figure>${r ? R.roomPicture("wandprobe", look(a, r.area_id), quiet(r)) : ""}<figcaption>${esc(r?.name || "")}</figcaption></figure><figure>${f ? R.floorPicture(f.rooms.map((q) => ({ id: q.area_id, name: "", note: "", look: look(a, q.area_id), info: quiet(q) })), layout(a, f.floor_id), {}, esc).svg.replace(/data-act="room"|role="button"|tabindex="0"/g, "") : ""}<figcaption>${esc(f?.name || "")}</figcaption></figure></div>` +
       row("wall_room", "Raumbilder", "Kacheln und geöffneter Raum") + row("wall_house", "Haus und Grundriss", "Niedrige Wände zeigen mehr vom Raum dahinter");
   }
   return { wallPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
@@ -309,7 +323,7 @@ export const EDITOR_CSS = `
 .more{border-top:1px solid var(--line)}.cats.in{padding:0}.cats.wrap2{flex-wrap:wrap;overflow:visible}.cats .opt{display:inline-flex;align-items:center;gap:6px}.chip.soft{background:var(--bg2);box-shadow:none}.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;padding:14px}.forms button{display:grid;justify-items:center;gap:6px;padding:10px 6px;border-radius:16px;font-size:14px;font-weight:600;color:var(--ink)}.forms svg{height:40px;color:var(--mut)}.forms .on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}.forms .on svg{color:var(--acc)}
 .picked{stroke:var(--acc);stroke-width:2.4;stroke-linejoin:round;fill-opacity:0}.picked.bad{stroke:#c23b22}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:69px}.tools b{margin-inline-end:6px}.tools .hint{margin:0}.tools .chip{background:var(--bg2);box-shadow:none}.cols{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;padding:4px 2px}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;scrollbar-width:none}.cats .opt{flex:none}.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:8px 16px 16px}.picks button{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:16px;background:var(--bg);text-align:center;font-size:14px;font-weight:600;line-height:1.2;grid-template-rows:56px auto;hyphens:auto;overflow-wrap:break-word}.picks span{max-width:100%}.spage>.warn{margin:-8px 6px 18px}.picks svg{height:56px}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg2)}.duo figure{margin:0;display:grid;grid-template-rows:200px auto;justify-items:center;gap:6px;min-width:0}.duo svg{width:100%;height:200px;pointer-events:none}.duo figcaption{font-size:14px;color:var(--mut)}.phone .duo figure{grid-template-rows:130px auto}.phone .duo svg{height:130px}
+.wdemo{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg2)}.wdemo figure{margin:0;display:grid;grid-template-rows:200px auto;justify-items:center;gap:6px;min-width:0}.wdemo svg{width:100%;height:200px;pointer-events:none}.wdemo figcaption{font-size:14px;color:var(--mut)}.phone .wdemo figure{grid-template-rows:130px auto}.phone .wdemo svg{height:130px}
 .house{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}.house.flat{flex-direction:row}.hf{flex:1 1 0;min-height:0;min-width:0;position:relative;display:flex}.hf>button{position:absolute;left:4px;top:4px;z-index:1}.hf svg{height:100%;width:100%}.hr{cursor:pointer;outline:none}.hr:focus-visible .plank{stroke:var(--acc);stroke-width:2}
 .lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.nt{font-weight:600;font-size:.88em;fill:var(--mut)}.nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{position:static;margin-bottom:4px}.phone .stage svg{height:auto;max-height:46vh}
 .tiny{gap:10px!important}.phone .tiny .btns{display:flex;left:6px;right:6px;top:6px;justify-content:center}.phone .tiny .lamp{width:42px;height:42px}.phone .tiny .open{padding:52px 9px 10px}.phone .tiny .cap{display:block}.phone .tiny .cap b{display:block;font-size:14px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .temp{position:static}.phone .tiny .tile svg{height:84px;min-height:0;margin-top:4px}.tablet .tiny .cap{display:block}.tablet .tiny .cap b{display:block;font-size:15px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .sub{font-size:13px}.phone .hf svg{height:auto}

@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -35,7 +35,7 @@ LEVEL = 1                             # 1 = Kamera
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "area_order", "hidden_areas", "hidden_entities",
+    "columns", "columns_phone", "machines", "badges", "area_order", "hidden_areas", "hidden_entities",
     "locked_entities", "quiet_entities", "rooms", "sensors",
     "calendars", "todo_lists", "cam_refresh", "cam_battery",
 })
@@ -83,6 +83,8 @@ DEFAULT_CONFIG = {
     "columns_phone": 2,               # Raeume pro Zeile (iPhone)
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
+    "machines": True,                 # Haushaltsgeraete mit Restzeit anzeigen
+    "badges": True,                   # Schilder im Raumbild: Rollladen, Restzeit
     "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder
     "wall_house": 1.4,                # Wandhoehe in Metern: Haus und Grundriss
     "wall_fit": True,                 # Waende kleiner Raeume im Bild etwas niedriger

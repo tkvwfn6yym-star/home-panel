@@ -1,5 +1,15 @@
 # Verlaufsprotokoll
 
+## 0.13.0 (30.12.2026)
+
+- Neu: Haushaltsgeräte (z. B. Waschtrockner und Geschirrspüler über Home Connect) mit Zustand, Restzeit, Endzeit, Programm und Fortschritt auf Kachel, im Raumbild und in der Raumansicht.
+- Neu: Rollläden mit Kasten, Lamellen und Schild (zu, offen, Prozent, öffnet, schließt), auch an den vorderen Wänden gut sichtbar.
+- Neu: Öffnungsrichtung der Türen einstellbar (Anschlag links oder rechts, in den Raum oder nach außen). Zimmertüren im Flur öffnen von allein in das Zimmer. Geschlossene Türen haben eine Klinke.
+- Neu: Fenster mit 1 bis 4 Flügeln, Ausrichten links, mittig, rechts oder gleichmäßig verteilt. Fenster an offenen Seiten haben eine Brüstung und hängen nicht mehr in der Luft.
+- Neu: Möbel „Hochbett mit Regal“ und „Geschirrspüler“.
+- Geändert: Vorgabe für Fenster: Brüstung 0,9 m und Höhe 1,3 m (vorher 1,2 m und 1,1 m).
+- Behoben: Im Bildschirmschoner lagen Listen und Termine über der Uhrzeit (Fehler aus 0.12.0). Sie stehen jetzt unten rechts.
+
 ## 0.12.0 (30.12.2026)
 
 - Neu: Wandhöhe einstellbar, getrennt für Raumbilder und Haus, mit Vorschau (Haus und Grundriss > Wandhöhe). Vorgabe Raumbilder 2,0 m (vorher 2,5 m), Haus 1,4 m (vorher 1,1 m).
