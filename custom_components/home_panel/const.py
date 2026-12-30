@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.22.0"
+VERSION = "0.22.1"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js

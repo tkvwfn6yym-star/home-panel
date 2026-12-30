@@ -167,7 +167,7 @@ export function makeEnergy(H) {
     const wide = ((a._w || 1280) - 414) / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
     return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
       ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [`Ø ${money(a, s.cost / s.imp)} je kWh`, `gerade ${money(a, price)} je kWh`] : price != null ? `${money(a, price)} je kWh` : "") : ""}
-      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [fix > 0 ? `${money(a, saving(p, fix))} gespart` : "", d.fc != null ? `Prognose ${kwh(d.fc)}` : fix > 0 ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}
+      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [d.fc != null ? `Prognose ${kwh(d.fc)}` : "", fix > 0 ? `${money(a, saving(p, fix))} gespart` : d.fc != null ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}
       ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", [`Solar ${kwh(p.solar)}`, src.dis.length ? `Akku ${kwh(p.batt)}` : ""]) : ""}
       ${src.dis.length ? box("Aus dem Akku", kwh(s.dis), `${kwh(s.chg)} geladen`) : ""}
       ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)}\u00a0${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""]) : ""}</div>`;

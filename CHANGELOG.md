@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.22.1 (30.12.2026)
+
+- Geändert: In der Kachel „Solarstrom“ steht die Prognose über der Ersparnis.
+
 ## 0.22.0 (30.12.2026)
 
 - Neu: Eigenes Fenster für Lampen (Helligkeit, Lichtfarbe, Farben) und Steckdosen (Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden). Es öffnet sich beim Antippen des Namens, „Mehr in Home Assistant“ führt zum bisherigen Dialog.
