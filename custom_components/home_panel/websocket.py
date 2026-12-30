@@ -275,6 +275,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_color"): vol.In(["", "creme", "weiss", "grau", "salbei", "himmel", "rose", "ocker"]),
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
+        vol.Optional("presence"): vol.In(["schild", "figur"]),
         vol.Optional("sign_text"): vol.In(["wert", "name", "keine"]),
         vol.Optional("op_std"): {
             vol.In(["win", "french", "door", "exit"]): {

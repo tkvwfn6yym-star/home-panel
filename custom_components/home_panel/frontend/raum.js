@@ -694,7 +694,7 @@ function roomParts(l, info, o) {
     if (!low) ground += shine;          // im Haus zeichnet floorPicture den Schein ueber alle Boeden
   }
   // Person, wenn Bewegung oder Praesenz erkannt ist; beim Einrichten immer, damit man sie verschieben kann
-  if (!out || info.motion) if (info.motion || (o.edit && info.motion != null)) {
+  if (!o.noman && (!out || info.motion)) if (info.motion || (o.edit && info.motion != null)) {
     const [mx, my] = manSpot(l, H, low), [px, py] = P(mx, my).map((n) => +n.toFixed(1));
     const man = `<ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" style="fill:#0003"/><path d="M${px - 7} ${py}v-17a7 7 0 0 1 14 0v17a7 3.4 0 0 1 -14 0z" style="fill:var(--acc)"/><circle cx="${px}" cy="${py - 30}" r="6.5" style="fill:var(--acc)"/>`;
     part(mx - .6, my - .6, 1.2, 1.2, o.edit ? `<g class="mv" data-drag="man" data-id="0">${man}<ellipse cx="${px}" cy="${py}" rx="11" ry="6" fill="transparent"${o.sel === "man0" ? ' class="picked"' : ""}/></g>` : `<g class="man">${man}</g>`);
@@ -799,7 +799,9 @@ export const overlaps = (a, b) => {     // beruecksichtigt Ausschnitte: Raeume d
  * o: { edit, sel, box, fit } - fit = Platz in Bildpunkten [b, h] fuer lesbare Namen; box haelt den Bildausschnitt waehrend des Ziehens fest */
 /* Namensschilder im Haus. Jedes Schild sucht sich einen Platz im eigenen Raum: auf freiem Boden,
  * nahe der Mitte, nicht ueber Moebeln, nicht vor der Wand eines Nachbarraums, nicht uebereinander.
- * Brennt Licht, ist das Schild warm hinterlegt und traegt eine Lampe. */
+ * Brennt Licht, ist das Schild warm hinterlegt und traegt eine Lampe. Ist jemand im Raum, traegt es eine Person
+ * (o.man = stattdessen die Figur im Raum). Ohne Beschriftung (o.plain) bleibt davon nur ein kleiner runder Knopf. */
+const WHO = "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4z";
 const BULB = "M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9z";
 const SIGNS = new Map(); let pen;
 function textWidth(t, px, weight) {
@@ -809,20 +811,23 @@ function textWidth(t, px, weight) {
 }
 function signs(at, px, o, P, esc) {
   const L = at.map((r) => {
-    const note = String(r.note || ""), lit = !!r.info.lit && !o.edit, icon = lit ? px * 1.25 : 0, wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0;
+    const note = String(r.note || ""), lit = !!r.info.lit && !o.edit, who = !!r.info.motion && !o.edit && !o.man, icon = (lit ? px * 1.25 : 0) + (who ? px * 1.3 : 0), most = o.edit ? 0 : (r.info.lamp || lit ? px * 1.25 : 0) + (r.info.motion != null && !o.man ? px * 1.3 : 0), wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0;
     // Der Wert steht hinter dem Namen oder darunter. In schmalen Raeumen gewinnt die schmalere Form
-    const shape = (below) => { const top = icon + wn + (note && !below ? px * .4 + wt : 0); return { below, top, w: Math.max(top, below ? wt : 0) + px * 1.1, h: px * (below ? 2.65 : 1.65) }; };
-    return { r, note, lit, icon, wn, wt, forms: !note ? [shape(false)] : note.length > 6 ? [shape(true)] : [shape(false), shape(true)] };
+    const shape = (below, pic = icon) => { const top = pic + wn + (note && !below ? px * .4 + wt : 0); return { below, top, w: Math.max(top, below ? wt : 0) + px * 1.1, h: px * (below ? 2.65 : 1.65) }; };
+    const kinds = !note ? [false] : note.length > 6 ? [true] : [false, true];
+    return { r, note, lit, who, icon, wn, wt, forms: kinds.map((k) => shape(k)), room: kinds.map((k) => shape(k, most)) };      // room: Platzbedarf mit allen Symbolen
   });
   // Lage merken: sie haengt von Einrichtung, Grundriss und Schildgroesse ab, nicht von Licht oder Bewegung
-  const key = JSON.stringify([px, !!o.edit, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse, r.sign]), L.map((q) => q.forms.map((f) => [f.below, Math.round((f.w - q.icon) / px * 2)]))]);
-  let spots = SIGNS.get(key); if (!spots) { spots = o.edit ? new Map(L.map((q) => { const B = geometry(q.r.look).big; return [q.r.id, { at: P(q.r.x + B.x + B.w / 2, q.r.y + B.y + B.d / 2), n: 0 }]; })) : placeSigns(L, px, P); if (SIGNS.size > 60) SIGNS.clear(); SIGNS.set(key, spots); }
+  const key = JSON.stringify([px, !!o.edit, !!o.man, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse, r.sign]), L.map((q) => q.forms.map((f) => [f.below, Math.round(q.room[0].w / px * 2)]))]);
+  let spots = SIGNS.get(key); if (!spots) { spots = o.edit ? new Map(L.map((q) => { const B = geometry(q.r.look).big; return [q.r.id, { at: P(q.r.x + B.x + B.w / 2, q.r.y + B.y + B.d / 2), n: 0 }]; })) : placeSigns(L.map((q) => ({ ...q, forms: q.room })), px, P, o.man); if (SIGNS.size > 60) SIGNS.clear(); SIGNS.set(key, spots); }
+  if (o.plain) return L.filter((q) => q.who).map((q) => { const [cx, cy] = spots.get(q.r.id).at, f = (n) => n.toFixed(1), d = px * 1.05;
+    return `<g class="sgn${q.lit ? " lit" : ""}"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(d)}"/><path class="who" transform="translate(${f(cx - px * .68)} ${f(cy - px * .7)}) scale(${(px * 1.36 / 24).toFixed(3)})" d="${WHO}"/></g>`; }).join("");
   return L.map((q0) => {
     const spot = spots.get(q0.r.id), q = { ...q0, ...(q0.forms[spot.n] || q0.forms[0]) }, [cx, cy] = spot.at, [fx, fy] = unproject(cx, cy), x0 = cx - q.top / 2, y1 = cy + (q.below ? -px * .18 : px * .35), f = (n) => n.toFixed(1);
-    return `<g class="sgn${q.lit ? " lit" : ""}${o.names ? ` mv${o.sel === "sign:" + q.r.id ? " pickd" : ""}" data-drag="sign" data-id="${esc(q.r.id)}" data-x="${(fx - q.r.x).toFixed(3)}" data-y="${(fy - q.r.y).toFixed(3)}` : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
+    return `<g class="sgn${q.lit ? " lit" : ""}${o.names ? ` mv${o.sel === "sign:" + q.r.id ? " pickd" : ""}" data-drag="sign" data-id="${esc(q.r.id)}" data-x="${(fx - q.r.x).toFixed(3)}" data-y="${(fy - q.r.y).toFixed(3)}` : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}${q.who ? `<path class="who" transform="translate(${f(x0 + (q.lit ? px * 1.13 : -px * .12))} ${f(y1 - px * .97)}) scale(${(px * 1.22 / 24).toFixed(3)})" d="${WHO}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
   }).join("");
 }
-function placeSigns(L, px, P) {
+function placeSigns(L, px, P, figure) {
   const rooms = L.map(({ r }) => ({ r, G: geometry(r.look), H: wallUnits(r.look, r.info, true) })), done = [], spots = new Map();
   // Bildflaechen aller Moebel; flache Teppiche stoeren nicht
   const things = rooms.flatMap(({ r, H }) => r.look.items.flatMap((it) => itemBoxes(clampItem(it, r.look), H, true)).filter((b) => b.z + b.h > .15).map((b) => {
@@ -851,7 +856,8 @@ function placeSigns(L, px, P) {
         if (s >= low) continue;
         const pad = px * .15, wide = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
         for (const t of things) s += area(box, t) / full * 10;
-        s += area(box, man) / full * 26; for (const t of done) s += area(wide, t) / full * 120;
+        if (figure) s += area(box, man) / full * 26;
+        for (const t of done) s += area(wide, t) / full * 120;
         if (s < low) { low = s; best = [[cx, cy], n]; }
       } });
     put(q, ...best);
@@ -864,7 +870,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const roof = o.roof || [], b = o.box || [...at, ...roof].reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
   const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, top = (b[0] + b[1]) * .5 * S, low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && overlaps(q, r))).map((r) => r.id) : []);
-  const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
+  const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : "", r.info.motion ? "Belegt" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
   const near = (r) => at.filter((q) => q !== r && q.look.wall !== "keine").flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
   // Raeume, die ohne Wand ineinander uebergehen: dort endet ein Lichtschein nicht an der Raumgrenze
   const outside = (r) => r.look.wall === "keine", gate = (p, q) => geometry(p.look).walls.some((w) => w.back && wallStyle(p.look, w).h === "keine" && geometry(q.look).rects.some((k) => {
@@ -872,7 +878,7 @@ export function floorPicture(rooms, pos, o, esc) {
     return Math.abs(c - e) < .1 && Math.min(b, hi) - Math.max(a, lo) > 1; }));
   const spill = (r) => { const seen = new Set([r]), todo = [r]; while (todo.length) { const p = todo.pop(); for (const q of at) if (!seen.has(q) && !outside(p) && !outside(q) && (gate(p, q) || gate(q, p))) { seen.add(q); todo.push(q); } }
     seen.delete(r); return [...seen].flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d }))); };
-  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, near: near(r), open: spill(r), bare: !!o.roof }) }));
+  const built = at.map((r) => ({ r, ...roomParts(r.look, r.info, { ox: r.x, oy: r.y, low: true, noman: !o.man, near: near(r), open: spill(r), bare: !!o.roof }) }));
   // Flachdach: Platte mit umlaufender Kante; innen liegende Kanten verschwinden unter den Nachbarflaechen
   const slab = [...roof].sort((p, q) => p.x + p.y - q.x - q.y), face = (r, z) => [P(r.x, r.y, z), P(r.x + r.w, r.y, z), P(r.x + r.w, r.y + r.d, z), P(r.x, r.y + r.d, z)];
   const cover = slab.map((r) => poly([P(r.x, r.y + r.d), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x, r.y + r.d, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], "var(--wl-grau)") + poly([P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x + r.w, r.y + r.d, -1.2), P(r.x + r.w, r.y, -1.2)], SHADE)).join("") +
@@ -882,6 +888,6 @@ export function floorPicture(rooms, pos, o, esc) {
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
   const size = Math.max(6, Math.min(19, 13 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
-  const names = o.plain ? "" : signs(at, Number(size), o, P, esc);
+  const names = signs(at, Number(size), o, P, esc);
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }

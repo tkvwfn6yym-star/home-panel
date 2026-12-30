@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.27.0 (30.12.2026)
+
+- Haus: Ist jemand in einem Raum, steht jetzt eine kleine Person im Namensschild, neben der Lampe. Die Figur im Raum entfällt, damit überlagert sich nichts mehr. Ohne Beschriftung erscheint nur ein kleines rundes Schild. Zurück zur Figur: Einstellungen > Grundriss und Einrichtung > „Im Haus“ > „Anwesenheit“.
+
 ## 0.26.1 (30.12.2026)
 
 - Einstellungen > Automationen: „Rollläden“ heißt jetzt „Beschattung“.

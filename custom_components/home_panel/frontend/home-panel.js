@@ -9,20 +9,20 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.26.1";
-import * as R from "./raum.js?v=0.26.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.26.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.26.1";
-import { makeAutomations } from "./automationen.js?v=0.26.1";
-import { makeBattery } from "./akku.js?v=0.26.1";
-import { makeRules } from "./regeln.js?v=0.26.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.26.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.26.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.26.1";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.26.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.26.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.26.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.26.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.27.0";
+import * as R from "./raum.js?v=0.27.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.27.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.27.0";
+import { makeAutomations } from "./automationen.js?v=0.27.0";
+import { makeBattery } from "./akku.js?v=0.27.0";
+import { makeRules } from "./regeln.js?v=0.27.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.27.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.27.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.27.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.27.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.27.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.27.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.27.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -47,7 +47,8 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   guests: {},                            // Geraete aus anderen Raeumen: { Raum: [Geraete] }, der eigene Raum bleibt
   floor_all: "",                         // Boden fuer alle Raeume ohne eigenen, leer = je nach Raumart
   wall_color: "",                        // Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
-  signs: {}, sign_text: "wert",           // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
+  signs: {}, sign_text: "wert", // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
+  presence: "schild",                     // Anwesenheit im Haus: schild (Symbol im Schild) | figur (steht im Raum)
   op_std: {},                             // Standardmasse fuer Fenster und Tueren
   hidden_kinds: [],                       // ganze Geraetearten, die nirgends erscheinen
   shades: {}, shade_defaults: {}, shades_state: {},      // Automationen: Regeln, Vorgaben und Stand aus Home Assistant
@@ -585,7 +586,7 @@ class HomePanelApp extends HTMLElement {
         return this._sign(r, info, open);
       });
       const chip = plain ? "" : f.roof ? `<span class="chip lvl2">${esc(f.name)}</span>` : `<button class="chip" data-act="floor" data-id="${esc(f.floor_id)}">${esc(f.name)}${ico("mdi:chevron-right")}</button>`;
-      return `<section class="hf" data-key="hf-${esc(f.floor_id)}"${f.roof ? ' style="flex-grow:.62"' : ""}>${chip}${R.floorPicture(rooms, SETTINGS.editor.layout(this, f.floor_id), { plain, sel: this._view?.type === "room" ? this._view.id : null, fit: size(f), ...(f.roof ? { roof: SETTINGS.editor.roofOf(this) } : {}) }, esc).svg}</section>`;
+      return `<section class="hf" data-key="hf-${esc(f.floor_id)}"${f.roof ? ' style="flex-grow:.62"' : ""}>${chip}${R.floorPicture(rooms, SETTINGS.editor.layout(this, f.floor_id), { plain, man: this._cfg.presence === "figur", sel: this._view?.type === "room" ? this._view.id : null, fit: size(f), ...(f.roof ? { roof: SETTINGS.editor.roofOf(this) } : {}) }, esc).svg}</section>`;
     }).join("")}</div>`;
   }
 
