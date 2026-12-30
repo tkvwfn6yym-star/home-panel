@@ -460,7 +460,7 @@ function roomParts(l, info, o) {
     if (o.edit) g = `<g class="mv" data-drag="op" data-id="${n}">${g}${poly(front, "transparent", o.sel === "op" + n ? ' class="picked"' : "")}</g>`;
     return q.back ? g : `<g opacity=".5">${g}</g>`;
   };
-  const badges = [];                   // kleine Schilder: Rollladen, Restzeit
+  const badges = [];                   // kleine Schilder: Restzeit der Haushaltsgeraete
   const labels = [];                   // Namen der Raeume hinter den Tueren, nur beim Einrichten
   const opening = ({ op, n, q, a, b }) => {
     if (op.t === "rad") return radiator({ op, n, q, a, b });
@@ -489,14 +489,16 @@ function roomParts(l, info, o) {
       const k = hinge + dir * (W - .32); g += quad(k - .13, k + .13, hi * .47, hi * .47 + .16, own === "dark" ? "var(--f-soft-1)" : "var(--f-dark-1)", "");
     }
     const cover = op.b === "-" || !glass ? null : op.b ? info.coverOf?.(op.b) : info.cover;
-    if (cover != null) {               // Rollladen: Kasten, Lamellen und Endstab
-      const z = hi - (hi - lo) * (1 - cover / 100);
+    if (cover != null) {               // Rollladen in seiner echten Stellung, bewusst ohne Text
+      const z = hi - (hi - lo) * (1 - cover / 100), step = Math.max(.3, (hi - lo) / 7);
       if (cover < 100) {
         g += quad(a, b, z, hi, "var(--blind)", "");
-        if (!low) for (let y = hi - .32; y > z + .1; y -= .32) g += `<polyline points="${pts([at(a, y), at(b, y)])}" class="slat"/>`;
+        if (!low) for (let y = hi - step; y > z + .12; y -= step) g += `<polyline points="${pts([at(a, y), at(b, y)])}" class="slat"/>`;
       }
-      if (!low) { g += quad(a, b, z, Math.min(hi, z + .14), "var(--f-dark-1)", "") + quad(a - .08, b + .08, hi, Math.min(H, hi + .38), "var(--f-white-3)", "");
-        if (info.badges && !o.edit) badges.push([info.coverText?.(op.b) || (cover <= 0 ? "zu" : cover >= 100 ? "offen" : `${Math.round(cover)} %`), at((a + b) / 2, (lo + hi) / 2), ""]); }
+      if (!low) {                      // Endstab, Rahmen darueber und Kasten
+        if (cover < 100) g += quad(a, b, z, Math.min(hi, z + .16), "var(--f-dark-2)", "");
+        g += quad(a, b, lo, hi, "none") + quad(a - .1, b + .1, hi, hi + .42, "var(--f-white-1)", ' class="radl"');
+      }
     }
     if (o.edit) g += quad(a, b, lo, hi, "transparent", picked ? ' class="picked"' : "");
     const see = q.back ? "" : ` opacity="${cover != null ? .92 : glass ? .75 : .6}"`;             // vordere Waende bleiben durchsichtig

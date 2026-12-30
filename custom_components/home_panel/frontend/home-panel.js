@@ -9,14 +9,14 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.13.0";
-import * as R from "./raum.js?v=0.13.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.13.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.13.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.13.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.13.0";
-import { makeDevices, deviceId } from "./geraete.js?v=0.13.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.13.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.13.1";
+import * as R from "./raum.js?v=0.13.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.13.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.13.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.13.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.13.1";
+import { makeDevices, deviceId } from "./geraete.js?v=0.13.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.13.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -37,7 +37,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   accent: "#0f7a5e", tone: "leinen",      // Farbschema, siehe farben.js
   // Raumbilder, Anordnung im Haus, Raeume pro Zeile (0 = automatisch) und Startbildschirm
   looks: {}, plan: {}, columns: 0, columns_phone: 2, start: "raeume", start_floor: "", house_floors: [],
-  machines: true, badges: true,           // Haushaltsgeraete anzeigen, Schilder in den Raumbildern
+  machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
   // Bewegung durch den Saugroboter ausfiltern: aus | raum | etage, Nachlauf in Minuten
   cam_refresh: 10, cam_battery: false,     // Kameras: neues Bild alle x Sekunden (0 = nur auf Antippen)
@@ -505,7 +505,6 @@ class HomePanelApp extends HTMLElement {
     const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe/i.test(S[id].attributes.friendly_name || id) }));
     const machines = this._cfg.machines ? this._machines(room.area_id) : [];
     return { badges: this._cfg.badges, machines, machineOf: (i) => { const m = this._cfg.machines && this._machineDefs().find((x) => x.id === i); return m && this._machine(m); },
-      coverText: (i) => { const st = S[i || room.loud("cover").find((x) => !this._dead(x))]?.state; return st === "opening" ? "öffnet" : st === "closing" ? "schließt" : ""; },
       wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
       canTap: (i) => (S[i] && !this._dead(i) && !this._cfg.locked_entities.includes(i) ? esc(`${S[i].attributes.friendly_name || i} ${this._isOn(i) ? "ausschalten" : "einschalten"}`) : ""), coverOf: (i) => (S[i] && !this._dead(i) ? this._pos(i) : null),
       motion: mo.length ? mo.some((i) => this._moves(i)) : null, robot: this._cleaningHere(room.area_id),
@@ -1033,7 +1032,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:4px 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.slat{fill:none;stroke:#0000002b;stroke-width:.7}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.ajar{stroke:var(--warnc);stroke-width:2;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}.man{animation:man 3s ease-in-out infinite alternate}@keyframes man{to{transform:translate(0,-2px)}}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

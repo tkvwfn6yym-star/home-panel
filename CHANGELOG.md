@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.13.1 (30.12.2026)
+
+- Geändert: Rollläden zeigen ihre Stellung nur noch als Bild, ohne Text. Fensterrahmen, Lamellen und Endstab sind deutlicher gezeichnet.
+
 ## 0.13.0 (30.12.2026)
 
 - Neu: Haushaltsgeräte (z. B. Waschtrockner und Geschirrspüler über Home Connect) mit Zustand, Restzeit, Endzeit, Programm und Fortschritt auf Kachel, im Raumbild und in der Raumansicht.
