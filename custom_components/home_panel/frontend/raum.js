@@ -1169,7 +1169,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const svg = cover + built.map((x) => `<g ${hook(x.r)}>${x.edge}</g>`).join("") + built.map((x) => `<g ${hook(x.r, true)}>${x.ground}</g>`).join("") + built.map((x) => x.shine || "").join("") +
     sorted(built.flatMap((x) => x.parts.map((p) => ({ ...p, svg: `<g ${hook(x.r)}>${p.svg}</g>` })))).map((p) => p.svg).join("") + marks;
   const vw = right - left + 12, up = Math.max(40, Math.ceil(((rooms[0]?.info.wallHouse ?? 1.4) / VUNIT) * S) + 8), vh = low - top + up + 10, z = o.fit ? Math.min(o.fit[0] / vw, o.fit[1] / vh) : 1;
-  const size = Math.max(6, Math.min(19, 13 / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
+  const size = Math.max(6, Math.min(19, (o.px || 13) / z)).toFixed(1);      // Schrift unabhaengig von der Hausgroesse
   const names = signs(at, Number(size), o, P, esc);
   return { box: b, svg: `<svg style="--ls:${size}px" viewBox="${(left - 6).toFixed(1)} ${(top - up).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}">${svg}${names}</svg>` };
 }

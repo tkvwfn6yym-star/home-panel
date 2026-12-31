@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.40.0 (31.12.2026)
+
+- Geändert: iPhone-Ansicht überarbeitet. Haus, Etage und Raum liegen in einem Reiter: oben die Etagen, darunter der Grundriss und die Räume als Liste mit Temperatur, Zustand und Schnelltasten. Der Reiter „Räume“ entfällt.
+- Neu: Raumleiste im geöffneten Raum, damit wechselst du direkt in den Nachbarraum.
+- Geändert: Kopf auf dem iPhone in einer Zeile. In der Energie-Ansicht erscheinen Solar, Netz und Speicher nicht mehr doppelt.
+- Geändert: Schnelltasten auf den Kacheln stehen unter dem Raum statt über dem Bild.
+- Behoben: Zeigt die App die Seite erst unter der Statusleiste, blieb oben doppelt Platz frei und unten war die Leiste abgeschnitten. Höhe und Abstand werden jetzt gemessen.
+
 ## 0.39.0 (31.12.2026)
 
 - Geändert: Navigation auf Tablet und PC in drei Stufen: Haus, Etage, Raum. Eine Etage zeigt jetzt ihren ganzen Grundriss statt der einzelnen Räume.
