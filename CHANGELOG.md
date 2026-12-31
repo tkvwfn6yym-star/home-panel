@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.39.0 (31.12.2026)
+
+- Geändert: Navigation auf Tablet und PC in drei Stufen: Haus, Etage, Raum. Eine Etage zeigt jetzt ihren ganzen Grundriss statt der einzelnen Räume.
+- Neu: Raumleiste unter den Etagen. „Gesamt“ zeigt die Etage, die übrigen Tasten öffnen den Raum. Ein Punkt zeigt, wo Licht brennt. Sie ersetzt Zurück-Taste und Pfeile im geöffneten Raum. Der Doppeltipp auf einen Raum bleibt.
+- Neu: Einstellungen > Übersicht > Etagenübersicht > „Etage zeigen als“: Grundriss oder Kacheln, je Gerät möglich. Ohne angeordnete Räume erscheinen immer Kacheln. Auf dem iPhone bleibt alles wie bisher.
+
 ## 0.38.0 (31.12.2026)
 
 - Neu: Möbel fürs Kinderzimmer: Hochbett mit Schränken und LED-Streifen, Stufen aus Regalwürfeln, Lamellenwand mit Fernseher und zwei LED-Streifen, Kordsofa, Eckborde mit Modellen, Turmventilator.

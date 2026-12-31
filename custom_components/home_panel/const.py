@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.38.0"
+VERSION = "0.39.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -35,7 +35,7 @@ LEVEL = 1                             # 1 = Kamera
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "machines", "badges", "side_picture", "energy", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
+    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
     "area_order", "hidden_areas", "hidden_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
@@ -53,7 +53,7 @@ PARTS = {
     "geraete": ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "locked_entities", "quiet_entities",
                 "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
                 "cam_refresh", "cam_battery"],
-    "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "machines", "badges",
+    "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges",
                    "side_picture", "calendars", "todo_lists"],
     "energie": ["energy", "energy_price", "head_solar", "head_grid", "head_batt", "battery", "surplus"],
     "rauch": ["smoke"],
@@ -107,6 +107,7 @@ DEFAULT_CONFIG = {
     "plan": {},                       # Lage der Raeume im Grundriss: {area_id: [x, y]}
     "columns": 0,                     # Raeume pro Zeile (Tablet), 0 = automatisch
     "columns_phone": 2,               # Raeume pro Zeile (iPhone)
+    "floor_view": "plan",             # Etage auf Tablet und PC: plan = Grundriss, kacheln = Raumkacheln
     "start": "raeume",                # Startbildschirm: raeume | haus
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"

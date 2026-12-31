@@ -303,6 +303,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("plan"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
         vol.Optional("columns"): vol.All(int, vol.Range(min=0, max=6)),
         vol.Optional("columns_phone"): vol.All(int, vol.Range(min=1, max=3)),
+        vol.Optional("floor_view"): vol.In(["plan", "kacheln"]),
         vol.Optional("start"): vol.In(["raeume", "haus"]),
         vol.Optional("start_floor"): str,
         vol.Optional("house_floors"): _IDS,
