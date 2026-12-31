@@ -7,7 +7,7 @@
  * ========================================================================== */
 export const TILE_INFO = { picture: "Raumbild", temp: "Temperatur", humidity: "Luftfeuchte", motion: "Bewegung und Präsenz", lights: "Licht",
   covers: "Beschattung", openings: "Offene Fenster und Türen", climate: "Heizung, wenn sie heizt", sensors: "Zusätzliche Werte", camera: "Kamerabild statt Raumbild" };
-export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Raum saugen", b_cover: "Beschattung öffnen und schließen" };
+export const TILE_BUTTONS = { b_light: "Licht schalten", b_clean: "Schnellreinigung", b_cover: "Beschattung öffnen und schließen" };
 export const DETAIL = { picture: "Raumbild und Haushaltsgeräte", camera: "Kamera", light: "Licht", clean: "Reinigung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz",
   binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen",
@@ -202,7 +202,7 @@ export function makeSettings(H) {
     reinigung: (a) => { const c = a._cfg, bots = Object.keys(c.clean).filter((v) => a._hass.states[v]);
       if (!bots.length) return ["Reinigung", "", grp("", "", "Kein Saugroboter mit Raumzuordnung gefunden. Ordne in Home Assistant beim Roboter die Kartenräume deinen Bereichen zu.")];
       const fans = [...new Set(bots.flatMap((v) => a._choices(v, "fan")))], scripts = ids(a, "script").map((i) => [i, name(a, i)]);
-      return ["Reinigung", "", grp("Schnelltaste „Raum saugen“", select("Saugstufe", "", "f-qfan", [["", "Nicht ändern"], ...fans.map((f) => [f, CLEAN_DE.fan[f] || f])], c.quick_fan, cfg("quick_fan")) + select("Durchgänge", "", "f-qpass", [1, 2, 3].map((n) => [n, `${n}-mal`]), c.quick_passes, cfg("quick_passes")), "Ob die Taste auf den Kacheln erscheint, stellst du unter Übersicht > „Etagenübersicht“ ein.") +
+      return ["Reinigung", "", grp("Schnellreinigung", select("Saugstufe", "", "f-qfan", [["", "Nicht ändern"], ...fans.map((f) => [f, CLEAN_DE.fan[f] || f])], c.quick_fan, cfg("quick_fan")) + select("Durchgänge", "", "f-qpass", [1, 2, 3].map((n) => [n, `${n}-mal`]), c.quick_passes, cfg("quick_passes")), "Ob die Taste auf den Kacheln erscheint, stellst du unter Übersicht > „Etagenübersicht“ ein.") +
         grp("Bewegung durch den Saugroboter", select("Bewegung ignorieren", "Solange ein Roboter reinigt", "f-cmo", [["aus", "Nie"], ["raum", "Im selben Raum"], ["etage", "Auf der ganzen Etage"]], c.clean_motion, cfg("clean_motion")) +
           (c.clean_motion === "aus" ? "" : select("Nachlauf", "Nachdem der Roboter den Raum verlassen hat", "f-cmm", [[0, "Keiner"], ...[1, 2, 5, 10].map((n) => [n, `${n} min`])], c.clean_motion_min, cfg("clean_motion_min")) +
           `<div class="sr">${text("Wer schon da war, zählt weiter", "Bewegung, die vor dem Roboter begann, gilt weiter als belegt")}<button class="sw${c.clean_motion_before ? " on" : ""}" role="switch" aria-checked="${c.clean_motion_before}" aria-label="Wer schon da war, zählt weiter" data-act="sbool" data-k="clean_motion_before"><i></i></button></div>`), "Gilt für die Anzeige im Panel. Deine Automationen in Home Assistant bekommen weiter jede Bewegung mit.") +

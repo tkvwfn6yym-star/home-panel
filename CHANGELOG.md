@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.40.2 (31.12.2026)
+
+- Geändert: Der geöffnete Raum ist am Rahmen um sein Namensschild zu erkennen. Der Rahmen auf dem Boden entfällt, er lag über den Möbeln. Beim Anordnen der Räume im Grundriss bleibt er.
+- Geändert: Die Taste „… saugen“ heißt überall „Schnellreinigung“.
+- Behoben: Unter dem gewählten Raum in der Raumleiste war eine Kante im Hintergrund zu sehen.
+
 ## 0.40.1 (31.12.2026)
 
 - Geändert (iPhone): Beide Etagen passen in der Ansicht „Haus“ auf größeren Geräten ohne Scrollen auf den Bildschirm, die Tasten „OG“ und „EG“ liegen im freien Eck des Bildes.

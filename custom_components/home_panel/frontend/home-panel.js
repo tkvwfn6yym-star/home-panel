@@ -9,24 +9,24 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.40.1";
-import * as R from "./raum.js?v=0.40.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.40.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.40.1";
-import { makeAutomations } from "./automationen.js?v=0.40.1";
-import { makeBattery } from "./akku.js?v=0.40.1";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.40.1";
-import { makeRules } from "./regeln.js?v=0.40.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.40.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.40.1";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.40.1";
-import { makeTablet } from "./tablet.js?v=0.40.1";
-import { makeBackup } from "./sicherung.js?v=0.40.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.40.1";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.40.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.40.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.40.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.40.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.40.2";
+import * as R from "./raum.js?v=0.40.2";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.40.2";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.40.2";
+import { makeAutomations } from "./automationen.js?v=0.40.2";
+import { makeBattery } from "./akku.js?v=0.40.2";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.40.2";
+import { makeRules } from "./regeln.js?v=0.40.2";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.40.2";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.40.2";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.40.2";
+import { makeTablet } from "./tablet.js?v=0.40.2";
+import { makeBackup } from "./sicherung.js?v=0.40.2";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.40.2";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.40.2";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.40.2";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.40.2";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.40.2";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -675,7 +675,7 @@ class HomePanelApp extends HTMLElement {
   _keys(r, { n, has, bot }) {
     const e = esc(r.area_id);
     return `${has("b_light") && n.lamp ? `<button class="lamp${n.lit ? " on" : ""}" data-act="roomlight" data-id="${e}" aria-pressed="${n.lit}" aria-label="Licht ${esc(r.name)}">${ico(n.lit ? "mdi:lightbulb-on" : "mdi:lightbulb-outline")}</button>` : ""}
-      ${has("b_clean") && bot && !this._dead(bot) ? `<button class="lamp${n.robot ? " run" : ""}" data-act="quick" data-id="${e}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `${esc(r.name)} saugen`}">${ico("mdi:robot-vacuum")}</button>` : ""}
+      ${has("b_clean") && bot && !this._dead(bot) ? `<button class="lamp${n.robot ? " run" : ""}" data-act="quick" data-id="${e}" data-e="${esc(bot)}" aria-label="${n.robot ? "Reinigung abbrechen" : `Schnellreinigung ${esc(r.name)}`}">${ico("mdi:robot-vacuum")}</button>` : ""}
       ${has("b_cover") && n.cover != null ? `<button class="lamp" data-act="roomcover" data-id="${e}" data-v="${n.cover > 0 ? "close_cover" : "open_cover"}" aria-label="Beschattung ${esc(r.name)} ${n.cover > 0 ? "schließen" : "öffnen"}">${ico(n.cover > 0 ? "mdi:window-shutter-open" : "mdi:window-shutter")}</button>` : ""}`;
   }
   // iPhone: ein Raum als Zeile unter dem Grundriss
@@ -817,7 +817,7 @@ class HomePanelApp extends HTMLElement {
       if (mops && dockErr) set.push(`<p class="warn">${ico("mdi:alert-outline")}Zum Wischen bitte zuerst die Station prüfen: ${esc(dockErr)}.</p>`);
       set.push(`<button class="wide go" data-act="cstart" ${at}${o.areas.length ? "" : " disabled"}>${o.areas.length ? `${esc(o.areas.length > 2 ? `${o.areas.length} Räume` : o.areas.map(nameOf).join(" und "))} reinigen` : "Räume auswählen"}</button>`);
     }
-    return `<div class="clean" data-key="clean-${e}">${head}${area ? `<div class="pair"><button class="wide go" data-act="quick" ${at}>${esc(nameOf(area))} saugen</button><button class="wide" data-act="cmore" ${at} aria-expanded="${open}">${open ? "Weniger" : "Mehr Optionen"}</button></div>` : ""}${set.join("")}</div>`;
+    return `<div class="clean" data-key="clean-${e}">${head}${area ? `<div class="pair"><button class="wide go" data-act="quick" ${at} aria-label="Schnellreinigung ${esc(nameOf(area))}">Schnellreinigung</button><button class="wide" data-act="cmore" ${at} aria-expanded="${open}">${open ? "Weniger" : "Mehr Optionen"}</button></div>` : ""}${set.join("")}</div>`;
   }
   async _startClean(v, areas, o) {
     const msg = { type: "home_panel/clean/start", vacuum: v, areas, passes: Number(o.passes) || 1 };
@@ -827,7 +827,7 @@ class HomePanelApp extends HTMLElement {
       this._say(`${this._hass.states[v].attributes.friendly_name || "Saugroboter"} fährt los`);
     } catch (e) { this._say(`Nicht gestartet: ${e?.message || "unbekannter Fehler"}`); }
   }
-  _quick(v, area) {                  // "Raum saugen" mit den Vorgaben aus den Einstellungen
+  _quick(v, area) {                  // "Schnellreinigung" mit den Vorgaben aus den Einstellungen
     if (this._cleaningHere(area)) return this._ask("Reinigung abbrechen? Der Roboter fährt zur Station zurück.", "Abbrechen", () => this._call("vacuum", "return_to_base", v));
     if (this._botBusy(v)) return this._say("Der Roboter ist gerade unterwegs");
     const fan = this._choices(v, "fan").includes(this._cfg.quick_fan) ? this._cfg.quick_fan : undefined;
@@ -1243,7 +1243,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:0 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.rlist{overflow-x:auto;scrollbar-width:none}.rlist button{flex:none;padding:0 16px}.rlist .on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}.top>.rlist{margin:-6px -8px -8px;padding:4px 8px 8px}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main:not(.spage){overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.grain{fill:none;stroke:#3a2a1a;stroke-opacity:.28;stroke-width:.6;stroke-linecap:round}.lam{stroke:#0000003d;stroke-width:.6;stroke-linejoin:round}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.rlist{overflow-x:auto;scrollbar-width:none}.rlist button{flex:none;padding:0 16px}.rlist .on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}.clean>.pair{display:flex}.clean>.pair .wide{flex:1 1 auto;width:auto;padding:0 12px;font-size:15px;white-space:nowrap}.top>.rlist{margin:-6px -8px -8px;padding:4px 8px 8px}.rlist .on{box-shadow:0 1px 3px #2b26121f}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main:not(.spage){overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.grain{fill:none;stroke:#3a2a1a;stroke-opacity:.28;stroke-width:.6;stroke-linecap:round}.lam{stroke:#0000003d;stroke-width:.6;stroke-linejoin:round}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}
