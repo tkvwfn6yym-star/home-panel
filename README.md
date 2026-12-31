@@ -175,6 +175,13 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Fällt Home Assistant aus, bleibt laut Anker der letzte Wert bestehen.
 - Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
 
+## Wandpanel
+- Einstellungen > Wandpanel, Vorgabe: Aus. Beim Einschalten werden Tablet und Melder übernommen, wenn sie eindeutig sind (Melder mit „Terminal“, „Tablet“, „Dashboard“ oder „Wandpanel“ im Namen).
+- Den Bildschirm schaltet Home Assistant (`tablet.py`) über die Integration Fully Kiosk Browser, Schalter „Bildschirm“. Den Bildschirmschoner beendet das Panel auf dem Tablet (`tablet.js`).
+- Das Tablet wird am Modell im Browsernamen erkannt. Klappt das nicht: am Tablet „Dieses Gerät ist das Wandpanel“ antippen.
+- Ausgeschaltet wird nur ohne Bewegung und ohne Berührung. Ist kein Melder erreichbar oder wird die Funktion ausgeschaltet, geht der Bildschirm wieder an. Von Hand ausgeschaltet bleibt er aus bis zur nächsten Bewegung.
+- Mit „Nicht wecken“ lässt sich der Bildschirm nachts nur am Gerät einschalten. Rauchalarm schaltet ihn trotzdem ein.
+
 ## Solarprognose und Überschuss
 
 - Die Prognose kommt aus dem Energie-Dashboard (dort bei der Solaranlage eingerichtet). Wie viele Tage erscheinen, hängt vom Prognosedienst ab, höchstens sieben.
@@ -210,6 +217,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `battery.py` | Akku nach Prognose: Entscheidung und Steuerung der Anker Solarbank |
 | `frontend/akku.js` | Einstellungen dazu |
 | `surplus.py` | Solarprognose je Tag und Hinweis bei PV-Überschuss |
+| `tablet.py`, `frontend/tablet.js` | Wandpanel: Bildschirm und Bildschirmschoner nach Bewegung |
 | `frontend/solar.js` | Anzeige und Einstellungen dazu |
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |

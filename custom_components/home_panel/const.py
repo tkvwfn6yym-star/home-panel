@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -105,6 +105,7 @@ DEFAULT_CONFIG = {
     "smoke": {},                      # Rauchmelder, siehe SMOKE_DEFAULTS
     "battery": {},                    # Akku nach Prognose, siehe BATTERY_DEFAULTS
     "surplus": {},                    # Hinweis bei PV-Ueberschuss, siehe SURPLUS_DEFAULTS
+    "tablet": {},                     # Wandpanel mit Bewegungsmelder, siehe TABLET_DEFAULTS
     "head_solar": True,               # aktuelle Solarleistung im Kopf neben dem Wetter
     "head_grid": False,               # dazu die Leistung am Netzanschluss
     "head_batt": False,               # dazu Leistung und Ladestand des Speichers
@@ -206,6 +207,24 @@ SURPLUS_DEFAULTS = {
     "share": 50,                      # Restprognose heute mindestens so viel vom Tagesverbrauch (%)
     "devices": [],                    # Grossverbraucher: Leistungssensoren aus dem Energie-Dashboard
     "phones": [],                     # Dienste wie mobile_app_iphone: einmal am Tag melden
+}
+
+# Vorgaben fuer das Wandpanel (tablet.py, tablet.js)
+TABLET_DEFAULTS = {
+    "on": False,                      # Funktion eingeschaltet
+    "sensors": [],                    # Bewegungsmelder des Tablets
+    "screen": "",                     # Schalter "Bildschirm" von Fully Kiosk
+    "client": "",                     # Kennung des Browsers auf dem Tablet, leer = am Modell erkennen
+    "power": True,                    # Bildschirm ein- und ausschalten
+    "wake": True,                     # Bildschirmschoner beenden
+    "saver": 0,                       # Bildschirmschoner nach x Minuten, 0 = wie eingestellt
+    "off": 0,                         # Bildschirm aus nach x Minuten, 0 = nie
+    "night": "gleich",                # gleich | dunkel (gedimmt) | aus (nicht wecken)
+    "from": "22:30",
+    "to": "06:00",
+    "bright": 20,                     # Helligkeit tagsueber (%), nur bei night = dunkel
+    "dim": 5,                         # Helligkeit nachts (%)
+    "smoke": True,                    # bei Rauchalarm immer ein
 }
 
 # Vorgaben eines Reinigungsplans (plan.py)

@@ -69,7 +69,7 @@ export function makeSettings(H) {
   const rules = H.makeRules(H, { grp, text, toggle, link, pick, drop });            // Licht bei Bewegung und Reinigungsplan (regeln.js)
 
   /* ---- Navigation ---- */
-  /* Acht Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
+  /* Neun Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links,
      Seiten als Reiter oben. iPhone: Bereich -> Seite.
      Seite: [Kennung, Symbol, Name, Wert, nur zeigen wenn]. Die Kennungen stehen auch in PAGES. */
   const NAV = [
@@ -98,6 +98,7 @@ export function makeSettings(H) {
       ["rolllaeden", "mdi:window-shutter-auto", "Beschattung", (a) => auto.status(a), (a) => auto.covers(a).length],
       ["licht", "mdi:lightbulb-auto-outline", "Licht", (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
       ["putzplan", "mdi:calendar-clock", "Reinigungsplan", (a) => rules.planStatus(a), (a) => rules.planCount(a)], ["reinigung", "mdi:robot-vacuum", "Reinigung"]]],
+    ["wand", "mdi:tablet-dashboard", "Wandpanel", "Tablet mit Bewegungsmelder", [["wandpanel", "mdi:motion-sensor", "Wandpanel", (a) => H.WP.value(a)]]],
     ["system", "mdi:cog-outline", "System", "Dieses Gerät, Sicherung, Version", [
       ["geraet", "mdi:tablet-cellphone", "Dieses Gerät", (a) => dev.owns(a) ? "Eigene" : "Wie alle"], ["sicherung", "mdi:content-save-outline", "Export und Import"], ["info", "mdi:information-outline", "Über Home-Panel", () => VERSION]]],
   ];
@@ -168,6 +169,7 @@ export function makeSettings(H) {
     detail: (a) => ["Raumansicht", `Bereiche und Reihenfolge im geöffneten Raum. Gilt für alle Räume ohne eigene Ansicht. ${TILE_NOTE}`, grp("", ordered(DETAIL, a._cfg.detail_show, "detail_show")) +
       grp("Tablet und PC", toggle("Raumbild in der Bedienung", "Kleines Bild des Raums oben in der rechten Spalte", a._cfg.side_picture, 'data-act="sbool" data-k="side_picture"'), "Per Doppeltipp auf einen Raum siehst du ihn immer groß.")],
 
+    wandpanel: (a) => H.WP.page(a, { grp, text, toggle, pick, drop, select }),
     rauch: (a) => H.SM.page(a, { grp, text, toggle }),
     // Bereich Energie: was erscheint, Akku nach Prognose, Preis und Quellen
     energie: (a) => { const s = H.energy(a);
@@ -279,7 +281,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d) || H.WP.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
@@ -304,7 +306,7 @@ export function makeSettings(H) {
   }
   function change(a, act, d, value) {
     if (act === "eprice") { const v = Number(String(value).replace(",", ".")); if (value !== "" && !(v >= 0 && v <= 200)) a._queue(); else a._save({ energy_price: Math.round(v * 100) / 10000 }); return true; }
-    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value) || H.SU.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value) || H.SU.change(a, act, d, value) || H.WP.change(a, act, d, value)) return true;
     if (act === "gadd") { if (value) a._save({ guests: { ...a._cfg.guests, [d.id]: [...(a._cfg.guests[d.id] || []), value] } }); return true; }
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern

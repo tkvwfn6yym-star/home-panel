@@ -22,7 +22,7 @@ test("Vorlagen nutzen bekannte Moebel und passen in ihren Raum", () => {
 });
 // In 0.31.0 hat das Solardiagramm mit ".sub{...}" die Textzeile der Raumkacheln veraendert (Linie und Leerraum)
 test("Andere Dateien aendern keine Klassen der Raumkachel", () => {
-  for (const f of ["solar", "rauch", "akku", "detail", "verbrauch", "energie", "wetter", "kamera", "person", "regeln", "automationen", "editor", "settings", "geraete"]) {
+  for (const f of ["solar", "tablet", "rauch", "akku", "detail", "verbrauch", "energie", "wetter", "kamera", "person", "regeln", "automationen", "editor", "settings", "geraete"]) {
     const text = readFileSync(new URL(`../custom_components/home_panel/frontend/${f}.js`, import.meta.url), "utf8");
     assert.ok(!/(^|[}`\n,])\s*\.(tile|sub|cap|open|temp|btns|lamp|vals)\s*[{,]/.test(text), f);
   }

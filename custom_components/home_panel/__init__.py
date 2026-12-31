@@ -34,6 +34,7 @@ from .shades import ShadeManager
 from .smoke import SmokeManager
 from .startpage import StartPage
 from .surplus import SurplusManager
+from .tablet import TabletManager
 from .timers import TimerManager
 from .websocket import async_register_commands
 
@@ -66,6 +67,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "battery": BatteryManager(hass),
         "smoke": SmokeManager(hass),
         "surplus": SurplusManager(hass),
+        "tablet": TabletManager(hass),
         "start": StartPage(hass),
         "started": dt_util.utcnow().isoformat(),   # HA setzt beim Start alle Aenderungszeiten neu
     }
@@ -88,6 +90,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.data[DOMAIN]["timers"].async_setup(entry)
     await hass.data[DOMAIN]["battery"].async_setup(entry)
     await hass.data[DOMAIN]["surplus"].async_setup(entry)
+    await hass.data[DOMAIN]["tablet"].async_setup(entry)
     await hass.data[DOMAIN]["start"].async_setup(entry)
     for path, title, icon, layout in PANELS:
         await panel_custom.async_register_panel(
@@ -123,6 +126,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[DOMAIN]["timers"].async_remove()
     await hass.data[DOMAIN]["battery"].async_remove()
     await hass.data[DOMAIN]["surplus"].async_remove()
+    await hass.data[DOMAIN]["tablet"].async_remove()
     await hass.data[DOMAIN]["smoke"].async_remove()
     await hass.data[DOMAIN]["start"].async_remove()
     hass.data[DOMAIN].update(config={}, devices={}, previous=None)

@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.35.0 (31.12.2026)
+
+- Neu: Einstellungen > Wandpanel. Der Bewegungsmelder am Tablet beendet den Bildschirmschoner und schaltet mit Fully Kiosk Browser auch den Bildschirm ein. Einstellbar: Melder, Wartezeit bis zum Bildschirmschoner und bis der Bildschirm ausgeht, Verhalten nachts (wie tagsüber, gedimmt, nicht wecken), Einschalten bei Rauchalarm, Probe. Vorgabe: Aus.
+- Solange Bewegung erkannt wird, bleibt das Dashboard an. Es reagiert nur das Tablet selbst, andere Geräte nicht.
+
 ## 0.34.0 (31.12.2026)
 
 - Neu: 26 Möbel und Leuchten fürs Obergeschoss und den Balkon. Küche und Essen: Küchenzeile mit Spüle, Küchenzeile mit Kochfeld, Hochschrank mit Kühlschrank, Massivholztisch, Schalenstuhl, Holzbank. Wohnen: Ledersofa mit Holzgestell, Bücherregal halbhoch, Hochschrank mit Glastüren. Deko: Deckenventilator, Gitarren, Bild, große Zimmerpflanze, Orchideen. Bad: Wand-WC, Vorwand mit WC und Waschbecken. Licht: Deckenpanel länglich und quadratisch, Pendelleuchte länglich. Draußen: Gartentisch mit Glasplatte, Hochlehner, Gasgrill, Hochbeet, Batteriespeicher, Sichtschutz aus Holz, Senkrechtmarkise.

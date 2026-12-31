@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, share_home, snapshot, upgrade
-from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS
+from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -216,6 +216,24 @@ _SURPLUS = {                                            # Hinweis bei PV-Uebersc
 }
 
 
+_TABLET = {                                             # Wandpanel (tablet.py, tablet.js)
+    vol.Optional("on"): bool,
+    vol.Optional("sensors"): vol.All([vol.Match(r"^binary_sensor\.[a-z0-9_]+$")], vol.Length(max=10)),
+    vol.Optional("screen"): vol.Match(r"^(switch\.[a-z0-9_]+)?$"),
+    vol.Optional("client"): vol.Match(r"^([a-z0-9-]{4,40})?$"),
+    vol.Optional("power"): bool,
+    vol.Optional("wake"): bool,
+    vol.Optional("saver"): vol.All(int, vol.Range(min=0, max=240)),
+    vol.Optional("off"): vol.All(int, vol.Range(min=0, max=240)),
+    vol.Optional("night"): vol.In(["gleich", "dunkel", "aus"]),
+    vol.Optional("from"): _TIME,
+    vol.Optional("to"): _TIME,
+    vol.Optional("bright"): vol.All(int, vol.Range(min=1, max=100)),
+    vol.Optional("dim"): vol.All(int, vol.Range(min=1, max=100)),
+    vol.Optional("smoke"): bool,
+}
+
+
 def _battery(rule: dict[str, Any]) -> dict[str, Any]:
     full = {**BATTERY_DEFAULTS, **rule}
     if full["low"] >= full["high"]:
@@ -321,6 +339,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("battery"): _BATTERY,
         vol.Optional("smoke"): _SMOKE,
         vol.Optional("surplus"): _SURPLUS,
+        vol.Optional("tablet"): _TABLET,
         vol.Optional("energy_price"): vol.All(vol.Any(int, float), vol.Range(min=0, max=2)),
         vol.Optional("cam_refresh"): vol.All(int, vol.Range(min=0, max=3600)),
         vol.Optional("cam_battery"): bool,
@@ -376,6 +395,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_smoke_ack)
     websocket_api.async_register_command(hass, ws_smoke_test)
     websocket_api.async_register_command(hass, ws_start)
+    websocket_api.async_register_command(hass, ws_tablet_touch)
+    websocket_api.async_register_command(hass, ws_tablet_test)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})
@@ -404,6 +425,8 @@ def ws_subscribe(
         config["battery_state"] = hass.data[DOMAIN]["battery"].describe()  # nur Anzeige
         config["surplus"] = {**SURPLUS_DEFAULTS, **config["surplus"]}
         config["surplus_state"] = hass.data[DOMAIN]["surplus"].describe()  # nur Anzeige
+        config["tablet"] = {**TABLET_DEFAULTS, **config["tablet"]}
+        config["tablet_state"] = hass.data[DOMAIN]["tablet"].describe()   # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
         config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
@@ -633,6 +656,35 @@ async def ws_smoke_test(
         connection.send_error(msg["id"], "test_failed", str(err))
         return
     connection.send_result(msg["id"], {"done": done})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/tablet/touch", vol.Required("active"): bool})
+@callback
+def ws_tablet_touch(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Wandpanel: Das Panel auf dem Tablet wurde beruehrt oder meldet sich. Fuer alle Benutzer."""
+    hass.data[DOMAIN]["tablet"].async_touch(msg["active"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/tablet/test"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_tablet_test(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Wandpanel: Bildschirm kurz aus und wieder ein."""
+    try:
+        await hass.data[DOMAIN]["tablet"].async_test()
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "test_failed", str(err))
+        return
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/battery/resume"})

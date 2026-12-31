@@ -9,22 +9,23 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.34.0";
-import * as R from "./raum.js?v=0.34.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.34.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.34.0";
-import { makeAutomations } from "./automationen.js?v=0.34.0";
-import { makeBattery } from "./akku.js?v=0.34.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.34.0";
-import { makeRules } from "./regeln.js?v=0.34.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.34.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.34.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.34.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.34.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.34.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.34.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.34.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.34.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.35.0";
+import * as R from "./raum.js?v=0.35.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.35.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.35.0";
+import { makeAutomations } from "./automationen.js?v=0.35.0";
+import { makeBattery } from "./akku.js?v=0.35.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.35.0";
+import { makeRules } from "./regeln.js?v=0.35.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.35.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.35.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.35.0";
+import { makeTablet } from "./tablet.js?v=0.35.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.35.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.35.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.35.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.35.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.35.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -220,10 +221,11 @@ function label(hass, id, area) {
 
 /* ---------- 3 Raumbild und Haus: siehe raum.js, Bearbeiten: siehe editor.js --- */
 const SU = makeSolar({ esc, ico, num, found: (a) => EN.found(a) });      // Solarprognose und Ueberschuss
+const WP = makeTablet({ esc, ico, ensureDevice });      // Wandpanel mit Bewegungsmelder
 const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SM = makeSmoke({ esc, ico, DEAD });
-const SETTINGS = makeSettings({ SM, SU, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ SM, SU, WP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -245,7 +247,8 @@ class HomePanelApp extends HTMLElement {
     this._undo = [];                 // fuer "Rueckgaengig" in den Einstellungen
     this._opt = {};                  // gewaehlte Reinigung je Roboter
     this._events = {}; this._todos = {}; this._forecast = null; this._daily = []; this._feedKey = null; this._feedOff = [];
-    this._poke = () => this._resetIdle();
+    this._poke = () => { this._resetIdle(); WP.touch(this); };
+    this._shown = () => { if (!document.hidden && this._hass && this._ready) WP.shown(this); };      // Wandpanel: Bildschirm ging an
     this._floor = null; this._tab = "rooms"; this._confirm = null; this._toast = "";
     const root = this.shadowRoot;
     root.addEventListener("click", (e) => this._click(e));
@@ -289,12 +292,14 @@ class HomePanelApp extends HTMLElement {
     tick();
     // Auf das ganze Fenster hoeren, damit auch Dialoge von HA als Bedienung zaehlen
     for (const e of ["pointerdown", "keydown", "wheel"]) window.addEventListener(e, this._poke, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", this._shown);
     if (this._hass) this._subscribe();
     this._resetIdle();
   }
   disconnectedCallback() {
     this._ro?.disconnect(); clearTimeout(this._clock); clearTimeout(this._idle); clearTimeout(this._saverT);
     for (const e of ["pointerdown", "keydown", "wheel"]) window.removeEventListener(e, this._poke, { capture: true });
+    document.removeEventListener("visibilitychange", this._shown);
     WX.close(this); EN.close(this); DV.close(this); this._setSaver(false); this._closeFeeds(); this._feedKey = null; CAMERA.stop(this);
     this._unsub?.then?.((u) => u()).catch(() => {}); this._unsub = null;
   }
@@ -310,7 +315,7 @@ class HomePanelApp extends HTMLElement {
     this._unsub = this._hass.connection.subscribeMessage(
       (c) => {
         this._base = c; this._apply();
-        if (!this._ready) { this._ready = true; this._goHome(); }        // beim Oeffnen: Startbildschirm
+        if (!this._ready) { this._ready = true; this._goHome(); WP.touch(this, false); }        // beim Oeffnen: Startbildschirm
         this._resetIdle(); this._queue();
       },
       { type: "home_panel/config/subscribe" });
@@ -392,10 +397,12 @@ class HomePanelApp extends HTMLElement {
 
   _resetIdle(late) {                     // Wandtablet: nach Leerlauf zur Uebersicht
     clearTimeout(this._idle); clearTimeout(this._saverT);
-    if (this._cfg.saver_minutes > 0 && !this._saver) this._saverT = setTimeout(() => {
+    const wait = WP.minutes(this);         // Wandpanel: eigene Wartezeit
+    if (wait > 0 && !this._saver) this._saverT = setTimeout(() => {
+      if (WP.holds(this)) return this._resetIdle();                    // es ist noch jemand da
       // nur Tablet und PC, und nur wenn ueberhaupt etwas angezeigt werden soll
       if (!this._phone && this._cfg.saver_show.length) this._setSaver(true);
-    }, this._cfg.saver_minutes * 60000);
+    }, wait * 60000);
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
       if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
@@ -415,7 +422,7 @@ class HomePanelApp extends HTMLElement {
 
   _render() {
     const h = this._hass;
-    this._feeds();
+    this._feeds(); WP.step(this);
     if (this._saver && SM.active(this).length) this._setSaver(false);      // Rauchalarm geht vor
     const sv = document.createElement("div"); sv.innerHTML = this._saver ? this._saverView() : "";
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
@@ -429,7 +436,7 @@ class HomePanelApp extends HTMLElement {
       ...this._m.rooms.map((r) => r.humidity_entity_id), ...this._m.visible.map((r) => this._valueId(r)), ...Object.keys(this._cfg.sensors),
       ...Object.values(this._cfg.looks).flatMap((l) => (l.items || []).map((i) => i.v)),      // Fernseher im Raumbild
       ...this._machineDefs().flatMap((m) => [m.id, m.end, m.progress, m.program]),
-      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : []), ...EN.watch(this), ...DV.watch(this), ...SM.watch(this)].filter(Boolean));
+      ...(this._view?.type === "person" ? PERSON.watch(this, this._view.id) : []), ...(this._view?.type === "settings" ? SETTINGS.watch(this) : []), ...EN.watch(this), ...DV.watch(this), ...SM.watch(this), ...WP.watch(this)].filter(Boolean));
     if (this._floor !== HOUSE && !(this._floor === ENERGY && EN.has(this)) && !this._m.floors.some((f) => f.floor_id === this._floor)) this._floor = this._m.floors[0]?.floor_id;
     // Der grosse Raum gilt nur, solange er auch daneben geoeffnet ist
     if (this._focus && (this._phone || this._view?.type !== "room" || this._view.id !== this._focus || !this._m.rooms.some((r) => r.area_id === this._focus))) this._focus = null;
