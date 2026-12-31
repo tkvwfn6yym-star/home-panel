@@ -9,24 +9,24 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.40.0";
-import * as R from "./raum.js?v=0.40.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.40.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.40.0";
-import { makeAutomations } from "./automationen.js?v=0.40.0";
-import { makeBattery } from "./akku.js?v=0.40.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.40.0";
-import { makeRules } from "./regeln.js?v=0.40.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.40.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.40.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.40.0";
-import { makeTablet } from "./tablet.js?v=0.40.0";
-import { makeBackup } from "./sicherung.js?v=0.40.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.40.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.40.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.40.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.40.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.40.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.40.1";
+import * as R from "./raum.js?v=0.40.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.40.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.40.1";
+import { makeAutomations } from "./automationen.js?v=0.40.1";
+import { makeBattery } from "./akku.js?v=0.40.1";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.40.1";
+import { makeRules } from "./regeln.js?v=0.40.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.40.1";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.40.1";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.40.1";
+import { makeTablet } from "./tablet.js?v=0.40.1";
+import { makeBackup } from "./sicherung.js?v=0.40.1";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.40.1";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.40.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.40.1";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.40.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.40.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -626,7 +626,7 @@ class HomePanelApp extends HTMLElement {
         return this._sign(r, info, open);
       });
       const chip = plain || only ? "" : f.roof ? `<span class="chip lvl2">${esc(f.name)}</span>` : `<button class="chip" data-act="floor" data-id="${esc(f.floor_id)}">${esc(f.name)}${ico("mdi:chevron-right")}</button>`;
-      return `<section class="hf" data-key="hf-${esc(f.floor_id)}"${f.roof ? ' style="flex-grow:.62"' : ""}>${chip}${R.floorPicture(rooms, SETTINGS.editor.layout(this, f.floor_id), { plain, man: this._cfg.presence === "figur", sel: this._view?.type === "room" ? this._view.id : null, fit: size(f), ...(this._phone ? { px: 12 } : {}), ...(f.roof ? { roof: SETTINGS.editor.roofOf(this) } : {}) }, esc).svg}</section>`;
+      return `<section class="hf" data-key="hf-${esc(f.floor_id)}"${f.roof ? ' style="flex-grow:.62"' : ""}>${chip}${R.floorPicture(rooms, SETTINGS.editor.layout(this, f.floor_id), { plain, man: this._cfg.presence === "figur", sel: this._view?.type === "room" ? this._view.id : null, fit: size(f), ...(this._phone ? { px: 11 } : {}), ...(f.roof ? { roof: SETTINGS.editor.roofOf(this) } : {}) }, esc).svg}</section>`;
     }).join("")}</div>`;
   }
 
@@ -1286,12 +1286,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .info{display:grid;gap:5vh;width:100%}#saver h2{font-size:clamp(22px,2.1vw,30px);font-weight:650;margin-bottom:1.2vh}#saver li{display:flex;gap:16px;padding:5px 0}#saver li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#saver li time{flex:0 0 5.4em;font-weight:500;color:var(--s);font-variant-numeric:tabular-nums}#saver .day{font-size:17px;font-weight:600;padding-top:10px}#saver .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
 @media(orientation:portrait){.sv.duo .mv{grid-template-columns:minmax(0,1fr);align-content:space-evenly}.sv.duo .clock{font-size:min(28vw,24vh)}}
 /* iPhone */
-.phone{display:flex;flex-direction:column}.phone main{flex:1;min-height:0;overflow-y:auto;padding:calc(10px + var(--st)) 16px 24px}.phone h1{font-size:22px;line-height:1.15}.phone .ti p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.phead .ti{flex:1 1 0;min-width:0}.phead h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phead .ti p{display:flex;gap:6px;font-size:13.5px;white-space:nowrap}.phead time{margin:0}.phead .chips{flex:none}.phead .rb{width:40px;height:44px;margin-left:-6px;background:none;box-shadow:none}.phead .chip{padding:0 12px;gap:6px}.phead .por{margin:0 2px}.phead .pvc.more{min-height:42px}
-.pfl{position:sticky;top:calc(-10px - var(--st));z-index:3;margin:0 -16px 8px;padding:calc(4px + var(--st)) 16px 4px;margin-top:calc(-1 * var(--st));overflow-x:auto;scrollbar-width:none}.pfl button{flex:1 0 auto;justify-content:center;padding:0 14px;background:var(--card);box-shadow:var(--sh)}.pfl .on{background:var(--ink)}
+.phone{display:flex;flex-direction:column}.phone main{flex:1;min-height:0;overflow-y:auto;padding:calc(10px + var(--st)) 16px 24px}.phone h1{font-size:22px;line-height:1.15}.phone .ti p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phead{display:flex;flex-wrap:wrap;align-items:center;gap:12px 8px;margin-bottom:14px}.phead .ti{flex:1 1 0;min-width:0}.phead h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phead .ti p{display:flex;gap:6px;font-size:13.5px;white-space:nowrap}.phead time{margin:0}.phead .chips{flex:none}.phead .rb{width:40px;height:44px;margin-left:-6px;background:none;box-shadow:none}.phead .chip{padding:0 12px;gap:6px}.phead .por{margin:0 2px}.phead .pvc.more{min-height:42px}
+.pfl{position:sticky;top:calc(-10px - var(--st));z-index:3;margin:0 -16px 8px;padding:calc(4px + var(--st)) 16px 4px;margin-top:calc(-6px - var(--st));overflow-x:auto;scrollbar-width:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.pfl button{flex:1 0 auto;justify-content:center;padding:0 14px;background:var(--card);box-shadow:0 1px 3px #2b26121f}.pfl .on{background:var(--ink)}
 .rlines{list-style:none;margin:12px 0 0;padding:0;background:var(--card);border-radius:24px;box-shadow:var(--sh);overflow:hidden}.rline{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 16px;border-top:1px solid var(--line)}.rline:first-child{border:0}.rline.lit{background:var(--warm)}.rline>.tx{min-height:48px;text-align:left}.rline .lamp{width:42px;height:42px;flex:none}
 .phone .side>.rlist{padding:2px 14px 10px}.phone .side>.rlist .on{background:var(--ink);color:var(--bg);box-shadow:none}.phone .side>.rlist button{padding:0 14px}
 .phone .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phone .tile{background:var(--card);box-shadow:var(--sh);display:flex;flex-direction:column}.phone .tile.lit{background:var(--warm)}.phone .tile .open{padding:8px 12px 10px;background:none;box-shadow:none;height:auto;flex:1}.phone .tile .btns{position:static;display:flex;gap:8px;padding:0 10px 10px}.phone .tile .btns:not(:has(button)){display:none}.phone .tile .lamp{flex:1;width:auto;height:38px;border-radius:19px}.phone .tile svg{flex:none;height:112px;margin-top:22px}.phone .tile .temp{position:absolute;top:18px;left:16px;font-size:18px}.fl{font-size:20px;margin:22px 0 10px;letter-spacing:-.01em}
-.tabs{display:flex;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}.tabs button{flex:1;display:grid;justify-items:center;gap:2px;padding:6px 0;font-size:13px;font-weight:600;color:var(--mut);min-height:50px}.tabs .on{color:var(--acc)}
+.tabs{display:flex;padding:6px 10px max(6px,calc(env(safe-area-inset-bottom) - 14px));background:var(--card);border-top:1px solid var(--line)}.tabs button{flex:1;display:grid;justify-items:center;gap:2px;padding:6px 0;font-size:13px;font-weight:600;color:var(--mut);min-height:50px}.tabs .on{color:var(--acc)}
 .sheet{position:absolute;inset:0;z-index:4;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}.sheet.on{transform:none;visibility:visible}.sheet .side{border-radius:0;padding-top:var(--st)}.sheet .body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;

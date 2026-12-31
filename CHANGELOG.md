@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.40.1 (31.12.2026)
+
+- Geändert (iPhone): Beide Etagen passen in der Ansicht „Haus“ auf größeren Geräten ohne Scrollen auf den Bildschirm, die Tasten „OG“ und „EG“ liegen im freien Eck des Bildes.
+- Geändert (iPhone): Namensschilder kleiner, weniger Leerraum unter der Leiste, gleichmäßige Abstände im Kopf.
+- Behoben (iPhone): Unter den Etagen war eine Kante im Hintergrund zu sehen. Beim Scrollen scheint der Inhalt nicht mehr zwischen den Tasten durch.
+
 ## 0.40.0 (31.12.2026)
 
 - Geändert: iPhone-Ansicht überarbeitet. Haus, Etage und Raum liegen in einem Reiter: oben die Etagen, darunter der Grundriss und die Räume als Liste mit Temperatur, Zustand und Schnelltasten. Der Reiter „Räume“ entfällt.
