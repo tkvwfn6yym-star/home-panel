@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.32.0 (31.12.2026)
+
+- Neu: Möbel „Pergola mit Lamellen“ (Einrichten > Draußen), Vorgabe 2,4 x 6 m, Maße und Farbe einstellbar. Die Lamellen zeigen ihre echte Stellung, das Lichtband im Rahmen leuchtet in der Farbe der Lampe, auch auf dem Boden und im Haus. Antippen im geöffneten Raum schaltet das Licht.
+- Beim Einfügen werden Lamellen und Licht des Raums automatisch zugeordnet, wenn sie eindeutig sind. Möbel und Personen darunter bleiben sichtbar.
+
 ## 0.31.0 (31.12.2026)
 
 - Neu: Solarprognose für bis zu sieben Tage, in der Energieübersicht und in der Energie-Ansicht. Die Linie zeigt den durchschnittlichen Tagesverbrauch, dazu steht, was heute noch kommt.

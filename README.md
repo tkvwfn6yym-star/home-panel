@@ -99,6 +99,10 @@ Alles andere liegt in `.storage/home_panel.config`.
 - „Lampe für das Ambilight“ bestimmt Farbe und Helligkeit des Scheins hinter dem Bildschirm. Antippen im geöffneten Raum schaltet sie.
 - „Bild an, wenn läuft“: Mediengerät (spielt oder ist an) oder Leistungssensor (über 30 W).
 
+## Pergola
+- Möbel > Draußen > „Pergola mit Lamellen“, Vorgabe 2,4 x 6 m. „Lamellen“ wählt den Antrieb (`cover`), „Lichtband“ die Lampe. Beides wird beim Einfügen automatisch zugeordnet, wenn es im Raum eindeutig ist.
+- 0 % = geschlossen, 100 % = offen. Gezeichnet werden offene Lamellen höchstens 40 Grad geneigt, damit man aus dem schrägen Blickwinkel hindurchsieht.
+
 ## Startseite von Home Assistant
 
 - Einstellungen > Anzeige > Startbildschirm > „Home-Panel als Startseite für alle“, nur für Administratoren.

@@ -65,6 +65,12 @@ export function makeEditor(H, UI) {
             swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) : "") +
           drop("Bild an, wenn läuft", "Bei einem Leistungssensor ab 30 W", "tv-" + id, [["", amb ? "Mit dem Ambilight" : "Nie"], ...src.map((i) => [i, tag(a._areaOf(i), i)])], it.v || "", put("v")) + extra;      // das Wichtigste zuerst, darunter Farbe und Masse
       }
+      if (it.t === "pergola") {        // Antrieb der Lamellen und Lichtband
+        const S = a._hass.states, C = Object.keys(S).filter((i) => i.startsWith("cover.") && !S[i].attributes.entity_id).sort((x, y) => (a._areaOf(y) === r.area_id) - (a._areaOf(x) === r.area_id));
+        extra = select("Lamellen", "Das Bild zeigt ihre echte Stellung", "pv-" + id, [["", "Immer zu"], ...C.map((i) => [i, (a._areaOf(i) === r.area_id ? "" : `${a._hass.areas[a._areaOf(i)]?.name || "Ohne Raum"}: `) + (S[i].attributes.friendly_name || i)])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) +
+          select("Lichtband", "Antippen im geöffneten Raum schaltet es", "pl-" + id, [["", "Ohne"], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", `data-act="ilight" data-id="${e}"`) +
+          swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) + extra;
+      }
       if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
       if (it.t === "stairs") { const turn = it.f === "l" || it.f === "r", put = (k) => `data-act="stair" data-id="${e}" data-k="${k}"`;
@@ -252,12 +258,16 @@ export function makeEditor(H, UI) {
       case "edel": a._sel = null; put({ items: l.items.filter((_, i) => i !== s) }); break;
       case "eadd": {
         if (l.items.length >= 60) { a._say("Mehr als 60 Möbel passen nicht in einen Raum"); break; }
-        const it = { t: v, x: 0, y: 0, r: 0, ...(d.e ? { e: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
+        const it = { t: v, x: 0, y: 0, r: v === "pergola" && l.w > l.d ? 1 : 0, ...(d.e ? { e: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
+        if (v === "pergola") {           // Lamellen und Licht dieses Raums gleich zuordnen, wenn sie eindeutig sind
+          const rm = roomBy(a, id), S = a._hass.states, one = (dom, re) => { const l2 = rm.of(dom), hit = l2.filter((i) => re.test(`${i} ${S[i]?.attributes.friendly_name || ""}`)); return hit.length === 1 ? hit[0] : l2.length === 1 ? l2[0] : ""; };
+          const cv = one("cover", /pergola|lamell/i), li = one("light", /pergola/i); if (cv) it.v = cv; if (li && !l.items.some((i) => i.e === li)) it.e = li;
+        }
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
         const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "piano"] : ["dtable", "desk", "desk2", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
-        else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v)) for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
+        else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v) && v !== "pergola") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
         put({ items: [...l.items, R.clampItem({ ...it, ...(spot || { x: (l.w - w) / 2, y: (l.d - h) / 2 }) }, l)] }); a._sel = l.items.length;
         show(a);
         break;

@@ -75,6 +75,13 @@ function stairRails(it, scale) {
   return out;
 }
 
+/* Pergola: vier Pfosten und der Rahmen. Lamellen und Lichtband zeichnet pergolaSvg. Die Staerke der
+ * Balken bleibt bei jeder Groesse gleich, deshalb wird sie hier und nicht in itemBoxes angepasst. */
+function pergola(D, it) {
+  const W = it?.iw ? it.iw / UNIT : 8, L = it?.id ? it.id / UNIT : 20, p = .45, z = 4.65, h = .55;
+  return [[0, 0, 0], [W - p, 0, 0], [0, L - p, 0], [W - p, L - p, 0]].map(([x, y]) => [x, y, 0, p, p, z, "*"]).concat([[0, 0, z, W, p, h, "*"], [0, p, z, p, L - 2 * p, h, "*"], [W - p, p, z, p, L - 2 * p, h, "*"], [0, L - p, z, W, p, h, "*"]]);
+}
+
 /* ---------- Moebel: Name, Breite, Tiefe, Farbe, Kaesten [x,y,z,b,t,h,Farbe] --
  * Farbe "*" = waehlbare Hauptfarbe, "!" = Lampenschirm: Hauptfarbe, bei Licht in Lichtfarbe.
  * Statt der Kaesten kann eine Funktion stehen, die sie passend zur Laenge baut. Gruppen bestimmen die Auswahl im Editor. */
@@ -150,6 +157,7 @@ export const ITEMS = {
   gtable: ["Gartentisch", 2.8, 2.6, "wood", [[0, 0, 0, 2.8, 2.6, 1.3, "*"]]],
   gchair: ["Gartensessel", 1.4, 1.6, "soft", [[0, 0, 0, 1.4, 1.6, 1, "*"]]],
   grill: ["Grill", 1.8, 1.2, "dark", [[.2, .2, 0, 1.4, .8, 1.2, "white"], [0, 0, 1.2, 1.8, 1.2, .8, "*"]]],
+  pergola: ["Pergola mit Lamellen", 8, 20, "dark", pergola],      // 2,4 x 6 m
   panel: ["Solarmodul", 3.6, 3.6, "panel", [[0, 0, .2, 3.6, 3.6, .4, "*"]]],
   bike: ["Fahrrad", .5, 5.4, "blue", [[0, 0, 0, .5, 1.7, 1.7, "dark"], [0, 3.7, 0, .5, 1.7, 1.7, "dark"], [.1, 1.2, 1, .3, 3, .5, "*"], [.1, 1.8, 1.5, .3, .8, .7, "dark"]]],
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
@@ -159,6 +167,8 @@ export const LONG = ["part", "half", "books", "fairy", "strip", "stairs"];      
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
  * Teil des Moebels: Das Licht erscheint hinter dem Bildschirm in ihrer Farbe. */
 export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
+/* Moebel mit eingebauter Lampe (it.e). Bei der Pergola steht in it.v der Antrieb der Lamellen: 0 % = zu, 100 % = offen */
+export const LAMPED = [...AMBI, "pergola"];
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "ceil", "spot", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
 export const CEILING = ["pend", "ceil", "spot"];                      // haengen von der Decke
@@ -182,7 +192,7 @@ export const ITEM_GROUPS = {
   "Flur und Lager": ["coat", "heavy", "crate", "fuse", "mat", "leaf"],
   Licht: LIGHTS,
   Deko: ["rug", "rug2", "plant"],
-  Draußen: ["gtable", "gchair", "grill", "lantern", "tree", "bike", "car", "panel"],
+  Draußen: ["gtable", "gchair", "grill", "lantern", "pergola", "tree", "bike", "car", "panel"],
 };
 export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Ziegel", blue: "Blau", plant: "Grün", dark: "Dunkel" };
 // Boden: Name, Muster (1 = Dielen, 2 = Fliesen, 0 = glatt). Farben stehen im CSS (--fl-...).
@@ -357,7 +367,7 @@ function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bil
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
   // Moebel werden mit der Wandhoehe im Bild gestaucht, genau wie die Fenster. Sonst wuerde eine Kuechenzeile das Fenster darueber verdecken.
   const own = canSize(it.t), flat = cap > 20 || hung || wall || it.t === "stairs" ? 1 : Math.min(1, Math.max(cap / WALL, low ? .62 : .72));
-  const base = own && (it.iw || it.id || it.ih || it.iz != null) ? boxesOf(it.t, D, it) : null, z0 = base ? Math.min(...base.map((b) => b[2])) : 0, sx = own && it.iw ? W / ITEMS[it.t][1] : 1, sy = own && it.id && !LONG.includes(it.t) ? D / ITEMS[it.t][2] : 1;
+  const base = own && (it.iw || it.id || it.ih || it.iz != null) ? boxesOf(it.t, D, it) : null, z0 = base ? Math.min(...base.map((b) => b[2])) : 0, sx = own && it.iw && it.t !== "pergola" ? W / ITEMS[it.t][1] : 1, sy = own && it.id && !LONG.includes(it.t) && it.t !== "pergola" ? D / ITEMS[it.t][2] : 1;
   const sz = base && it.ih ? it.ih / VUNIT / (Math.max(...base.map((b) => b[2] + b[5])) - z0) : 1, up = base && it.iz != null ? it.iz / VUNIT : z0;
   const list = boxesOf(it.t, D, it).map(([x, y, z, w, d, h, c]) => {
     if (base) { x *= sx; w *= sx; y *= sy; d *= sy; z = up + (z - z0) * sz; h *= sz; }
@@ -373,6 +383,21 @@ function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bil
   });
   if (it.t === "books" || it.t === "loft" || it.t === "stairs") return solidOrder(list);
   return list.sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2 + a.z * 1.2) - (b.x + b.w / 2 + b.y + b.d / 2 + b.z * 1.2));
+}
+/* Dach der Pergola: hintere Balken, Lamellen in ihrer echten Stellung, Lichtband an der Innenseite des Rahmens,
+ * vordere Balken. Die Lamellen sind durchscheinend, damit man sieht, was darunter steht. pos = 0 (zu) bis 100.
+ * Gezeichnet wird hoechstens 40 Grad geneigt: So blickt man bei offenen Lamellen durch die Spalten. Ganz
+ * senkrecht wuerden sie sich aus diesem Blickwinkel wieder verdecken und geschlossen aussehen. */
+function pergolaRoof(P, it, B, light, pos, low, edit) {
+  const [w, d] = sizeOf(it), x0 = it.x, y0 = it.y, p = .45, T = B.filter((b) => b.z > .5), z = Math.min(...T.map((b) => b.z)), h = T[0].h, back = T.filter((b) => (b.w > b.d ? b.y < y0 + .1 : b.x < x0 + .1)), front = T.filter((b) => !back.includes(b)), box = (l) => l.map((b) => boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])).join("");
+  const alongY = d >= w, len = (alongY ? d : w) - 2 * p, n = Math.max(3, Math.round(len / (low ? 1.3 : .8))), step = len / n, a = Math.max(0, Math.min(100, pos)) / 100 * Math.PI * 40 / 180, u = Math.cos(a) * step / 2, v = Math.sin(a) * step / 2, zc = z + h * .55, c = COLORS[it.c] ? it.c : ITEMS.pergola[3];
+  const at = (m, s, zz) => (alongY ? P(x0 + p + s * (w - 2 * p), y0 + p + m, zz) : P(x0 + p + m, y0 + p + s * (d - 2 * p), zz));
+  let slats = "";
+  for (let i = 0; i < n; i++) { const m = (i + .5) * step, q = [at(m - u, 0, zc - v), at(m - u, 1, zc - v), at(m + u, 1, zc + v), at(m + u, 0, zc + v)]; slats += poly(q, `var(--f-${c === "dark" ? "white" : c}-${pos > 55 ? 2 : 1})`, ' class="lam"'); }
+  let glow = "";
+  if (light) { const lv = light.level ?? 1, e = .02, R = [P(x0 + p + e, y0 + p + e, zc), P(x0 + w - p - e, y0 + p + e, zc), P(x0 + w - p - e, y0 + d - p - e, zc), P(x0 + p + e, y0 + d - p - e, zc)];
+    glow = [[low ? 9 : 16, .16], [low ? 6 : 10, .26], [low ? 3 : 5, .6], [low ? 1.2 : 2, 1]].map(([bw, o], i) => `<polygon points="${pts(R)}" class="beam" style="stroke:${tint(light, i === 3 ? .7 : .15)};stroke-width:${bw};stroke-linejoin:round;opacity:${(o * (.45 + .55 * lv)).toFixed(2)}"/>`).join(""); }
+  return `${box(back)}<g opacity="${edit ? .45 : .78}" pointer-events="none">${slats}</g><g pointer-events="none">${glow}</g>${box(front)}`;
 }
 // Kaesten eines Moebels genau von hinten nach vorn: hinter, links davon oder darunter kommt zuerst
 function solidOrder(list) {
@@ -403,7 +428,10 @@ function itemSvg(P, it, cap, light, low, on) {
   return halo + g;
 }
 
+// Ganze Pergola ohne Inhalt, fuer die Auswahlliste
+function pergolaSvg(P, it, cap, light, pos) { const B = itemBoxes(it, cap); return B.filter((b) => b.z < .5).map((b) => boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])).join("") + pergolaRoof(P, it, B, light, pos); }
 export function itemPreview(t) {       // kleines Bild fuer die Auswahlliste
+  if (t === "pergola") return `<svg viewBox="-200 -62 290 212" aria-hidden="true">${pergolaSvg(projector(), I(t, 0, 0), 99, [120, 150, 255], 45)}</svg>`;
   const [, w, d] = ITEMS[t], B = boxesOf(t), h = Math.max(...B.map((b) => b[2] + b[5])), low = Math.min(...B.map((b) => b[2]));
   return `<svg viewBox="${(-d * .866 * S - 2).toFixed(1)} ${(-h * S - 2).toFixed(1)} ${((w + d) * .866 * S + 4).toFixed(1)} ${((w + d) * .5 * S + (h - low) * S + 4).toFixed(1)}" aria-hidden="true">${itemSvg(projector(), I(t, 0, 0), 99, LIGHTS.includes(t) ? [255, 196, 110] : AMBI.includes(t) ? [120, 150, 255] : null, false, AMBI.includes(t))}</svg>`;
 }
@@ -480,7 +508,7 @@ export function manSpot(l, H = WALL, low = false) {
   if (l.man) { const c = clampItem({ t: "cube", r: 0, x: l.man[0] - MAN, y: l.man[1] - MAN }, l); return [c.x + MAN, c.y + MAN]; }
   const key = JSON.stringify([l.w, l.d, shapeOf(l), l.items, l.wall, H, low]); if (SPOTS.has(key)) return SPOTS.get(key);
   const G = geometry(l), B = G.big, cx = B.x + B.w / 2, cy = B.y + B.d / 2, tall = (i) => Math.max(...boxesOf(i.t, undefined, i).map((b) => b[2] + b[5]));
-  const T = l.items.map((i) => clampItem(i, l)).filter((i) => !HUNG.includes(i.t) && !ONTOP.includes(i.t) && !ALOFT.includes(i.t) && tall(i) > .1).map((i) => { const [w, d] = sizeOf(i); return { x: i.x, y: i.y, w, d, h: tall(i) }; });
+  const T = l.items.map((i) => clampItem(i, l)).filter((i) => !HUNG.includes(i.t) && !ONTOP.includes(i.t) && !ALOFT.includes(i.t) && i.t !== "pergola" && tall(i) > .1).map((i) => { const [w, d] = sizeOf(i); return { x: i.x, y: i.y, w, d, h: tall(i) }; });
   let best = [cx, cy], low0 = 1e9;
   for (const r of G.rects) for (let x = r.x + .9; x <= r.x + r.w - .9 + .01; x += .5) for (let y = r.y + .9; y <= r.y + r.d - .9 + .01; y += .5) {
     let s = Math.hypot(x - cx, y - cy) * .35 + (r === B ? 0 : 1);
@@ -502,7 +530,7 @@ export function manSpot(l, H = WALL, low = false) {
   if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
 }
 // Radius des Lichtflecks auf dem Boden je Leuchte (Einheiten zu 0,3 m)
-const POOL = { tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
+const POOL = { pergola: 2.6, tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
@@ -620,7 +648,7 @@ function roomParts(l, info, o) {
    * Tischlampen und Haengeleuchten zu dem Moebel, auf oder ueber dem sie sind */
   const placed = l.items.map((it) => clampItem(it, l)), hosts = [];
   const lightOf = (it) => {            // brennt die Leuchte, und in welcher Farbe?
-    const c = AMBI.includes(it.t) ? (it.e && info.lightOf?.(it.e)) || null : !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? Object.assign([...info.color], { level: info.level }) : null;
+    const c = LAMPED.includes(it.t) ? (it.e && info.lightOf?.(it.e)) || null : !LIGHTS.includes(it.t) ? null : it.e ? info.lightOf?.(it.e) || null : info.lit ? Object.assign([...info.color], { level: info.level }) : null;
     return c && GLOWS[it.g] ? Object.assign([...GLOWS[it.g][1]], { level: c.level }) : c;
   };
   let over = "";                       // Leuchten unter der Decke zuletzt zeichnen
@@ -635,11 +663,11 @@ function roomParts(l, info, o) {
     if (machine.has(n)) { const m = machine.get(n), [iw, id] = sizeOf(c); badges.push([m.short, P(c.x + iw / 2, c.y + id / 2, 3.4), m.run ? "run" : m.bad ? "bad" : "done"]); }
     const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, TVS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
     // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
-    if (o.tap && (LIGHTS.includes(c.t) || AMBI.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
+    if (o.tap && (LIGHTS.includes(c.t) || LAMPED.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
   };
   placed.forEach((c, n) => {
-    if (ONTOP.includes(c.t)) return;
+    if (ONTOP.includes(c.t) || c.t === "pergola") return;      // die Pergola kommt zuletzt und nimmt auf, was unter ihr steht
     const [iw, id] = sizeOf(c), g = draw(n, c);
     if (ALOFT.includes(c.t)) { over += g; return; }
     if (HUNG.includes(c.t)) {          // an der hinteren Wand: gleich mit der Wand zeichnen
@@ -673,6 +701,10 @@ function roomParts(l, info, o) {
   placed.forEach((c) => {
     const light = lightOf(c); if (!light) return;
     const [iw, id] = sizeOf(c), cx = c.x + iw / 2, cy = c.y + id / 2, lv = light.level ?? 1, R = (POOL[c.t] || 3) * scaleOf(c);
+    if (c.t === "pergola") {           // Lichtband rundum im Rahmen
+      const side = (x, y, dx, dy, len) => { const k = Math.max(2, Math.round(len / 2.6)); for (let i = 0; i < k; i++) pool(x + dx * (i + .5) / k, y + dy * (i + .5) / k, R, light, low ? .02 + .08 * lv : .14 + .2 * lv); };
+      side(c.x + .9, c.y, 0, id, id); side(c.x + iw - .9, c.y, 0, id, id); side(c.x, c.y + .9, iw, 0, iw); side(c.x, c.y + id - .9, iw, 0, iw); return;
+    }
     if (c.t !== "fairy" && c.t !== "strip") return pool(cx, cy, R, light, .3 + .45 * lv);
     const long = Math.max(iw, id), n = Math.max(1, Math.round(long / 2.6));                         // Lichterkette und LED-Streifen leuchten auf ganzer Laenge
     for (let i = 0; i < n; i++) { const t = (i + .5) / n * long; pool(iw > id ? c.x + t : cx, iw > id ? cy : c.y + t, R, light, .16 + .2 * lv); }
@@ -705,6 +737,17 @@ function roomParts(l, info, o) {
     part(x0 - .8, y0 - .8, 1.6, way + 1.6, `<g class="bot" style="--bx:${(-way * .866 * S).toFixed(1)}px;--by:${(way * .5 * S).toFixed(1)}px"><ellipse cx="${rx}" cy="${ry + 3}" rx="15" ry="8" style="fill:var(--f-dark-2)"/><ellipse cx="${rx}" cy="${ry}" rx="15" ry="8" style="fill:var(--f-white-1)"/><ellipse cx="${rx}" cy="${ry - 1}" rx="5" ry="2.6" style="fill:var(--acc)"/></g>`);
   }
   if (over && low) part(l.w * .4, l.d * .4, .1, .1, over);
+  /* Pergola: Was mit der Mitte darunter steht, wird mit ihr zu einem Teil, sonst stimmt die Reihenfolge nicht:
+   * erst Pfosten, Moebel und Personen von hinten nach vorn, dann das Dach. */
+  placed.forEach((c, n) => {
+    if (c.t !== "pergola") return;
+    const [iw, id] = sizeOf(c), X = c.x + ox, Y = c.y + oy, B = itemBoxes(c, H, low), lt = lightOf(c), hold = (g) => !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}</g>`;
+    const tap = o.tap && c.e && info.canTap?.(c.e), wrap = (g) => tap ? `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${tap}">${g}</g>` : hold(g);
+    const under = parts.filter((p) => { const mx = p.x + p.w / 2, my = p.y + p.d / 2; return p.w && p.d && mx > X && mx < X + iw && my > Y && my < Y + id; }), posts = B.filter((b) => b.z < .5).map((b) => ({ x: b.x + ox, y: b.y + oy, w: b.w, d: b.d, svg: hold(boxSvg(P, [b.x, b.y, b.z, b.w, b.d, b.h, b.c])) }));
+    for (const p of under) parts.splice(parts.indexOf(p), 1);
+    const mark = o.edit && o.sel === n ? poly([P(c.x, c.y), P(c.x + iw, c.y), P(c.x + iw, c.y + id), P(c.x, c.y + id)], "transparent", ' class="picked" pointer-events="none"') : "";
+    part(c.x, c.y, iw, id, backToFront([...under, ...posts]).map((p) => p.svg).join("") + wrap(pergolaRoof(P, c, B, lt, (c.v && info.coverOf?.(c.v)) ?? 0, low, o.edit)) + mark);
+  });
   return { edge, ground, shine: low ? shine : "", parts, labels, badges, over: low ? "" : over };
 }
 
@@ -720,7 +763,7 @@ export function roomPicture(areaId, l, info, o = {}) {
   const out = l.wall === "keine", { w, d } = l, H = wallUnits(l, info, false), P = projector(), B = geometry(l).big, id = "g" + String(areaId).replace(/\W/g, "_");
   const { edge, ground, parts, labels, badges, over } = roomParts(l, info, o);
   // Oberkante des Bildes: Wand und hohe Moebel muessen hineinpassen
-  const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t, undefined, it).map((b) => b[2] + b[5])) * (it.t === "stairs" ? H / WALL : 1) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
+  const high = l.items.map((it) => { const c = clampItem(it, l), [iw, id] = sizeOf(c); return Math.max(...boxesOf(it.t, undefined, it).map((b) => b[2] + b[5])) * (it.t === "stairs" ? H / WALL : it.t === "pergola" ? Math.min(1, Math.max(H / WALL, .72)) : 1) * S - (c.x + c.y + (iw + id) * .15) * .5 * S; });
   const top = Math.ceil(Math.max(out ? (o.edit ? 40 : 20) : H * S + 8, ...high.map((n) => n + 6)));
   const body = sorted(parts).map((p) => p.svg).join("");
   // Schrift beim Einrichten immer etwa gleich gross, egal wie gross der Raum ist

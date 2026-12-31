@@ -355,6 +355,17 @@ async def test_tv_with_ambilight(hass, hass_ws_client):
     assert hass.data[DOMAIN]["config"]["looks"]["wohnzimmer"]["items"] == [tv]
 
 
+async def test_pergola(hass, hass_ws_client):
+    """Pergola mit eigenen Massen: Antrieb der Lamellen und Lichtband stehen beim Moebel."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    ws = await hass_ws_client(hass)
+    item = {"t": "pergola", "x": 1, "y": 1, "r": 1, "iw": 2.4, "id": 6, "ih": 2.5, "v": "cover.lamellen", "e": "light.band"}
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"looks": {"balkon": {"items": [item]}}}})
+    assert (await ws.receive_json())["success"]
+
+
 def test_license_text():
     """Der Lizenztext im Panel entspricht der Datei LICENSE."""
     import json
