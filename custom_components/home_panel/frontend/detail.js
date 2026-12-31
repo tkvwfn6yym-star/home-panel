@@ -1,6 +1,6 @@
 /* ============================================================================
  * Home-Panel - Detailfenster fuer Lampen und Steckdosen
- * Lampe:     Helligkeit, Lichtfarbe, Farben, Ausschalt-Timer
+ * Lampe:     Helligkeit, Lichtfarbe, Farben, Effekte, Szenen, Ausschalt-Timer
  * Steckdose: Ausschalt-Timer, Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden
  * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
  * a = Panel, H = Hilfen aus home-panel.js
@@ -31,6 +31,29 @@ export function spans(rows, from, to, gap = 6e5) {
   }
   if (on != null) out.push([on, lost != null && to - lost > gap ? lost : to]);
   return out;
+}
+
+/* Effekte stehen an der Lampe selbst (effect_list). Unbekannte Namen erscheinen so, wie das Geraet sie meldet */
+const EFFECTS = { candle: "Kerze", fire: "Feuer", prism: "Prisma", sparkle: "Funkeln", opal: "Opal", glisten: "Glitzern", underwater: "Unterwasser", cosmos: "Kosmos", sunbeam: "Sonnenstrahl", enchant: "Zauber", sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang",
+  breathing: "Atmen", breathe: "Atmen", chasing: "Lauflicht", dash: "Striche", flash: "Blitzen", flicker: "Flackern", hopping: "Springen", rainbow: "Regenbogen", colorloop: "Farbwechsel", blink: "Blinken" };
+export const effectName = (e) => { const [, base, n] = /^(.*?)[ _]?(\d*)$/.exec(e), t = EFFECTS[base.toLowerCase()]; return t ? `${t}${n ? ` ${n}` : ""}` : (e.charAt(0).toUpperCase() + e.slice(1)).replace(/_/g, " "); };
+/* Szenen, die eine Lampe mitschalten: [{ name, count, scenes: [entity_id] }], kleinste Gruppe zuerst.
+   Hue: Szene und Raumlampe (is_hue_group) haengen am selben Geraet, die Raumlampe nennt ihre Lampen.
+   Szenen aus Home Assistant nennen ihre Lampen selbst. */
+export function scenesFor(states, entities, id) {
+  const list = (i) => { const l = states[i]?.attributes.entity_id; return Array.isArray(l) ? l : []; };
+  const flat = (i, seen = new Set()) => { if (!seen.has(i)) { seen.add(i); list(i).forEach((x) => flat(x, seen)); } return seen; };
+  const mine = flat(id), hits = (l) => l.some((x) => mine.has(x)), dev = (i) => entities?.[i]?.device_id, groups = new Map();
+  const rooms = Object.keys(states).filter((i) => i.startsWith("light.") && states[i].attributes.is_hue_group && dev(i));
+  for (const s of Object.keys(states)) {
+    if (!s.startsWith("scene.")) continue;
+    const at = states[s].attributes, room = at.group_name ? rooms.find((r) => dev(r) === dev(s)) : null, lamps = room ? list(room) : list(s).filter((x) => x.startsWith("light."));
+    if (room !== id && !hits(lamps)) continue;
+    const key = room || ""; if (!groups.has(key)) groups.set(key, { name: room ? at.group_name : "", count: room ? lamps.length : 0, scenes: [] });
+    groups.get(key).scenes.push(s);
+  }
+  const text = (s) => String(states[s].attributes.name || states[s].attributes.friendly_name || s);
+  return [...groups.values()].map((g) => ({ ...g, scenes: g.scenes.sort((a, b) => text(a).localeCompare(text(b), "de")) })).sort((a, b) => a.count - b.count);
 }
 
 export function makeDetail(H) {
@@ -107,6 +130,16 @@ export function makeDetail(H) {
       ${modes.includes("color_temp") ? slide("ct", "ct", ct, lo, hi, `${Math.round(ct)} Kelvin`, "Lichtfarbe, warm bis kühl", "") : ""}
       ${modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)) ? `<div class="dvf" role="group" aria-label="Farbe">${COLORS.map(([n, h, l]) => { const sel = hue && hue[1] > 35 && Math.min(Math.abs(hue[0] - h), 360 - Math.abs(hue[0] - h)) < 9; return `<button class="sq${sel ? " on" : ""}" data-act="dvcol" data-v="${h}" aria-label="${n}" aria-pressed="${!!sel}" style="background:hsl(${h} ${l}% 58%)"></button>`; }).join("")}</div>` : ""}`;
   }
+  function effects(a, id, s) {
+    const all = s.attributes.effect_list; if (!Array.isArray(all) || !all.length) return "";
+    const l = all.filter((e) => e !== "off"), cur = s.state === "on" && s.attributes.effect !== "off" ? s.attributes.effect : null, one = (v, t, on) => `<button class="opt${on ? " on" : ""}" data-act="dveff" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
+    return l.length ? `<section class="dvc" data-key="dv-eff"><h3>${ico("mdi:creation")}Effekt</h3><div class="seg">${one("off", "Kein Effekt", !cur)}${l.map((e) => one(e, effectName(e), e === cur)).join("")}</div></section>` : "";
+  }
+  // Szenen gelten immer fuer die ganze Gruppe, deshalb steht die Zahl der Lampen dabei
+  function scenes(a, id) {
+    return memo(a, id + "scenes", () => scenesFor(S(a), a._hass.entities, id)).map((g, n) => { const l = g.scenes.filter((i) => S(a)[i] && !a._cfg.hidden_entities.includes(i)); return !l.length ? "" : `<section class="dvc" data-key="dv-sc${n}"><h3>${ico("mdi:palette-outline")}${esc(g.name ? `Szenen ${g.name}` : "Szenen")}${g.count > 1 ? `<span>${g.count} Lampen</span>` : ""}</h3>
+      <div class="seg">${l.map((i) => `<button class="opt" data-key="${esc(i)}" data-act="scene" data-e="${esc(i)}">${esc(S(a)[i].attributes.name || label(a._hass, i, a._hass.areas[a._areaOf(i)]))}</button>`).join("")}</div></section>`; }).join("");
+  }
   const kwh = (v) => `${num(v, v < 10 ? 2 : 1)} kWh`;
   function usage(a, id, on) {
     const v = a._dv, p = power(a, id), w = p ? watts(a, p) : null, fix = a._cfg.energy_price || H.price(a), eur = (x) => { try { return x.toLocaleString("de-DE", { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(x, 2); } };
@@ -137,7 +170,7 @@ export function makeDetail(H) {
     const tint = !sw && on ? ` style="background:${s.attributes.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "#f7c04f"};color:#2b2114"` : "";
     return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
       <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead || a._fixed(id) ? " disabled" : ""}>${ico(a._fixed(id) ? "mdi:shield-lock-outline" : "mdi:power")}${a._fixed(id) ? "Geschützt" : on ? "Ausschalten" : "Einschalten"}</button></div>
-      ${dead ? "" : sw ? "" : lamp(a, id, s, on)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
+      ${dead ? "" : sw ? "" : lamp(a, id, s, on) + effects(a, id, s) + scenes(a, id)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
       <button class="wide" data-act="dvmore" data-e="${esc(id)}">Mehr in Home Assistant</button></div></div>`;
   }
 
@@ -154,6 +187,12 @@ export function makeDetail(H) {
     else if (act === "dvother") { a._dv.other = !a._dv.other; a._queue(); }
     else if (act === "dvstart") { const n = Math.round(Number(a.shadowRoot.getElementById("dv-min")?.value)); if (n >= 1 && n <= 1440) set(a, n); else a._say("Bitte 1 bis 1440 Minuten eingeben"); }
     else if (act === "dvcol") a._call("light", "turn_on", a._dv.id, { hs_color: [Number(d.v), 100] });
+    else if (act === "dveff") {
+      const at = S(a)[a._dv.id].attributes, all = at.effect_list || [];
+      // Geraete ohne eigenes "aus" (z. B. Aqara): die bisherige Farbe neu setzen, sonst warmweiss
+      const stop = all.includes("off") ? { effect: "off" } : at.hs_color && at.color_mode !== "color_temp" ? { hs_color: at.hs_color } : { color_temp_kelvin: at.color_temp_kelvin || 2700 };
+      if (d.v !== "off" || a._isOn(a._dv.id)) a._call("light", "turn_on", a._dv.id, d.v === "off" ? stop : { effect: d.v });
+    }
     else return false;
     return true;
   }

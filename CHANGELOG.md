@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.41.0 (31.12.2026)
+
+- Neu: Das Fenster einer Lampe zeigt ihre Effekte (z. B. Kerze, Feuer, Funkeln) zum Auswählen, der laufende Effekt ist markiert.
+- Neu: Darunter stehen die Szenen, die diese Lampe mitschalten, getrennt nach Raum und Zone. Dabei steht, wie viele Lampen eine Szene schaltet.
+
 ## 0.40.2 (31.12.2026)
 
 - Geändert: Der geöffnete Raum ist am Rahmen um sein Namensschild zu erkennen. Der Rahmen auf dem Boden entfällt, er lag über den Möbeln. Beim Anordnen der Räume im Grundriss bleibt er.
