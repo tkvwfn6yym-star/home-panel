@@ -1,5 +1,12 @@
 # Verlaufsprotokoll
 
+## 0.34.0 (31.12.2026)
+
+- Neu: 26 Möbel und Leuchten fürs Obergeschoss und den Balkon. Küche und Essen: Küchenzeile mit Spüle, Küchenzeile mit Kochfeld, Hochschrank mit Kühlschrank, Massivholztisch, Schalenstuhl, Holzbank. Wohnen: Ledersofa mit Holzgestell, Bücherregal halbhoch, Hochschrank mit Glastüren. Deko: Deckenventilator, Gitarren, Bild, große Zimmerpflanze, Orchideen. Bad: Wand-WC, Vorwand mit WC und Waschbecken. Licht: Deckenpanel länglich und quadratisch, Pendelleuchte länglich. Draußen: Gartentisch mit Glasplatte, Hochlehner, Gasgrill, Hochbeet, Batteriespeicher, Sichtschutz aus Holz, Senkrechtmarkise.
+- Neu: Vorlagen „Küche in L-Form“, „Esszimmer mit Holztisch“, „Wohnzimmer mit Ledersofas“ und „Gäste-WC mit Vorwand“.
+- Neu: Geländer wahlweise als Glas oder als gemauerte Brüstung mit Handlauf.
+- Neue Möbelfarbe „Dunkelbraun“.
+
 ## 0.33.1 (31.12.2026)
 
 - Geändert: Die Solarprognose steht nicht mehr in der rechten Spalte der Energie-Ansicht. Sie bleibt im Fenster „Energieübersicht“ (Solarleistung antippen) und auf dem iPhone in der Energie-Ansicht.

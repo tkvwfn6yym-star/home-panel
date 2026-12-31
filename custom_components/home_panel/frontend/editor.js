@@ -125,7 +125,7 @@ export function makeEditor(H, UI) {
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
         swatch("Wandfarbe", "", "ew-" + id, [...walls, ["keine", R.WALLS.keine, "var(--bg2)", "", "mdi:tree-outline"]], l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : "Einzelne Wände im Bild antippen, um Höhe und Farbe zu ändern.") +
-      (none ? grp("Geländer", `<div class="sr">${text("Geländer zeigen", "Im Haus fehlt es dort, wo ein Raum anschließt")}<button class="sw${l.rail ? " on" : ""}" role="switch" aria-checked="${!!l.rail}" aria-label="Geländer zeigen" data-act="erail" data-id="${e}"><i></i></button></div>`) : "") +
+      (none ? grp("Geländer", pick("Geländer", "Im Haus fehlt es dort, wo ein Raum anschließt", "er-" + id, [[0, "Keins"], [1, "Glas"], [2, "Gemauerte Brüstung"]], l.rail || 0, `data-act="erail" data-id="${e}"`)) : "") +
       grp("Vorlage", pick("Einrichtung übernehmen", "Ersetzt Möbel, Boden und Wandfarbe", "et-" + id, Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]]), null, `data-act="etpl" data-id="${e}"`)) +
       (a._cfg.looks[id] ? `<button class="wide" data-act="ereset" data-id="${e}">Auf Vorgabe zurücksetzen</button>` : "")];
   }
@@ -194,7 +194,7 @@ export function makeEditor(H, UI) {
     const { id, k, v } = d;
     if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
     if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0|rail)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
@@ -248,7 +248,6 @@ export function makeEditor(H, UI) {
       }
       case "eown": edit((i) => { const now = R.itemMeters(i)[k], [lo, hi] = { iw: [.1, 6], id: [.1, 6], ih: [.1, 2.5], iz: [0, 2.3] }[k]; return { ...i, [k]: Math.round(Math.max(lo, Math.min(hi, d.set ? Number(v) : now + Number(v))) * 10) / 10 }; }); break;
       case "eown0": edit(({ iw, id: x, ih, iz, ...i }) => i); break;
-      case "erail": put({ rail: l.rail ? 0 : 1 }); break;
       case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
       case "stairm": edit((i) => { const now = k === "h" ? i.h ?? 2.5 : toM(i[k] || { b: 3, m: 5 }[k]), n = Math.round((d.set ? Number(v) : now + Number(v)) * 10) / 10, [lo, hi] = { h: [.5, 3], b: [.5, 3], m: [.3, 6] }[k], c = Math.max(lo, Math.min(hi, n)); return { ...i, [k]: k === "h" ? c : toU(c) }; }); break;
       case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
@@ -264,7 +263,7 @@ export function makeEditor(H, UI) {
           const cv = one("cover", /pergola|lamell/i), li = one("light", /pergola/i); if (cv) it.v = cv; if (li && !l.items.some((i) => i.e === li)) it.e = li;
         }
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : ["dtable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
+        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : ["dtable", "ttable", "glasstable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
         else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v) && v !== "pergola") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
@@ -324,6 +323,7 @@ export function makeEditor(H, UI) {
       const H2 = { ...a._cfg.house_rooms }, plan = { ...a._cfg.plan }; if (value) H2[d.id] = value; else delete H2[d.id]; delete plan[d.id];
       a._save({ house_rooms: H2, plan }); return true;
     }
+    if (act === "erail") { a._save(withLook(a, d.id, { rail: Number(value) })); return true; }
     if (act === "elook") { a._save(withLook(a, d.id, { [d.k]: value })); return true; }
     if (act === "etpl") {
       if (!value) return true;

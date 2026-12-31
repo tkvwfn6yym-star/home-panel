@@ -9,5 +9,5 @@
   "iot_class": "calculated",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.33.1"
+  "version": "0.34.0"
 }

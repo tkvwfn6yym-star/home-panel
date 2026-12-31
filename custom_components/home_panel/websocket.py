@@ -79,7 +79,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     ),
     # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
     vol.Optional("rad"): vol.In([0, 1]),
-    vol.Optional("rail"): vol.In([0, 1]),       # Gelaender um Balkon oder Terrasse
+    vol.Optional("rail"): vol.In([0, 1, 2]),    # Gelaender um Balkon oder Terrasse: 1 = Glas, 2 = gemauerte Bruestung
     vol.Optional("man"): vol.All([_NUM], vol.Length(min=2, max=2)),   # Platz der Person
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(

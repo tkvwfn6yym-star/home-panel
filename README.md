@@ -102,6 +102,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 ## Boden und Raumvorlagen
 - Boden für alle Räume: Einstellungen > Grundriss und Einrichtung > „Böden“. Räume mit eigenem Boden behalten ihren.
 - Einstellungen > Grundriss und Einrichtung > Räume > Raum > „Vorlage“ ersetzt Möbel, Boden und Wandfarbe. Größe, Fenster und Türen bleiben. Maße der Möbel sind geschätzt und lassen sich ändern.
+- Balkon und Terrasse: „Geländer“ kennt Keins, Glas und Gemauerte Brüstung (`rail` 0, 1, 2).
 - Neue Böden stehen in `raum.js` unter `FLOORS` und in `home-panel.js` als `--fl-<name>` (hell und dunkel), dazu in `websocket.py` bei `floor_all`.
 
 ## Pergola
