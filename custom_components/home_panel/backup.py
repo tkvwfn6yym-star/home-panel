@@ -12,7 +12,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, VERSION
+from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, OWN_PART, PARTS, VERSION
+
+ALL_PARTS = [*PARTS, OWN_PART]
 
 
 def upgrade(saved: dict[str, Any]) -> None:
@@ -53,16 +55,41 @@ async def async_store(hass: HomeAssistant) -> None:
     await data["store"].async_save({**data["config"], "devices": data["devices"]})
 
 
-def snapshot(hass: HomeAssistant) -> dict[str, Any]:
-    """Vollstaendiger Stand, wie er exportiert und wieder importiert wird."""
+def merge(
+    current: dict[str, Any], incoming: dict[str, Any], parts: list[str], rooms: list[str] | None = None
+) -> dict[str, Any]:
+    """Nur die gewaehlten Teile ersetzen. Was in der Sicherung fehlt, stand dort auf der Vorgabe.
+
+    rooms: vom Teil "raeume" nur die Einrichtung dieser Raeume uebernehmen, Grundriss usw. bleiben.
+    """
+    out = dict(current)
+    for part in parts:
+        if part == OWN_PART:
+            continue
+        if part == "raeume" and rooms is not None:
+            new = {area: look for area, look in incoming.get("looks", {}).items() if area in rooms}
+            out["looks"] = {**current.get("looks", {}), **new}
+            continue
+        for key in PARTS[part]:
+            out.pop(key, None)
+            if key in incoming:
+                out[key] = incoming[key]
+    return out
+
+
+def snapshot(hass: HomeAssistant, parts: list[str] | None = None) -> dict[str, Any]:
+    """Stand, wie er exportiert und wieder importiert wird. Ohne parts vollstaendig."""
     data = hass.data[DOMAIN]
+    chosen = ALL_PARTS if parts is None else [p for p in ALL_PARTS if p in parts]
+    keys = {key for part in chosen if part in PARTS for key in PARTS[part]}
     return {
         "app": "home-panel",                       # daran erkennt der Import die Datei
         "version": VERSION,
         "created": dt_util.now().isoformat(timespec="seconds"),
         "level": data["config"].get("level", LEVEL),
-        "config": {k: v for k, v in data["config"].items() if k in DEFAULT_CONFIG},
-        "devices": data["devices"],
+        "parts": chosen,                           # nur diese Teile stehen in der Datei
+        "config": {k: v for k, v in data["config"].items() if k in DEFAULT_CONFIG and k in keys},
+        "devices": data["devices"] if OWN_PART in chosen else {},
     }
 
 
@@ -76,8 +103,15 @@ class ExportView(HomeAssistantView):
         """Nur Administratoren duerfen exportieren."""
         if not request["hass_user"].is_admin:
             raise Unauthorized
-        body = json.dumps(snapshot(request.app["hass"]), ensure_ascii=False, indent=2)
-        name = f"home-panel-einstellungen-{dt_util.now():%Y-%m-%d}.json"
+        parts = None
+        if "parts" in request.query:               # Auswahl, z. B. ?parts=raeume,licht
+            parts = request.query["parts"].split(",")
+            if any(part not in ALL_PARTS for part in parts):
+                return web.Response(status=400, text="Unbekannter Teil")
+        file = snapshot(request.app["hass"], parts)
+        body = json.dumps(file, ensure_ascii=False, indent=2)
+        kind = "komplett" if len(file["parts"]) == len(ALL_PARTS) else "auswahl"
+        name = f"home-panel-{kind}-{dt_util.now():%Y-%m-%d-%H%M}.json"
         return web.Response(
             body=body.encode("utf-8"),
             content_type="application/json",

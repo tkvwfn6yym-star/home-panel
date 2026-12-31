@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.35.0"
+VERSION = "0.36.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -41,6 +41,29 @@ DEVICE_KEYS = frozenset({
     "locked_entities", "quiet_entities", "rooms", "sensors",
     "calendars", "todo_lists", "cam_refresh", "cam_battery",
 })
+
+# Teile einer Sicherung, einzeln exportierbar und wiederherstellbar. Jede Einstellung aus
+# DEFAULT_CONFIG gehoert zu genau einem Teil (ein Test prueft das). Die Namen dazu stehen in
+# frontend/sicherung.js. Dazu kommt "geraete_eigen": die eigenen Werte einzelner Geraete.
+PARTS = {
+    "raeume": ["looks", "plan", "house_rooms", "house_floors", "signs", "sign_text", "presence", "floor_all",
+               "wall_color", "op_std", "wall_room", "wall_house", "wall_fit"],
+    "anzeige": ["title", "theme", "accent", "tone", "weather", "idle_minutes", "start", "start_floor",
+                "saver_minutes", "saver_color", "saver_show"],
+    "geraete": ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "locked_entities", "quiet_entities",
+                "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
+                "cam_refresh", "cam_battery"],
+    "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "machines", "badges",
+                   "side_picture", "calendars", "todo_lists"],
+    "energie": ["energy", "energy_price", "head_solar", "head_grid", "head_batt", "battery", "surplus"],
+    "rauch": ["smoke"],
+    "beschattung": ["shades"],
+    "licht": ["light_rules", "light_times"],
+    "reinigung": ["clean_plans", "clean_motion", "clean_motion_min", "clean_motion_before", "quick_fan",
+                  "quick_passes", "clean_scripts"],
+    "wandpanel": ["tablet"],
+}
+OWN_PART = "geraete_eigen"
 
 # Startwerte. Es werden nur Abweichungen von Home Assistant gespeichert:
 # Raeume, Etagen und Geraete selbst kommen immer live aus HA.

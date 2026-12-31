@@ -50,7 +50,7 @@ Idee, Konzept und Entwicklung: Thomas Lang, mit Unterstützung von Claude (Anthr
 
 ## Sicherung und Geräte
 
-- Einstellungen > System > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
+- Einstellungen > System > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Komplett oder in Teilen (`PARTS` in `const.py`), beim Wiederherstellen auch einzelne Räume. Ausgewählte Teile werden vollständig ersetzt, der Rest bleibt. Dateien mit einer Auswahl nicht in Versionen vor 0.36.0 einspielen, dort würde alles andere zurückgesetzt. Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
 - Einstellungen > System > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
 - Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
 
@@ -227,7 +227,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `plan.py` | Geplante Reinigungen starten |
 | `frontend/energie.js` | Ansicht Energie |
-| `frontend/geraete.js` | Eigene Einstellungen je Gerät, Export und Import |
+| `frontend/geraete.js` | Eigene Einstellungen je Gerät |
+| `frontend/sicherung.js` | Export und Import, komplett oder in Teilen |
 | `backup.py` | Exportdatei, Speichern, alte Stände anpassen |
 | `frontend/editor.js` | Raum einrichten, Grundriss anordnen |
 | `frontend/person.js` | Ansicht einer Person mit Karte |

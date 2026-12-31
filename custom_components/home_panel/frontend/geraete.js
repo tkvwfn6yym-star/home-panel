@@ -1,5 +1,5 @@
 /* ============================================================================
- * Home-Panel - Eigene Einstellungen je Geraet, Export und Import
+ * Home-Panel - Eigene Einstellungen je Geraet (Export und Import: sicherung.js)
  * Ein Geraet erkennt sich an einer Kennung im Speicher seines Browsers. In Home
  * Assistant liegen dazu nur die abweichenden Werte: { kennung: { name, config } }.
  * Welche Werte abweichen duerfen, prueft auch der Server (DEVICE_KEYS in const.py).
@@ -65,17 +65,6 @@ export function makeDevices(H, UI) {
     return [d.name, me ? "Dieses Gerät" : "", grp("Eigene Bereiche", Object.keys(GROUPS).filter((g) => has(d, g)).map((g) => `<div class="sr">${text(GROUPS[g][0], GROUPS[g][1])}</div>`).join("") || `<div class="sr">${text("Keine", "Es gilt überall das Gemeinsame")}</div>`) +
       (me ? "" : grp("", "", "„Als Vorlage kopieren“ übernimmt die Werte einmalig. Mit „Auf diesem Gerät verwenden“ teilen sich beide Geräte dauerhaft dieselben Einstellungen.") + b("devcopy", "Als Vorlage kopieren") + b("devuse", "Auf diesem Gerät verwenden")) + b("devdel", "Eigene Einstellungen löschen")];
   }
-  function backupPage(a) {
-    const f = a._imp, prev = a._cfg.previous, n = Object.keys(f?.devices || {}).length, rooms = Object.keys(f?.config?.looks || {}).length;
-    return ["Export und Import", "Speichert alle Einstellungen des Panels in einer Datei, auch eingerichtete Räume und eigene Einstellungen der Geräte.",
-      grp("Exportieren", "", "Die Datei enthält Namen von Räumen, Geräten und Personen, aber keine Passwörter.") + `<button class="wide" data-act="export">Einstellungen exportieren</button>` +
-      grp("Importieren", f ? `<div class="sr">${text(f.name, `Vom ${when(f.created)}, Version ${f.version}`)}</div>` +
-          toggle("Gemeinsame Einstellungen", rooms ? `${rooms} ${rooms === 1 ? "eingerichteter Raum" : "eingerichtete Räume"}` : "Ohne eingerichtete Räume", f.useConfig, 'data-act="impset" data-k="useConfig"') +
-          toggle("Eigene Einstellungen der Geräte", n ? `${n} ${n === 1 ? "Gerät" : "Geräte"}` : "Keine in der Datei. Vorhandene werden entfernt.", f.useDevices, 'data-act="impset" data-k="useDevices"') : "",
-        f ? "Was eingeschaltet ist, wird vollständig durch den Inhalt der Datei ersetzt." : "Du siehst zuerst, was in der Datei steckt. Geändert wird erst nach deiner Bestätigung.") +
-      (f ? `<button class="wide go" data-act="import"${f.useConfig || f.useDevices ? "" : " disabled"}>Wiederherstellen</button><button class="wide" data-act="impno">Abbrechen</button>` : `<label class="wide file">Datei auswählen<input type="file" id="f-imp" data-act="impfile" accept=".json,application/json"></label>`) +
-      (prev ? grp("Stand davor", "", `Gesichert am ${when(prev)}, vor dem letzten Import oder Zurücksetzen.`) + `<button class="wide" data-act="impback">Zu diesem Stand zurückkehren</button>` : "")];
-  }
   // Hinweis auf jeder Seite, fuer wen sie gilt
   function scope(a, root) {
     if (SHARED.includes(root)) return `<p class="scope">${ico("mdi:devices")}Gilt für alle Geräte</p>`;
@@ -89,13 +78,6 @@ export function makeDevices(H, UI) {
     try { await a._hass.callWS({ type: "home_panel/config/replace", ...msg }); a._undo = []; a._imp = null; a._say(done); }
     catch (e) { a._say(`Nicht wiederhergestellt: ${e?.message || "unbekannter Fehler"}`); }
     a._queue();
-  }
-  async function download(a) {
-    try {                                // unterschriebene Adresse wie bei den Sicherungen von HA, laeuft auch in der App
-      const { path } = await a._hass.callWS({ type: "auth/sign_path", path: "/api/home_panel/export" });
-      const l = document.createElement("a"); l.href = a._hass.hassUrl?.(path) ?? path; l.download = ""; l.style.display = "none";
-      document.body.append(l); l.click(); l.remove();
-    } catch (e) { a._say(`Export nicht möglich: ${e?.message || "unbekannter Fehler"}`); }
   }
   function click(a, act, d) {
     const own = a._own, D = devices(a), id = d.id;
@@ -122,11 +104,6 @@ export function makeDevices(H, UI) {
       }
       case "devuse": if (keepId(id)) { a._dev = id; a._undo = []; a._apply(); a._show("settings", "geraet"); } else a._say("Dieser Browser speichert nichts dauerhaft"); return true;
       case "devdel": a._ask(`Eigene Einstellungen von „${D[id].name}“ löschen?`, "Löschen", () => { a._saveDevice(id, null); a._show("settings", "geraet"); }); return true;
-      case "export": download(a); return true;
-      case "impset": a._imp = { ...a._imp, [d.k]: !a._imp[d.k] }; a._queue(); return true;
-      case "impno": a._imp = null; a._queue(); return true;
-      case "import": { const f = a._imp;
-        a._ask("Jetzige Einstellungen durch die Datei ersetzen?", "Ersetzen", () => replace(a, { ...(f.useConfig ? { config: f.config, level: f.level } : {}), ...(f.useDevices ? { devices: f.devices } : {}) }, "Einstellungen wiederhergestellt")); return true; }
       case "impback": a._ask("Zum gesicherten Stand zurückkehren? Der jetzige Stand wird dabei ebenfalls gesichert.", "Zurückkehren", () => replace(a, { previous: true }, "Früherer Stand wiederhergestellt")); return true;
       case "sreset": a._ask("Alle Einstellungen des Panels zurücksetzen, auch die der einzelnen Geräte?", "Zurücksetzen", () => replace(a, { config: {}, devices: {} }, "Zurückgesetzt. Unter „Export und Import“ kommst du zum Stand davor zurück.")); return true;
     }
@@ -137,14 +114,5 @@ export function makeDevices(H, UI) {
     if (value.trim() && a._own) a._saveDevice(a._dev, { ...a._own, name: value.trim() }); else a._queue();
     return true;
   }
-  async function file(a, input) {        // Datei lesen und pruefen, noch nichts aendern
-    const f = input.files?.[0]; input.value = ""; if (!f) return;
-    let x = null;
-    try { if (f.size < 2e6) x = JSON.parse(await f.text()); } catch { /* keine JSON-Datei */ }
-    if (x?.app !== "home-panel" || typeof x.config !== "object" || !x.config) { a._say("Das ist keine Sicherung von Home-Panel"); return; }
-    const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => k in H.DEFAULTS && !["clean", "shade_defaults", "shades_state", "light_defaults", "light_state", "plan_defaults", "plan_state"].includes(k)));      // Unbekanntes aus neueren Versionen weglassen
-    a._imp = { name: f.name, created: x.created, version: String(x.version || "unbekannt"), level: Number(x.level) || 0, config, devices: x.devices && typeof x.devices === "object" ? x.devices : {}, useConfig: true, useDevices: true };
-    a._queue();
-  }
-  return { devicePage, oneDevice, backupPage, scope, click, change, file, count, owns };
+  return { devicePage, oneDevice, scope, click, change, count, owns, replace, when };
 }

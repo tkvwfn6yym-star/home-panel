@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.36.0 (31.12.2026)
+
+- Neu: Export und Wiederherstellen in Teilen. Elf Teile einzeln wählbar, beim Wiederherstellen auch einzelne Räume. Zu jedem Teil steht dabei, was drinsteckt.
+- Behoben: Beim Import gingen in 0.35.0 die Einstellungen zum Wandpanel verloren. In der Exportdatei waren sie enthalten, ältere Dateien lassen sich also weiter verwenden.
+- Ein Test prüft jetzt, dass jede Einstellung in der Sicherung enthalten ist.
+
 ## 0.35.0 (31.12.2026)
 
 - Neu: Einstellungen > Wandpanel. Der Bewegungsmelder am Tablet beendet den Bildschirmschoner und schaltet mit Fully Kiosk Browser auch den Bildschirm ein. Einstellbar: Melder, Wartezeit bis zum Bildschirmschoner und bis der Bildschirm ausgeht, Verhalten nachts (wie tagsüber, gedimmt, nicht wecken), Einschalten bei Rauchalarm, Probe. Vorgabe: Aus.

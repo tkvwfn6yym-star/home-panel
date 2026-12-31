@@ -19,8 +19,8 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .backup import async_store, share_home, snapshot, upgrade
-from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
+from .backup import async_store, merge, share_home, snapshot, upgrade
+from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -429,6 +429,7 @@ def ws_subscribe(
         config["tablet_state"] = hass.data[DOMAIN]["tablet"].describe()   # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
         config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
+        config["parts"] = PARTS                              # Teile einer Sicherung
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
         previous = hass.data[DOMAIN]["previous"]
         config["previous"] = previous["created"] if previous else None
@@ -519,6 +520,9 @@ async def ws_device(
         vol.Optional("config"): CONFIG_SCHEMA,
         vol.Optional("level", default=0): vol.All(int, vol.Range(min=0)),
         vol.Optional("devices"): FILE_DEVICES_SCHEMA,
+        # Nur diese Teile ersetzen (const.PARTS), ohne: alles, was mitgeschickt wird
+        vol.Optional("parts"): vol.All([vol.In([*PARTS, OWN_PART])], vol.Length(min=1)),
+        vol.Optional("rooms"): _IDS,           # vom Teil "raeume" nur diese Raeume
         vol.Optional("previous"): True,        # stattdessen den Stand davor zurueckholen
     }
 )
@@ -536,14 +540,17 @@ async def ws_replace(
         if (source := data["previous"]) is None:
             connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Kein früherer Stand")
             return
+    parts = msg.get("parts")
     before = snapshot(hass)
     await data["previous_store"].async_save(before)          # erst sichern, dann aendern
     data["previous"] = before
     if "config" in source:
         config = {**source["config"], "level": source.get("level", 0)}
         upgrade(config)
+        if parts:
+            config = merge(data["config"], config, parts, msg.get("rooms"))
         data["config"] = {**config, "level": LEVEL}
-    if "devices" in source:
+    if "devices" in source and (not parts or OWN_PART in parts):
         data["devices"] = deepcopy(source["devices"])
         share_home(data["config"], data["devices"])          # Dateien und Staende aus 0.11.0
     await async_store(hass)

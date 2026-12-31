@@ -61,7 +61,8 @@ export function makeSettings(H) {
 
   // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
   const editor = H.makeEditor(H, { grp, text, select, pick, swatch, drop });
-  const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet, Export und Import (geraete.js)
+  const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet (geraete.js)
+  const bk = H.makeBackup(H, { grp, text, toggle }, dev);         // Export und Import (sicherung.js)
 
   const auto = H.makeAutomations(H, { grp, text, toggle, link, pick, drop });      // Regeln fuer Rolllaeden (automationen.js)
 
@@ -110,7 +111,7 @@ export function makeSettings(H) {
   /* ---- Seiten ---- */
   const PAGES = {
     rolllaeden: auto.listPage, licht: rules.lightList, putzplan: rules.planList,
-    geraet: dev.devicePage, sicherung: dev.backupPage,
+    geraet: dev.devicePage, sicherung: bk.page,
     allgemein: (a) => ["Allgemein", "", grp("", `<label class="sr">${text("Titel", "Überschrift der Übersicht")}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select("Wetter", "Quelle für Temperatur und Vorhersage", "f-weather", [["", "Automatisch"], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather")) +
       select("Zurück zur Übersicht", "Nur Tablet und PC, wenn niemand tippt", "f-idle", [[0, "Nie"], ...[1, 2, 5, 10].map((n) => [n, `nach ${n} min`])], a._cfg.idle_minutes, cfg("idle_minutes")))],
@@ -281,7 +282,7 @@ export function makeSettings(H) {
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d) || H.WP.click(a, act, d)) return true;
+    if (editor.click(a, act, d) || dev.click(a, act, d) || bk.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d) || H.WP.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
@@ -325,7 +326,7 @@ export function makeSettings(H) {
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click, change, submit, editor, file: dev.file, watch: (a) => [...auto.watch(a, a._view.id), ...rules.watch(a, a._view.id)] };
+  return { view, click, change, submit, editor, file: bk.file, watch: (a) => [...auto.watch(a, a._view.id), ...rules.watch(a, a._view.id)] };
 }
 
 export const SETTINGS_CSS = `

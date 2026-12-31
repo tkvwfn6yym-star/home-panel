@@ -45,7 +45,7 @@ def test_versions_match():
     """Python, Manifest und beide JavaScript-Dateien tragen dieselbe Version."""
     base = Path(__file__).parents[1] / "custom_components" / DOMAIN
     script = (base / "frontend" / "home-panel.js").read_text(encoding="utf-8")
-    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln", "energie", "akku", "rauch", "verbrauch", "detail", "solar", "tablet"):
+    for name in ("settings", "raum", "editor", "person", "farben", "kamera", "wetter", "geraete", "automationen", "regeln", "energie", "akku", "rauch", "verbrauch", "detail", "solar", "tablet", "sicherung"):
         assert f'"./{name}.js?v={VERSION}"' in script
         assert (base / "frontend" / f"{name}.js").is_file()
     assert "await import" not in script.replace('Kein "await import"', "")
@@ -388,3 +388,69 @@ async def test_floor_for_all_rooms(hass, hass_ws_client):
     for nr, floor in enumerate([*floors, "", "lava"], 1):
         await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": {"floor_all": floor}})
         assert (await ws.receive_json())["success"] is (floor != "lava"), floor
+
+
+def test_every_setting_belongs_to_one_part():
+    """Sicherung: Keine Einstellung darf fehlen oder doppelt sein, jeder Teil hat einen Namen."""
+    from custom_components.home_panel.const import DEFAULT_CONFIG, OWN_PART, PARTS
+    from custom_components.home_panel.websocket import CONFIG_SCHEMA
+
+    keys = [key for part in PARTS.values() for key in part]
+    assert sorted(keys) == sorted(DEFAULT_CONFIG) == sorted(str(k) for k in CONFIG_SCHEMA.schema)
+    text = (Path(__file__).parent.parent / "custom_components/home_panel/frontend/sicherung.js").read_text(encoding="utf-8")
+    names = re.search(r"PART_INFO = \{(.*?)\n\};", text, re.S)[1]
+    assert set(re.findall(r"^  (\w+): \[", names, re.M)) == set(PARTS) and OWN_PART in text
+
+
+async def test_backup_in_parts(hass, hass_client, hass_client_no_auth, hass_ws_client):
+    """Ausgewaehlte Teile exportieren und wiederherstellen, alles andere bleibt."""
+    await _setup(hass)
+    ws, data = await hass_ws_client(hass), hass.data[DOMAIN]
+
+    async def send(**msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    replace = {"type": "home_panel/config/replace"}
+    old = {"title": "Alt", "looks": {"bad": {"w": 8}, "flur": {"w": 9}}, "plan": {"bad": [1, 1]}, "tablet": {"on": True, "off": 5}}
+    dev = {"iphone-1": {"name": "iPhone", "config": {"columns_phone": 1}}}
+    assert (await send(**replace, config=old, devices=dev))["success"]
+    client = await hass_client()
+    full = json.loads(await (await client.get("/api/home_panel/export")).text())
+    assert full["config"] == old and full["devices"] == dev and len(full["parts"]) == 11
+    # Unterschriebene Adresse wie im Panel, ohne Anmeldung
+    path = (await send(type="auth/sign_path", path="/api/home_panel/export?parts=raeume,wandpanel"))["result"]["path"]
+    res = await (await hass_client_no_auth()).get(path)
+    assert res.status == 200 and "auswahl" in res.headers["Content-Disposition"]
+    some = json.loads(await res.text())
+    assert some["config"] == {k: old[k] for k in ("looks", "plan", "tablet")} and some["devices"] == {} and some["parts"] == ["raeume", "wandpanel"]
+    assert (await client.get("/api/home_panel/export?parts=quatsch")).status == 400
+
+    new = {"title": "Neu", "looks": {"bad": {"w": 5}, "wc": {"w": 4}}, "wall_color": "weiss", "tablet": {"on": False}}
+    async def start():
+        assert (await send(**replace, config=new, devices={}))["success"]
+
+    def now():
+        return {k: v for k, v in data["config"].items() if k != "level"}
+
+    body = {"config": full["config"], "level": full["level"], "devices": full["devices"]}
+    # Ein Teil: nur das Wandpanel
+    await start()
+    assert (await send(**replace, **body, parts=["wandpanel"]))["success"]
+    assert now() == {**new, "tablet": old["tablet"]} and data["devices"] == {}
+    # Grundriss: vollstaendig ersetzt. Was in der Datei fehlt, steht wieder auf der Vorgabe
+    await start()
+    assert (await send(**replace, **body, parts=["raeume"]))["success"]
+    assert now() == {"title": "Neu", "tablet": new["tablet"], "looks": old["looks"], "plan": old["plan"]}
+    # Einzelne Raeume: alles andere bleibt
+    await start()
+    assert (await send(**replace, **body, parts=["raeume"], rooms=["bad"]))["success"]
+    assert now() == {**new, "looks": {"bad": {"w": 8}, "wc": {"w": 4}}}
+    # Nur die eigenen Werte der Geraete, danach zurueck zum Stand davor
+    await start()
+    assert (await send(**replace, **body, parts=["geraete_eigen"]))["success"]
+    assert now() == new and data["devices"] == dev
+    assert (await send(**replace, previous=True))["success"]
+    assert now() == new and data["devices"] == {}
+    for bad in ({"parts": []}, {"parts": ["x"]}):
+        assert not (await send(**replace, **body, **bad))["success"]
