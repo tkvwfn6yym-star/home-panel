@@ -133,6 +133,33 @@ const twinBasin = (D) => [[0, 0, 0, .6, D, 2.2, "stone"], [0, 0, 2.2, .66, D, .0
   ...[D * .27, D * .73].flatMap((m, i) => { const w = Math.min(2.2, D * .42), y = m - w / 2; return [[0, y, 2.75, .05, w, 1.95, "mirror"], [.6, y, 1.42, 1.65, w, .36, "*"], [.95, y + .25, 1.78, 1.05, w - .5, .02, "glass"], [.68, m - .06, 1.78, .12, .12, .34, "grey"], [.68, m - .06, 2.12, .45, .12, .07, "grey"], [.1, m + w * .3, 2.27, .22, .22, .4, i ? "plant" : "rust"]]; })];
 // Dasselbe ohne Spiegel, z. B. wenn der Waschtisch vorn im Bild steht (Spiegel sind die einzigen Teile mit "mirror")
 const twinBasinPlain = (D) => twinBasin(D).filter((b) => b[6] !== "mirror");
+/* ---------- Kinderzimmer nach Fotos ----------
+ * Hochbett: unten offene Faecher mit Boxen (4 x 2) und ein Schrank am Fussende (y = 0), darueber Bett mit
+ * Rahmen, an der Wand Lamellen mit senkrechtem LED-Streifen und Haengeschraenke. Kopfende bei y = D. */
+const cabinBed = (D) => { const c = (D - 2.3) / 4, top = 3.75, P3 = parts2(D, 2.4), out = [
+  [0, 0, 0, 3.1, D, 1.95, "*"], [3.1, .1, .3, .05, 1.7, 1.55, "*"], [3.1, 1.95, .12, .02, D - 2.15, 1.72, "grey"],
+  ...[0, 1, 2, 3].flatMap((i) => [0, 1].map((k) => [3.12, 2.02 + i * c, .16 + k * .86, .06, c - .12, .76, [["soft", "white"], ["dark", "white"], ["dark", "dark"], ["white", "soft"]][i][1 - k]])),
+  [0, 0, 1.95, 3.35, D, .5, "*"], [.3, .2, 2.45, 2.9, D - .4, .2, "white"], [.3, .3, 2.65, 2.95, D - 2, .2, "blue"], [.5, .6, 2.85, .8, D - 3, .02, "rust"], [1.9, .9, 2.85, .8, D - 3.4, .02, "soft"], [.6, D - 1.5, 2.65, 2.2, 1.1, .32, "soft"],
+  [0, D - .14, 1.95, 3.35, .14, 1.2, "*"], [0, 0, 1.95, 3.35, .14, .85, "*"], [0, 0, 2.45, .28, D, .45, "*"],
+  [0, .15, 2.9, .05, D - .3, .85, "dark"], ...Array.from({ length: Math.round((D - .4) / .3) }, (_, i) => [.05, .22 + i * .3, 2.9, .04, .17, .85, "grey"]), [.09, D - 1.45, 2.9, .06, .14, .85, "!"],
+  [0, 0, top, .1, D, 1.35, "*"], [.1, 0, top, 1.05, D, .1, "*"], [.1, 0, top + .62, 1, D, .07, "*"], [.1, 0, top + 1.25, 1.05, D, .1, "*"], ...P3.map(([y]) => [.1, y, top + .1, 1.05, .1, 1.15, "*"]), [.1, D - .1, top + .1, 1.05, .1, 1.15, "*"],
+  ...P3.flatMap(([y, w, i]) => [[.35, y + .3, top + .1, .5, w * .5, .34, TONES[i % 6]], [.35, y + w * .62, top + .1, .5, w * .25, .22, "grey"], [.35, y + .4, top + .69, .4, .35, .36, TONES[(i + 3) % 6]], [.35, y + 1.2, top + .69, .4, .4, .28, TONES[(i + 1) % 6]]])];
+  return out; };
+// Zwei Stufen aus Regalwuerfeln, die offenen Seiten mit dunklen Boxen
+const cubeSteps = [[0, 0, 0, 1.4, 1.35, 1.75, "*"], [1.4, 0, 0, 1.4, 1.35, .9, "*"], [.12, 1.35, .1, 1.16, .04, .7, "dark"], [.12, 1.35, .95, 1.16, .04, .7, "dark"], [1.52, 1.35, .1, 1.16, .04, .7, "dark"]];
+/* Lamellenwand mit Fernseher, zwei Borden mit neutralen Modellen und zwei senkrechten LED-Streifen.
+ * Steht sie an einer vorderen Wand (r = 2 oder 3), fehlen die Lamellen, sonst saehe man den Raum nicht. */
+const tvPanel = (D, it) => { const back = (it?.r || 0) % 4 > 1, tvw = Math.min(D - .3, 4), y0 = (D - tvw) / 2, n = Math.round(D / .32);
+  return [...(back ? [] : [[0, 0, .2, .08, D, 4.95, "dark"], ...Array.from({ length: n }, (_, i) => [.08, i * D / n + .04, .2, .05, D / n - .1, 4.95, "grey"]), [0, 0, 0, .16, D, .22, "white"]]),
+    [.13, .16, 1.3, .06, .12, 3.8, "!"], [.13, D - .28, 1.3, .06, .12, 3.8, "!"], [.2, y0, 1.95, .14, tvw, 1.35, "%"],
+    [.05, 0, 1.15, .95, D, .16, "white"], [.05, 0, 3.65, .95, D, .16, "white"], [.4, D * .4, 1.31, .3, .8, .35, "dark"], [.4, D * .78, 1.31, .3, .3, .4, "blue"],
+    [.35, .25, 3.81, .4, .9, .3, "blue"], [.4, .5, 4.11, .3, .4, .4, "rust"], [.35, D * .42, 3.81, .45, .7, .6, "wood"], [.4, D * .46, 4.41, .35, .4, .3, "plant"], [.35, D * .76, 3.81, .4, .6, .25, "plant"], [.4, D * .78, 4.06, .25, .4, .6, "rust"]]; };
+// Weiches Sofa aus zwei Kordmodulen; die schmalen Baender deuten die Naehte an
+const cordSofa = (D) => [[0, 0, 0, .95, D, 1.55, "*"], [.95, 0, 0, 2.2, D, .85, "*"], [.3, 0, 0, 2.85, .6, 1.25, "*"], [.3, D - .6, 0, 2.85, .6, 1.25, "*"], [1, D / 2 - .03, .85, 2.15, .06, .03, "dark"], ...[.35, .7].flatMap((x) => [[x, .1, 1.55, .04, D - .2, .02, "dark"]]), ...parts2(D - 1.4, .5).map(([y]) => [.95, .7 + y, .9, .03, .05, .6, "dark"]), [1.2, D * .58, .88, 1.5, D * .24, .16, "soft"], [1.1, D * .2, .88, .8, .9, .45, "rust"]];
+// Vier Eckborde uebereinander mit kleinen Modellen
+const cornerShelf = [1.45, 2.4, 3.35, 4.3].flatMap((z, i) => [[0, 0, z, 1, 1, .14, "*"], ...(i < 3 ? [[.25, .25, z + .14, .5, .45, [.45, .3, .25][i], ["dark", "rust", "blue"][i]], [.35, .32, z + .14 + [.45, .3, .25][i], .28, .28, .2, ["dark", "grey", "wood"][i]]] : [])]);
+// Turmventilator
+const towerFan = [[0, 0, 0, .9, .9, .08, "dark"], [.15, .15, .08, .6, .6, 2, "*"], [.75, .25, .35, .02, .4, 1.1, "dark"], [.75, .28, 1.6, .02, .34, .32, "dark"], [.15, .15, 2.08, .6, .6, .06, "dark"]];
 // Handtuchheizkoerper mit Handtuechern
 const towelRail = () => [[0, 0, .5, .14, .12, 3.9, "*"], [0, 1.9, .5, .14, .12, 3.9, "*"], ...Array.from({ length: 13 }, (_, i) => [.02, .12, .6 + i * .29, .1, 1.78, .1, "*"]), [.14, .2, 1.7, .12, .5, 2.2, "blue"], [.14, .76, 1.3, .12, .5, 2.6, "rust"], [.14, 1.32, 1.9, .12, .46, 2, "soft"]];
 // Wuerfelregal: rows Reihen uebereinander, Boxen in wechselnder Farbe
@@ -279,6 +306,12 @@ export const ITEMS = {
   basin: ["Waschbecken", 2.4, 1.6, "white", [[0, 0, 1.4, 2.4, 1.6, .6, "*"]]],
   toilet: ["Toilette", 3, 2, "white", [[0, 0, 0, .8, 2, 2.6, "*"], [.8, .2, 0, 2.2, 1.6, 1.1, "*"]]],
   stairs: ["Treppe", 3, 10, "wood", stairs],
+  cabinbed: ["Hochbett mit Schränken", 3.35, 7.2, "white", cabinBed],
+  cubesteps: ["Stufen aus Regalwürfeln", 2.8, 1.4, "white", cubeSteps],
+  tvpanel: ["Lamellenwand mit Fernseher", 1, 4.4, "white", tvPanel],
+  cordsofa: ["Kordsofa", 3.15, 6.6, "grey", cordSofa],
+  cornershelf: ["Eckborde mit Modellen", 1, 1, "white", cornerShelf],
+  towerfan: ["Turmventilator", .9, .9, "white", towerFan],
   loft: ["Hochbett mit Regal", 6.2, 3.12, "blue", loftBed],
   dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.15, 2, 1.4, 1.7, .05, .28, "dark"]]],
   washer: ["Waschmaschine", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.4, 2, .4, 1.2, .05, 1, "blue"]]],
@@ -334,12 +367,13 @@ export const ITEMS = {
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
-export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen"];      // Moebel mit einstellbarer Laenge
+export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "cabinbed", "tvpanel", "cordsofa", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen"];      // Moebel mit einstellbarer Laenge
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
  * Teil des Moebels: Das Licht erscheint hinter dem Bildschirm in ihrer Farbe. */
 export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
 /* Moebel mit eingebauter Lampe (it.e). Bei der Pergola steht in it.v der Antrieb der Lamellen: 0 % = zu, 100 % = offen */
-export const LAMPED = [...AMBI, "pergola"];
+export const LAMPED = [...AMBI, "pergola", "cabinbed", "tvpanel"];
+const LEDS = ["cabinbed", "tvpanel"], SCREENS = [...TVS, "tvpanel"];      // Moebel mit senkrechten LED-Streifen; alles mit Bildschirm
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
 export const CEILING = ["pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "cfan"];                      // haengen von der Decke
@@ -355,14 +389,14 @@ export const ONTOP = ["tlamp", "dlamp", "candle", "pend", "pendbar"];           
 const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
   "Wände und Treppen": ["part", "half", "pillar", "stairs"],
-  Wohnen: ["sofa", "woodsofa", "corner", "armchair", "relax", "coffee", "tv", "tva", "tvw", "tvwa", "low", "books", "lowbooks", "glasscase", "shelf", "wshelf", "media", "cubes", "cubes2", "showcase", "bricks", "piano", "xmas"],
-  Schlafen: ["bed", "boxspring", "single", "loft", "night", "wardrobe", "fitted", "mirrorcase", "dresser", "toys"],
+  Wohnen: ["sofa", "woodsofa", "cordsofa", "corner", "armchair", "relax", "coffee", "tv", "tva", "tvw", "tvwa", "tvpanel", "low", "books", "lowbooks", "glasscase", "shelf", "wshelf", "media", "cubes", "cubes2", "showcase", "cornershelf", "bricks", "piano", "xmas"],
+  Schlafen: ["bed", "boxspring", "single", "loft", "cabinbed", "cubesteps", "night", "wardrobe", "fitted", "mirrorcase", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "lift", "liftj", "ochair", "gamer", "showcase", "server"],
   "Küche und Essen": ["sinkrow", "cookrow", "tallunit", "counter", "counter2", "dish", "stove", "fridge", "island", "dtable", "ttable", "chair", "shell", "bench", "stool"],
   Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "bath2n", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer"],
   "Flur und Lager": ["coat", "shoes", "wpanel", "mirrorcase", "stickvac", "heavy", "crate", "fuse", "mat", "leaf"],
   Licht: LIGHTS,
-  Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "cfan"],
+  Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "towerfan", "cfan"],
   Draußen: ["gtable", "glasstable", "gchair", "highchair", "grill", "gasgrill", "raisedbed", "slatfence", "zipscreen", "battery", "lantern", "pergola", "tree", "bike", "car", "panel"],
 };
 export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Ziegel", brown: "Dunkelbraun", blue: "Blau", plant: "Grün", grey: "Grau", stone: "Beige Fliesen", dark: "Dunkel" };
@@ -559,7 +593,7 @@ function boards(P, r, low) {
   return fill + `<path d="${seams}" class="plank"/>`;
 }
 /* Moebel aus vielen Teilen brauchen die genaue Reihenfolge beim Zeichnen. Sie zu bestimmen dauert laenger, daher wird sie gemerkt */
-const SOLID = ["books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
+const SOLID = ["cabinbed", "cubesteps", "tvpanel", "cordsofa", "cornershelf", "towerfan", "books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const key = SOLID.includes(it.t) && JSON.stringify([it, cap, low]); if (key && BOXES.has(key)) return BOXES.get(key);
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
@@ -614,6 +648,7 @@ function itemSvg(P, it, cap, light, low, on) {
     g += poly([f(x, y + d, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .55)) + poly([f(x + w, y, z), f(x + w, y + d, z), f(x + w, y + d, z + h), f(x + w, y, z + h)], tint(light, .35)) +
       poly([f(x, y, z + h), f(x + w, y, z + h), f(x + w, y + d, z + h), f(x, y + d, z + h)], tint(light, .75));
     if (it.t === "strip") for (const [bw, bo] of [28, 25, 22, 19.5, 17, 14.5, 12, 9.5, 7].map((n, i) => [n, .028 + i * .009])) halo += `<polyline points="${pts(w > d ? [f(x, y, z), f(x + w, y, z)] : [f(x, y, z), f(x, y + d, z)])}" class="beam" style="stroke:${tint(light, .2)};stroke-width:${bw};opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
+    else if (LEDS.includes(it.t)) for (const [bw, bo] of [22, 17, 12, 8, 5].map((n, i) => [n, .05 + i * .03])) halo += `<polyline points="${pts([f(x + w / 2, y + d / 2, z), f(x + w / 2, y + d / 2, z + h)])}" class="beam" style="stroke:${tint(light, .2)};stroke-width:${bw};opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
     else halo += `<circle cx="${cx}" cy="${cy}" r="${(it.t === "fairy" || it.t === "xmas" ? 7 : Math.max(12, Math.max(w, h) * S * 2.3)).toFixed(1)}" class="halo" fill="url(#${hid})"/>`;
   }
   const tv = list.find((b) => b.tv);
@@ -622,8 +657,8 @@ function itemSvg(P, it, cap, light, low, on) {
     if (light && AMBI.includes(it.t)) for (const [bw, bo] of [30, 25.5, 21, 17, 13, 9, 5].map((n, i) => [n, .05 + i * .035])) halo += `<polygon points="${pts(face(side ? (r ? x + w : x) : (r === 3 ? y + d : y), 0))}" class="beam" style="stroke:${tint(light, .12)};stroke-width:${bw};stroke-linejoin:round;opacity:${(bo * (.5 + .5 * lv)).toFixed(2)}"/>`;
     if (on && r < 2) g += poly(face(side ? x + w : y + d, .14), "url(#tvpic)") + `<linearGradient id="tvpic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe3f7"/><stop offset=".55" stop-color="#5ea6d6"/><stop offset="1" stop-color="#3c6ea8"/></linearGradient>`;
   }
-  if (halo && it.t !== "strip" && !tv) halo = `<radialGradient id="${hid}"><stop offset=".1" stop-color="${tint(light, .25)}" stop-opacity="${(.35 + .45 * lv).toFixed(2)}"/><stop offset=".5" stop-color="${tint(light, .1)}" stop-opacity="${(.12 + .18 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
-  return halo + g;
+  if (halo && it.t !== "strip" && !tv && !LEDS.includes(it.t)) halo = `<radialGradient id="${hid}"><stop offset=".1" stop-color="${tint(light, .25)}" stop-opacity="${(.35 + .45 * lv).toFixed(2)}"/><stop offset=".5" stop-color="${tint(light, .1)}" stop-opacity="${(.12 + .18 * lv).toFixed(2)}"/><stop offset="1" stop-color="${tint(light, .2)}" stop-opacity="0"/></radialGradient>${halo}`;
+  return LEDS.includes(it.t) ? g + halo.replaceAll('class="beam"', 'class="beam" pointer-events="none"') : halo + g;      // LED-Streifen strahlen auf das Moebel davor
 }
 
 // Ganze Pergola ohne Inhalt, fuer die Auswahlliste
@@ -728,7 +763,7 @@ export function manSpot(l, H = WALL, low = false) {
   if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
 }
 // Radius des Lichtflecks auf dem Boden je Leuchte (Einheiten zu 0,3 m)
-const POOL = { pergola: 2.6, tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, spot2: 3.2, pendbar: 4, lpanel: 5, qpanel: 3.4, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
+const POOL = { cabinbed: 2.4, tvpanel: 2.8, pergola: 2.6, tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, spot2: 3.2, pendbar: 4, lpanel: 5, qpanel: 3.4, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3 };
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
@@ -865,7 +900,7 @@ function roomParts(l, info, o) {
   });
   const draw = (n, c) => {
     if (machine.has(n)) { const m = machine.get(n), [iw, id] = sizeOf(c); badges.push([m.short, P(c.x + iw / 2, c.y + id / 2, 3.4), m.run ? "run" : m.bad ? "bad" : "done"]); }
-    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, TVS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
+    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, SCREENS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
     // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
     if (o.tap && (LIGHTS.includes(c.t) || LAMPED.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;

@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.38.0 (31.12.2026)
+
+- Neu: Möbel fürs Kinderzimmer: Hochbett mit Schränken und LED-Streifen, Stufen aus Regalwürfeln, Lamellenwand mit Fernseher und zwei LED-Streifen, Kordsofa, Eckborde mit Modellen, Turmventilator.
+- Die LED-Streifen im Hochbett und in der Lamellenwand folgen einer gewählten Lampe samt Farbe, Antippen im geöffneten Raum schaltet sie. Der Fernseher zeigt ein Bild, wenn das gewählte Gerät läuft.
+
 ## 0.37.0 (31.12.2026)
 
 - Neu: Möbel „Doppelwaschtisch ohne Spiegel“ (Gruppe Bad), sonst gleich wie der Doppelwaschtisch mit Spiegeln.

@@ -65,6 +65,12 @@ export function makeEditor(H, UI) {
             swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) : "") +
           drop("Bild an, wenn läuft", "Bei einem Leistungssensor ab 30 W", "tv-" + id, [["", amb ? "Mit dem Ambilight" : "Nie"], ...src.map((i) => [i, tag(a._areaOf(i), i)])], it.v || "", put("v")) + extra;      // das Wichtigste zuerst, darunter Farbe und Masse
       }
+      if (["cabinbed", "tvpanel"].includes(it.t)) {      // LED-Streifen im Moebel, bei der Lamellenwand auch der Fernseher
+        const S = a._hass.states, tv = Object.keys(S).filter((i) => (i.startsWith("media_player.") || (i.startsWith("sensor.") && S[i].attributes.device_class === "power")) && a._areaOf(i) === r.area_id);
+        extra = select("LED-Streifen", "Antippen im geöffneten Raum schaltet ihn", "ll-" + id, [["", "Ohne"], ...r.of("light").map((i) => [i, H.label(a._hass, i, r)])], it.e || "", `data-act="ilight" data-id="${e}"`) +
+          (it.t === "tvpanel" ? select("Bild an, wenn läuft", "Bei einem Leistungssensor ab 30 W", "lv-" + id, [["", "Mit dem LED-Streifen"], ...tv.map((i) => [i, S[i].attributes.friendly_name || i])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) : "") +
+          swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) + extra;
+      }
       if (it.t === "pergola") {        // Antrieb der Lamellen und Lichtband
         const S = a._hass.states, C = Object.keys(S).filter((i) => i.startsWith("cover.") && !S[i].attributes.entity_id).sort((x, y) => (a._areaOf(y) === r.area_id) - (a._areaOf(x) === r.area_id));
         extra = select("Lamellen", "Das Bild zeigt ihre echte Stellung", "pv-" + id, [["", "Immer zu"], ...C.map((i) => [i, (a._areaOf(i) === r.area_id ? "" : `${a._hass.areas[a._areaOf(i)]?.name || "Ohne Raum"}: `) + (S[i].attributes.friendly_name || i)])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) +

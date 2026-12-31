@@ -27,3 +27,11 @@ test("Andere Dateien aendern keine Klassen der Raumkachel", () => {
     assert.ok(!/(^|[}`\n,])\s*\.(tile|sub|cap|open|temp|btns|lamp|vals)\s*[{,]/.test(text), f);
   }
 });
+
+test("Lamellenwand an einer vorderen Wand laesst den Blick frei", () => {
+  // Vorn (r = 2) fehlen die Lamellen, hinten (r = 0) sind sie da; Fernseher und beide LED-Streifen bleiben
+  const make = R.ITEMS.tvpanel[4], back = make(4.4, { r: 2 }), front = make(4.4, { r: 0 }), of = (l, c) => l.filter((b) => b[6] === c).length;
+  assert.ok(front.length > back.length + 5);
+  for (const l of [front, back]) { assert.equal(of(l, "!"), 2); assert.equal(of(l, "%"), 1); }
+  assert.ok(R.LAMPED.includes("tvpanel") && R.LAMPED.includes("cabinbed"));
+});
