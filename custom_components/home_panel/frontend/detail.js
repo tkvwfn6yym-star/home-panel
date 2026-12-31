@@ -1,6 +1,6 @@
 /* ============================================================================
  * Home-Panel - Detailfenster fuer Lampen und Steckdosen
- * Lampe:     Helligkeit, Lichtfarbe, Farben, Effekte, Szenen, Ausschalt-Timer
+ * Lampe:     Helligkeit, Lichtfarbe, Farben, Effekte, Musikmodus, Szenen, Ausschalt-Timer
  * Steckdose: Ausschalt-Timer, Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden
  * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
  * a = Panel, H = Hilfen aus home-panel.js
@@ -37,6 +37,18 @@ export function spans(rows, from, to, gap = 6e5) {
 const EFFECTS = { candle: "Kerze", fire: "Feuer", prism: "Prisma", sparkle: "Funkeln", opal: "Opal", glisten: "Glitzern", underwater: "Unterwasser", cosmos: "Kosmos", sunbeam: "Sonnenstrahl", enchant: "Zauber", sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang",
   breathing: "Atmen", breathe: "Atmen", chasing: "Lauflicht", dash: "Striche", flash: "Blitzen", flicker: "Flackern", hopping: "Springen", rainbow: "Regenbogen", colorloop: "Farbwechsel", blink: "Blinken" };
 export const effectName = (e) => { const [, base, n] = /^(.*?)[ _]?(\d*)$/.exec(e), t = EFFECTS[base.toLowerCase()]; return t ? `${t}${n ? ` ${n}` : ""}` : (e.charAt(0).toUpperCase() + e.slice(1)).replace(/_/g, " "); };
+/* Musikmodus (z. B. Aqara LED Strip T1): Zigbee2MQTT legt dafuer am selben Geraet einen Schalter "..._audio" und
+   Auswahlen "..._audio_effect", "..._audio_sensitivity" an. Eine Lampengruppe bedient alle ihre Streifen. */
+export function musicFor(states, entities, id, seen = new Set()) {
+  if (seen.has(id)) return []; seen.add(id);
+  const l = states[id]?.attributes.entity_id, dev = entities?.[id]?.device_id;
+  if (Array.isArray(l) && l.length) return l.flatMap((i) => musicFor(states, entities, i, seen));
+  if (!dev) return [];
+  const own = Object.keys(entities).filter((i) => entities[i].device_id === dev && states[i]), end = (t) => own.find((i) => i.endsWith(t)) || null;
+  const sw = own.find((i) => i.startsWith("switch.") && i.endsWith("_audio")), effect = end("_audio_effect");
+  return sw && effect ? [{ sw, effect, sens: end("_audio_sensitivity") }] : [];
+}
+const MUSIC = { random: "Zufall", blink: "Blinken", rainbow: "Regenbogen", wave: "Welle", low: "Niedrig", high: "Hoch" };
 /* Szenen, die eine Lampe mitschalten: [{ name, count, scenes: [entity_id] }], kleinste Gruppe zuerst.
    Hue: Szene und Raumlampe (is_hue_group) haengen am selben Geraet, die Raumlampe nennt ihre Lampen.
    Szenen aus Home Assistant nennen ihre Lampen selbst. */
@@ -133,7 +145,14 @@ export function makeDetail(H) {
   function effects(a, id, s) {
     const all = s.attributes.effect_list; if (!Array.isArray(all) || !all.length) return "";
     const l = all.filter((e) => e !== "off"), cur = s.state === "on" && s.attributes.effect !== "off" ? s.attributes.effect : null, one = (v, t, on) => `<button class="opt${on ? " on" : ""}" data-act="dveff" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
-    return l.length ? `<section class="dvc" data-key="dv-eff"><h3>${ico("mdi:creation")}Effekt</h3><div class="seg">${one("off", "Kein Effekt", !cur)}${l.map((e) => one(e, effectName(e), e === cur)).join("")}</div></section>` : "";
+    return l.length ? `<section class="dvc" data-key="dv-eff"><h3>${ico("mdi:creation")}Effekt</h3><div class="seg">${one("off", "Kein Effekt", !cur && all.includes("off"))}${l.map((e) => one(e, effectName(e), e === cur)).join("")}</div></section>` : "";
+  }
+  const strips = (a, id) => memo(a, id + "music", () => musicFor(S(a), a._hass.entities, id));
+  function music(a, id) {
+    const m = strips(a, id).filter((x) => S(a)[x.sw] && !DEAD.includes(S(a)[x.sw].state)); if (!m.length) return "";
+    const run = m.some((x) => S(a)[x.sw].state === "on"), of = (k) => S(a)[m[0][k]], one = (act, v, on) => `<button class="opt${on ? " on" : ""}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(v === "off" ? "Aus" : MUSIC[v] || effectName(v))}</button>`;
+    return `<section class="dvc" data-key="dv-mus"><h3>${ico("mdi:music")}Musikmodus</h3><div class="seg">${one("dvmus", "off", !run)}${(of("effect")?.attributes.options || []).map((v) => one("dvmus", v, run && of("effect").state === v)).join("")}</div>
+      ${run && m[0].sens ? `<h3 class="dvs">Empfindlichkeit</h3><div class="seg">${(of("sens")?.attributes.options || []).map((v) => one("dvsen", v, of("sens").state === v)).join("")}</div>` : ""}</section>`;
   }
   // Szenen gelten immer fuer die ganze Gruppe, deshalb steht die Zahl der Lampen dabei
   function scenes(a, id) {
@@ -170,7 +189,7 @@ export function makeDetail(H) {
     const tint = !sw && on ? ` style="background:${s.attributes.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "#f7c04f"};color:#2b2114"` : "";
     return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
       <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead || a._fixed(id) ? " disabled" : ""}>${ico(a._fixed(id) ? "mdi:shield-lock-outline" : "mdi:power")}${a._fixed(id) ? "Geschützt" : on ? "Ausschalten" : "Einschalten"}</button></div>
-      ${dead ? "" : sw ? "" : lamp(a, id, s, on) + effects(a, id, s) + scenes(a, id)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
+      ${dead ? "" : sw ? "" : lamp(a, id, s, on) + effects(a, id, s) + music(a, id) + scenes(a, id)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
       <button class="wide" data-act="dvmore" data-e="${esc(id)}">Mehr in Home Assistant</button></div></div>`;
   }
 
@@ -179,6 +198,13 @@ export function makeDetail(H) {
     const id = a._dv.id; a._dv.other = false;
     try { await a._hass.callWS({ type: "home_panel/timer/set", entity: id, minutes }); } catch (x) { a._say(`Timer nicht gestellt: ${x?.message || "unbekannter Fehler"}`); }
     a._queue();
+  }
+  // Musikmodus: erst das Muster waehlen, dann einschalten. Ausschalten laesst die Lampe an
+  async function play(a, v) {
+    const m = strips(a, a._dv.id), lamp = a._dv.id; if (!m.length) return;
+    if (v === "off") return a._call("switch", "turn_off", m.map((x) => x.sw));
+    if (!a._isOn(lamp)) await a._call("light", "turn_on", lamp);
+    await a._call("select", "select_option", m.map((x) => x.effect), { option: v }); a._call("switch", "turn_on", m.map((x) => x.sw));
   }
   function click(a, act, d) {
     if (act === "dvclose") close(a);
@@ -191,8 +217,11 @@ export function makeDetail(H) {
       const at = S(a)[a._dv.id].attributes, all = at.effect_list || [];
       // Geraete ohne eigenes "aus" (z. B. Aqara): die bisherige Farbe neu setzen, sonst warmweiss
       const stop = all.includes("off") ? { effect: "off" } : at.hs_color && at.color_mode !== "color_temp" ? { hs_color: at.hs_color } : { color_temp_kelvin: at.color_temp_kelvin || 2700 };
+      const loud = strips(a, a._dv.id).map((x) => x.sw).filter((i) => S(a)[i]?.state === "on"); if (loud.length) a._call("switch", "turn_off", loud);      // sonst liefen beide
       if (d.v !== "off" || a._isOn(a._dv.id)) a._call("light", "turn_on", a._dv.id, d.v === "off" ? stop : { effect: d.v });
     }
+    else if (act === "dvmus") play(a, d.v);
+    else if (act === "dvsen") a._call("select", "select_option", strips(a, a._dv.id).map((x) => x.sens).filter(Boolean), { option: d.v });
     else return false;
     return true;
   }
@@ -220,7 +249,7 @@ export function makeDetail(H) {
     const el = a._dv && ev.target.closest?.("[data-sl]"), dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!el || !dir) return;
     ev.preventDefault(); const lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); put(a, el.dataset.sl, Math.min(hi, Math.max(lo, Number(el.getAttribute("aria-valuenow")) + dir * (hi - lo) / 20)), true);
   }
-  const watch = (a) => (a._dv ? [a._dv.id, power(a, a._dv.id)] : []);
+  const watch = (a) => (a._dv ? [a._dv.id, power(a, a._dv.id), ...strips(a, a._dv.id).flatMap((x) => Object.values(x))] : []);
   return { can, open, close, view, click, down, move, up, key, watch, switchOf, switchFor };
 }
 
@@ -231,7 +260,7 @@ export const DETAIL_CSS = `
 .sl{position:relative;cursor:pointer;touch-action:none;overflow:hidden;background:var(--card);box-shadow:var(--sh)}.sl.up{width:112px;height:min(260px,34vh);border-radius:34px;justify-self:center}.sl.up i{position:absolute;left:0;right:0;bottom:0;height:var(--v);background:var(--c)}.sl.up i::after{content:"";position:absolute;left:50%;top:8px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#0004}
 .sl.ct{height:44px;border-radius:22px;background:linear-gradient(90deg,#f6b25c,#f3dcc0 50%,#d6e4fb)}.sl.ct i{position:absolute;top:6px;bottom:6px;left:clamp(8px,var(--v),calc(100% - 14px));width:6px;border-radius:3px;background:#2b2114}
 .dvf{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}.dvf .sq{width:100%;height:auto;aspect-ratio:1}
-.dvc{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 16px}.dvc h3{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;min-height:0;margin:0;font-size:14px;font-weight:600;color:var(--mut)}.dvc h3 span{margin-inline-start:auto;font-weight:500}.dvc b{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.dvc .seg{margin-top:10px;gap:6px}.dvc .opt{padding:0 10px;font-size:15px}
+.dvc{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 16px}.dvc h3{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;min-height:0;margin:0;font-size:14px;font-weight:600;color:var(--mut)}.dvc h3 span{margin-inline-start:auto;font-weight:500}.dvc b{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.dvc .seg{margin-top:10px;gap:6px}.dvc h3.dvs{margin-top:14px}.dvc .opt{padding:0 10px;font-size:15px}
 .dvt{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.dvt input[type]{width:76px;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600}
 .now1{display:flex;align-items:center;gap:14px}.now1>ha-icon{color:var(--acc)}.dv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dv3 .dvc{padding:12px 13px}.dv3 b{font-size:18px}
 .dvb{display:flex;align-items:flex-end;gap:3px;height:92px;margin-top:10px;border-bottom:1px solid var(--line)}.dvb i{flex:1;background:var(--acc);border-radius:3px 3px 0 0}.dvx{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--mut)}

@@ -1,7 +1,7 @@
 // Verlauf im Detailfenster: Stufen der Leistung und Zeiten, in denen ein Schalter an war
 import test from "node:test";
 import assert from "node:assert/strict";
-import { steps, spans, scenesFor, effectName } from "../custom_components/home_panel/frontend/detail.js";
+import { steps, spans, scenesFor, effectName, musicFor } from "../custom_components/home_panel/frontend/detail.js";
 
 test("Stufen: kurze Spitze bleibt sichtbar, vor dem ersten Wert keine Daten", () => {
   assert.deepEqual(steps([[20, 3], [41, 19], [42, 3]], 0, 100, 5), [null, 3, 19, 3, 3]);
@@ -32,4 +32,14 @@ test("Szenen: nur Gruppen, die die Lampe enthalten, kleinste zuerst; auch ueber 
 });
 test("Effekte: deutsche Namen, unbekannte bleiben lesbar", () => {
   assert.deepEqual(["candle", "rainbow2", "dash", "neues_muster"].map(effectName), ["Kerze", "Regenbogen 2", "Striche", "Neues muster"]);
+});
+
+test("Musikmodus: Schalter und Auswahl am selben Geraet, auch ueber eine Lampengruppe", () => {
+  const states = { "light.g": { attributes: { entity_id: ["light.a", "light.b", "light.hue"] } } }, reg = {};
+  for (const [n, d] of [["a", "d1"], ["b", "d2"]]) for (const i of [`light.${n}`, `switch.${n}_audio`, `select.${n}_audio_effect`, `select.${n}_audio_sensitivity`]) { states[i] = { attributes: {} }; reg[i] = { device_id: d }; }
+  states["light.hue"] = { attributes: {} }; reg["light.hue"] = { device_id: "d3" };
+  const a = { sw: "switch.a_audio", effect: "select.a_audio_effect", sens: "select.a_audio_sensitivity" };
+  assert.deepEqual(musicFor(states, reg, "light.a"), [a]);
+  assert.deepEqual(musicFor(states, reg, "light.g").map((x) => x.sw), ["switch.a_audio", "switch.b_audio"]);
+  assert.deepEqual(musicFor(states, reg, "light.hue"), []);
 });

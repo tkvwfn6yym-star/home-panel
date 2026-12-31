@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.42.0 (31.12.2026)
+
+- Neu: Lampen mit Musikmodus (Aqara LED Strip T1 über Zigbee2MQTT) zeigen im Fenster den Abschnitt „Musikmodus“ mit Muster und Empfindlichkeit. Bei einer Lampengruppe gilt die Auswahl für alle Streifen.
+
 ## 0.41.0 (31.12.2026)
 
 - Neu: Das Fenster einer Lampe zeigt ihre Effekte (z. B. Kerze, Feuer, Funkeln) zum Auswählen, der laufende Effekt ist markiert.
