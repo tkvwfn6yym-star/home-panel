@@ -131,6 +131,8 @@ const liftDesk = (j) => {
 // Vorwand mit zwei Waschbecken, Ablage, Spiegeln und einem niedrigen Regal darunter
 const twinBasin = (D) => [[0, 0, 0, .6, D, 2.2, "stone"], [0, 0, 2.2, .66, D, .07, "grey"], [.6, .5, .05, 1.05, D - 1.6, .85, "*"], ...parts2(D - 1.6, 1.3).map(([y, w, i]) => [1.65, .5 + y + .08, .13, .03, w - .16, .68, i % 2 ? "soft" : "dark"]),
   ...[D * .27, D * .73].flatMap((m, i) => { const w = Math.min(2.2, D * .42), y = m - w / 2; return [[0, y, 2.75, .05, w, 1.95, "mirror"], [.6, y, 1.42, 1.65, w, .36, "*"], [.95, y + .25, 1.78, 1.05, w - .5, .02, "glass"], [.68, m - .06, 1.78, .12, .12, .34, "grey"], [.68, m - .06, 2.12, .45, .12, .07, "grey"], [.1, m + w * .3, 2.27, .22, .22, .4, i ? "plant" : "rust"]]; })];
+// Dasselbe ohne Spiegel, z. B. wenn der Waschtisch vorn im Bild steht (Spiegel sind die einzigen Teile mit "mirror")
+const twinBasinPlain = (D) => twinBasin(D).filter((b) => b[6] !== "mirror");
 // Handtuchheizkoerper mit Handtuechern
 const towelRail = () => [[0, 0, .5, .14, .12, 3.9, "*"], [0, 1.9, .5, .14, .12, 3.9, "*"], ...Array.from({ length: 13 }, (_, i) => [.02, .12, .6 + i * .29, .1, 1.78, .1, "*"]), [.14, .2, 1.7, .12, .5, 2.2, "blue"], [.14, .76, 1.3, .12, .5, 2.6, "rust"], [.14, 1.32, 1.9, .12, .46, 2, "soft"]];
 // Wuerfelregal: rows Reihen uebereinander, Boxen in wechselnder Farbe
@@ -269,6 +271,7 @@ export const ITEMS = {
   tubt: ["Badewanne gefliest", 6, 2.7, "stone", [[0, 0, 0, 6, 2.7, 1.15, "*"], [.12, .12, 1.15, 5.76, .3, .1, "white"], [.12, .42, 1.15, .4, 1.86, .1, "white"], [.52, .42, 1.15, 4.96, 1.86, .03, "glass"], [5.48, .42, 1.15, .4, 1.86, .1, "white"], [.12, 2.28, 1.15, 5.76, .3, .1, "white"], [2.8, 0, 1.8, .3, .1, .3, "grey"], [3.1, .3, 1.25, .8, 2.1, .1, "wood"]]],
   walkin: ["Begehbare Dusche", 4.4, 4, "stone", [[0, 0, 0, 4.4, 4, .06, "*"], [0, 0, .06, 4.4, .4, 4.3, "*"], [1.8, 2, .06, .5, .5, .02, "grey"], [0, 2.1, 1.8, .1, .3, .3, "grey"], [0, 2.2, 2.2, .06, .08, 1.9, "grey"], [0, 2.2, 4.1, 1.2, .08, .06, "grey"], [.9, 1.95, 4.02, .6, .6, .08, "grey"]]],
   bath2: ["Doppelwaschtisch mit Spiegeln", 2.25, 7, "white", twinBasin],
+  bath2n: ["Doppelwaschtisch ohne Spiegel", 2.25, 7, "white", twinBasinPlain],
   towel: ["Handtuchheizkörper", .26, 2.02, "white", towelRail()],
   tallbath: ["Badhochschrank", 1.14, 1.4, "white", [[.1, .1, 0, .1, .1, .35, "grey"], [.9, .1, 0, .1, .1, .35, "grey"], [.1, 1.2, 0, .1, .1, .35, "grey"], [.9, 1.2, 0, .1, .1, .35, "grey"], [0, 0, .35, 1.1, 1.4, 3.6, "*"], [1.1, .35, 1.2, .04, .7, .6, "mirror"], [1.1, .35, 2.7, .04, .7, .6, "mirror"]]],
   shower: ["Dusche", 3, 3, "blue", [[0, 0, 0, 3, 3, .3, "white"], [0, 0, .3, .12, 3, 3.9, "*"], [.12, 0, .3, 2.88, .12, 3.9, "*"]]],
@@ -331,7 +334,7 @@ export const ITEMS = {
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
-export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "bath2", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen"];      // Moebel mit einstellbarer Laenge
+export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen"];      // Moebel mit einstellbarer Laenge
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
  * Teil des Moebels: Das Licht erscheint hinter dem Bildschirm in ihrer Farbe. */
 export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
@@ -356,7 +359,7 @@ export const ITEM_GROUPS = {
   Schlafen: ["bed", "boxspring", "single", "loft", "night", "wardrobe", "fitted", "mirrorcase", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "lift", "liftj", "ochair", "gamer", "showcase", "server"],
   "Küche und Essen": ["sinkrow", "cookrow", "tallunit", "counter", "counter2", "dish", "stove", "fridge", "island", "dtable", "ttable", "chair", "shell", "bench", "stool"],
-  Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer"],
+  Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "bath2n", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer"],
   "Flur und Lager": ["coat", "shoes", "wpanel", "mirrorcase", "stickvac", "heavy", "crate", "fuse", "mat", "leaf"],
   Licht: LIGHTS,
   Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "cfan"],
@@ -556,7 +559,7 @@ function boards(P, r, low) {
   return fill + `<path d="${seams}" class="plank"/>`;
 }
 /* Moebel aus vielen Teilen brauchen die genaue Reihenfolge beim Zeichnen. Sie zu bestimmen dauert laenger, daher wird sie gemerkt */
-const SOLID = ["books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
+const SOLID = ["books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const key = SOLID.includes(it.t) && JSON.stringify([it, cap, low]); if (key && BOXES.has(key)) return BOXES.get(key);
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;

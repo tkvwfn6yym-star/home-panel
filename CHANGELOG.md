@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.37.0 (31.12.2026)
+
+- Neu: Möbel „Doppelwaschtisch ohne Spiegel“ (Gruppe Bad), sonst gleich wie der Doppelwaschtisch mit Spiegeln.
+- Behoben: Nach dem Einschalten des Wandpanels konnte der Bildschirm sofort ausgehen, weil die letzte alte Bewegung zählte. Die Wartezeit beginnt jetzt mit dem Einschalten.
+
 ## 0.36.0 (31.12.2026)
 
 - Neu: Export und Wiederherstellen in Teilen. Elf Teile einzeln wählbar, beim Wiederherstellen auch einzelne Räume. Zu jedem Teil steht dabei, was drinsteckt.

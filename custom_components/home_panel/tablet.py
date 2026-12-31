@@ -165,6 +165,7 @@ class TabletManager:
                 return
             rule, now = self.rule(), dt_util.utcnow()
             if not rule["on"]:
+                self._last = now                     # die Wartezeit beginnt erst mit dem Einschalten der Funktion
                 if self._dark:                       # Funktion ausgeschaltet: nichts dunkel zuruecklassen
                     await self._light(rule, True)
                 await self._brightness(rule, night=False, alarm=False)

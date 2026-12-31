@@ -114,6 +114,16 @@ async def test_motion_and_off(hass, wall):
     assert wall.new() == ["turn_off"]
 
 
+async def test_wait_starts_on_enable(hass, wall):
+    """Eine alte Bewegung zaehlt nicht: nach dem Einschalten laeuft erst die volle Wartezeit."""
+    await wall.wait(30)
+    await wall.rule(off=5)
+    await wall.wait(4)
+    assert hass.states.get(SCREEN).state == "on"
+    await wall.wait(2)
+    assert hass.states.get(SCREEN).state == "off"
+
+
 async def test_off_by_hand(hass, wall):
     """Von Hand aus: bleibt aus bis zur naechsten Bewegung. Von Hand ein: neue Wartezeit."""
     await wall.rule()                        # Bildschirm aus nach: nie
