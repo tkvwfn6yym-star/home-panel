@@ -24,7 +24,7 @@ export function makeSolar(H) {
     const s = live(a), l = s.days || []; if (l.length < 2) return "";
     const top = Math.max(...l.map(([, v]) => v), (s.need || 0) * 1.06, .1), need = s.need;
     return `<section class="ecard sud" data-key="sudays"><h3>Solarprognose</h3><div class="sup" role="img" aria-label="${esc(l.map(([d, v]) => `${dayName(d)} ${num(v, 1)} Kilowattstunden`).join(", "))}">
-      <div class="sub">${need ? `<hr style="bottom:${(need / top * 100).toFixed(1)}%">` : ""}${l.map(([, v]) => `<span><i class="${need && v >= need ? "full" : ""}" style="height:${Math.max(2, v / top * 100).toFixed(1)}%"></i></span>`).join("")}</div>
+      <div class="subar">${need ? `<hr style="bottom:${(need / top * 100).toFixed(1)}%">` : ""}${l.map(([, v]) => `<span><i class="${need && v >= need ? "full" : ""}" style="height:${Math.max(2, v / top * 100).toFixed(1)}%"></i></span>`).join("")}</div>
       <div class="sul">${l.map(([d, v]) => `<span><b>${num(v, v >= 10 ? 0 : 1)}</b><small>${esc(dayName(d))}</small></span>`).join("")}</div></div>
       <p class="hint">Angaben in kWh.${s.left != null ? ` Heute kommen noch ${kwh(s.left)}.` : ""}${need ? ` Linie: dein Tagesverbrauch, ${kwh(need)}.` : ""}</p></section>`;
   }
@@ -64,7 +64,7 @@ export function makeSolar(H) {
 }
 
 export const SOLAR_CSS = `
-.sup{margin-top:10px}.sub{position:relative;display:flex;height:84px;border-bottom:1px solid var(--line)}.sub span{flex:1;display:flex;align-items:flex-end;justify-content:center}.sub i{width:58%;max-width:34px;border-radius:5px 5px 0 0;background:var(--e-sol);opacity:.6}.sub i.full{opacity:1}
-.sub hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:2px dashed var(--ink);opacity:.55;z-index:1}.sul{display:flex;margin-top:5px}.sul span{flex:1;text-align:center;min-width:0}.sul b{display:block;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}.sul small{color:var(--mut);font-size:12px;letter-spacing:-.03em}.sud .hint{margin:8px 0 0;font-size:13px}
+.sup{margin-top:10px}.subar{position:relative;display:flex;height:84px;border-bottom:1px solid var(--line)}.subar span{flex:1;display:flex;align-items:flex-end;justify-content:center}.subar i{width:58%;max-width:34px;border-radius:5px 5px 0 0;background:var(--e-sol);opacity:.6}.subar i.full{opacity:1}
+.subar hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:2px dashed var(--ink);opacity:.55;z-index:1}.sul{display:flex;margin-top:5px}.sul span{flex:1;text-align:center;min-width:0}.sul b{display:block;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}.sul small{color:var(--mut);font-size:12px;letter-spacing:-.03em}.sud .hint{margin:8px 0 0;font-size:13px}
 .suon{display:flex;align-items:center;gap:12px;background:var(--acc);color:var(--card);border-radius:20px;padding:12px 16px;flex:none}.suon b,.suon small{display:block}.suon small{font-size:14px;color:inherit}.pvb .suon{margin-bottom:12px}.pvb .sud{margin-top:12px}.pvc .suc{background:var(--acc);color:var(--card);border-radius:14px;padding:3px 10px}.pvc .suc ha-icon{color:inherit}.ic.suok{background:var(--acc);color:var(--card)}
 `;

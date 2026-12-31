@@ -9,22 +9,22 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.32.0";
-import * as R from "./raum.js?v=0.32.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.32.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.32.0";
-import { makeAutomations } from "./automationen.js?v=0.32.0";
-import { makeBattery } from "./akku.js?v=0.32.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.32.0";
-import { makeRules } from "./regeln.js?v=0.32.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.32.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.32.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.32.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.32.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.32.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.32.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.32.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.32.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.33.0";
+import * as R from "./raum.js?v=0.33.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.33.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.33.0";
+import { makeAutomations } from "./automationen.js?v=0.33.0";
+import { makeBattery } from "./akku.js?v=0.33.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.33.0";
+import { makeRules } from "./regeln.js?v=0.33.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.33.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.33.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.33.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.33.0";
+import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.33.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.33.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS } from "./geraete.js?v=0.33.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.33.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -1136,14 +1136,15 @@ const CSS = `
  --warm:#ffe9bf;--floor:#e5b47e;--deck:#b9836a;--wall-1:#f7f1e3;--wall-2:#ebe2cf;--wall-top:#fffdf6;--glass:#a9d3dd;--blind:#8d958f;--gap:#eef7f8;--heat:#ec7a3c;
  --f-wood-1:#c98f58;--f-wood-2:#a8713f;--f-wood-3:#8d5c31;--f-white-1:#fff;--f-white-2:#e4e2da;--f-white-3:#cbc9bf;--f-dark-1:#4a4f55;--f-dark-2:#33383d;--f-dark-3:#24282c;
  --f-soft-1:#e6dccb;--f-soft-2:#cfc3af;--f-soft-3:#b8ab95;--f-rust-1:#c46a45;--f-rust-2:#a45332;--f-rust-3:#884327;--f-blue-1:#8cc3d2;--f-blue-2:#64a0b1;--f-blue-3:#4c8596;
- --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;
- --fl-holz:var(--floor);--fl-hell:#eed5ae;--fl-dunkel:#9a6b45;--fl-fliese:#e0e4e1;--fl-anthrazit:#7a8085;--fl-teppich:#b9c6cb;--fl-deck:var(--deck);--fl-rasen:#a3c48a;
+ --f-plant-1:#6da36b;--f-plant-2:#4f8550;--f-plant-3:#3d6c40;--f-panel-1:#25406b;--f-panel-2:#cfd3d6;--f-panel-3:#aab0b5;--f-grey-1:#9a9d9e;--f-grey-2:#7c8082;--f-grey-3:#66696b;
+ --f-stone-1:#e9e1d2;--f-stone-2:#d6ccb9;--f-stone-3:#c2b7a2;--f-mirror-1:#cfe0e6;--f-mirror-2:#b4cbd4;--f-mirror-3:#a3bdc8;--f-glass-1:#dfece9;--f-glass-2:#c9dcd8;--f-glass-3:#b8cfca;
+ --fl-holz:var(--floor);--fl-hell:#eed5ae;--fl-eiche:#988b7c;--fl-sand:#ddd2c1;--fl-dunkel:#9a6b45;--fl-fliese:#e0e4e1;--fl-anthrazit:#7a8085;--fl-teppich:#b9c6cb;--fl-deck:var(--deck);--fl-rasen:#a3c48a;
  --roof:#b4b9ba;--wl-creme:var(--wall-1);--wl-weiss:#eeede7;--wl-grau:#dcdcd6;--wl-salbei:#cfddc8;--wl-himmel:#cfe1ea;--wl-rose:#f1d8ce;--wl-ocker:#f1dcae;
  --sh:0 1px 2px #2b26121a,0 8px 24px #2b261214;height:100%;background:radial-gradient(120% 90% at 40% 30%,var(--bg),var(--bg2));color:var(--ink);
  font:16px/1.35 Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;--mdc-icon-size:22px;--ha-icon-size:22px;position:relative}
 #app.dark{--rain:#8cc4f0;--bg:#1d2522;--bg2:#121816;--card:#27312d;--ink:#eef3ef;--mut:#a5b3ac;--line:#3b4742;--on:#1e5546;--on-ink:#bff3e0;--acc:#5fd3ae;--warnc:#f3b27a;--warm:#4d4128;
  --floor:#8a6643;--deck:#6c4a3b;--wall-1:#4b5550;--wall-2:#3e4843;--wall-top:#e2ded2;--glass:#34506a;--blind:#69726d;--gap:#0f1c28;
- --f-white-1:#e0e2dd;--f-white-2:#c4c7c1;--f-white-3:#a2a6a0;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--fl-hell:#bd9a6c;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
+ --f-white-1:#e0e2dd;--f-white-2:#c4c7c1;--f-white-3:#a2a6a0;--f-soft-1:#a79c8a;--f-soft-2:#8b8171;--f-soft-3:#72695b;--f-wood-1:#96683e;--f-wood-2:#7a522e;--f-wood-3:#624022;--f-grey-1:#7d8182;--f-grey-2:#646869;--f-grey-3:#525556;--f-stone-1:#aba392;--f-stone-2:#928a79;--f-stone-3:#7d7566;--f-mirror-1:#7d98a5;--f-mirror-2:#66818e;--f-mirror-3:#58727e;--f-glass-1:#a3b8b4;--f-glass-2:#889f9b;--f-glass-3:#758b87;--fl-hell:#bd9a6c;--fl-eiche:#665c50;--fl-sand:#a19683;--fl-dunkel:#5e402a;--fl-fliese:#adb2af;--fl-anthrazit:#4b5156;--fl-teppich:#84949c;--fl-rasen:#6d8f5d;
  --roof:#6c7376;--wl-creme:#bdb29a;--wl-weiss:#c2c2bc;--wl-grau:#8c8e8a;--wl-salbei:#8fa587;--wl-himmel:#85a5b9;--wl-rose:#bd978c;--wl-ocker:#bda267;--sh:0 1px 2px #0005,0 8px 24px #0004}
 button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -1166,7 +1167,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}ha-icon{display:inline-flex;
 .tablet .grid{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:0 4px 8px}
 .tile{position:relative;border-radius:24px;transition:background .4s}.tile .open{display:flex;flex-direction:column;width:100%;height:100%;padding:10px 14px 12px;border-radius:24px;background:var(--card);box-shadow:var(--sh);transition:background .4s}
 .tile.lit .open{background:var(--warm)}.tile.sel .open{box-shadow:0 0 0 3px var(--acc),var(--sh)}
-svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.fbar{display:flex;align-items:center;gap:12px}.fbar b{flex:1;font-size:22px;font-weight:680;letter-spacing:-.01em}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main:not(.spage){overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.lam{stroke:#0000003d;stroke-width:.6;stroke-linejoin:round}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
+svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96px}.wire{fill:none;stroke:var(--f-dark-1);stroke-width:1}.halo{pointer-events:none}.rail{fill:none;stroke:var(--f-dark-1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tablet .head,.floors{position:relative;z-index:2}.well{fill:none;stroke:#0000004d;stroke-width:1}.focus{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}.fbar{display:flex;align-items:center;gap:12px}.fbar b{flex:1;font-size:22px;font-weight:680;letter-spacing:-.01em}.fpic{flex:1;min-height:0}.fpic svg{width:100%;height:100%}.tablet main:not(.spage){overflow:hidden}.hr,.tile .open{touch-action:manipulation}.slat{fill:none;stroke:#0000004d;stroke-width:.8}.grain{fill:none;stroke:#3a2a1a;stroke-opacity:.28;stroke-width:.6;stroke-linecap:round}.lam{stroke:#0000003d;stroke-width:.6;stroke-linejoin:round}.bdg{pointer-events:none}.bdg rect{fill:var(--card);stroke:var(--line);stroke-width:.6}.bdg text{fill:var(--ink);font-weight:700;text-anchor:middle}.bdg.run rect{fill:var(--acc)}.bdg.run text{fill:var(--card)}.bdg.done rect{fill:var(--on)}.bdg.done text{fill:var(--on-ink)}.bdg.bad rect{fill:#b3402a}.bdg.bad text{fill:#fff}.mach span{white-space:normal;line-height:1.2}.row.mr .who{grid-column:1/-1}.row.mr small{white-space:normal}.mach{display:flex!important;align-items:center;gap:5px;color:var(--ink);font-weight:600;--mdc-icon-size:17px}.mach ha-icon{flex:none}.mbar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--acc)}.radl{stroke:#0000002e;stroke-width:.5;stroke-linejoin:round}.rib{fill:none;stroke:#00000038;stroke-width:.8}.beam{fill:none;stroke-width:9;opacity:.35;stroke-linecap:round;pointer-events:none}.plank{stroke:#0000001c;stroke-width:.6;fill:none}.frame{stroke:var(--wall-top);stroke-width:1.5}.leafl{stroke:#00000040;stroke-width:.7;stroke-linejoin:round}.cord{stroke:var(--mut);stroke-width:1}.shade{stroke:#0002;stroke-width:.5}.glow{pointer-events:none}
 .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}.cap b{font-size:17px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp{font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .temp small{display:inline;font-size:.8em;font-weight:600}.vals{color:var(--ink)}.wrap .tx small{white-space:normal}.ic img{width:100%;height:100%;border-radius:50%;object-fit:cover}.tile .open{justify-content:flex-end}
 .sub{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile.lit .sub{color:var(--ink);opacity:.75}

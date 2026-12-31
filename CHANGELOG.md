@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.33.0 (31.12.2026)
+
+- Neu: Boden „Graue Eiche“, Dielen mit versetzten Stößen, wechselnder Helligkeit und Maserung. Für alle Räume auf einmal unter Einstellungen > Grundriss und Einrichtung > „Böden“ oder je Raum. Dazu Boden „Beige Fliesen“.
+- Neu: 21 Möbel und eine Lampe. Schlafen: Boxspringbett, Einbauschrank mit Holzstreifen, Kleiderschrank mit Spiegeln, Schwingsessel mit Hocker, CD- und Bücherwand, Standventilator, Vorhang. Arbeiten: Vitrinenwand, höhenverstellbarer Schreibtisch, Schreibtisch mit Joysticks, Gaming-Stuhl, Würfelregal niedrig und hoch, Akkusauger. Bad: Doppelwaschtisch mit Spiegeln, Badewanne gefliest, begehbare Dusche, Handtuchheizkörper, Badhochschrank. Flur: Schuhregal, Wandpaneel mit Tablet. Licht: Deckenstrahler zweiflammig.
+- Neu: Vorlagen „Schlafzimmer mit Einbauschrank“, „Büro mit Vitrinenwand“, „Bad mit Dusche und Wanne“ und „Flur mit Spiegelschrank“. Sie passen sich der Raumgröße an, lange Möbel werden in kleineren Räumen kürzer.
+- Neue Möbelfarben „Grau“ und „Beige Fliesen“.
+- Behoben: In jeder Raumkachel stand seit 0.31.0 unten eine Linie mit viel Leerraum darüber. Ursache war ein doppelt vergebener CSS-Name im Solardiagramm. Die Raumbilder sind dadurch wieder größer.
+
 ## 0.32.0 (31.12.2026)
 
 - Neu: Möbel „Pergola mit Lamellen“ (Einrichten > Draußen), Vorgabe 2,4 x 6 m, Maße und Farbe einstellbar. Die Lamellen zeigen ihre echte Stellung, das Lichtband im Rahmen leuchtet in der Farbe der Lampe, auch auf dem Boden und im Haus. Antippen im geöffneten Raum schaltet das Licht.

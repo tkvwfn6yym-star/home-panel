@@ -123,7 +123,7 @@ export function makeEditor(H, UI) {
         `${lit.length || free.length ? "" : "In diesem Raum gibt es in Home Assistant keine Lampe. "}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet Antippen einer Leuchte die zugeordnete Lampe.`) +
       grp("Möbel und Wände im Raum", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
-      grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
+      grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
         swatch("Wandfarbe", "", "ew-" + id, [...walls, ["keine", R.WALLS.keine, "var(--bg2)", "", "mdi:tree-outline"]], l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : "Einzelne Wände im Bild antippen, um Höhe und Farbe zu ändern.") +
       (none ? grp("Geländer", `<div class="sr">${text("Geländer zeigen", "Im Haus fehlt es dort, wo ein Raum anschließt")}<button class="sw${l.rail ? " on" : ""}" role="switch" aria-checked="${!!l.rail}" aria-label="Geländer zeigen" data-act="erail" data-id="${e}"><i></i></button></div>`) : "") +
       grp("Vorlage", pick("Einrichtung übernehmen", "Ersetzt Möbel, Boden und Wandfarbe", "et-" + id, Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]]), null, `data-act="etpl" data-id="${e}"`)) +
@@ -264,7 +264,7 @@ export function makeEditor(H, UI) {
           const cv = one("cover", /pergola|lamell/i), li = one("light", /pergola/i); if (cv) it.v = cv; if (li && !l.items.some((i) => i.e === li)) it.e = li;
         }
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "piano"] : ["dtable", "desk", "desk2", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
+        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : ["dtable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
         else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v) && v !== "pergola") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
@@ -328,7 +328,10 @@ export function makeEditor(H, UI) {
     if (act === "etpl") {
       if (!value) return true;
       const t = R.templateLook(value), o = look(a, d.id); a._sel = null;
-      a._save(withLook(a, d.id, { floor: t.floor, wall: t.wall, items: t.items.map((i) => R.clampItem(i, o)) })); return true;
+      a._save(withLook(a, d.id, { floor: t.floor, wall: t.wall, items: t.items.map((i) => {      // in groesseren und kleineren Raeumen den Abstand zu beiden Waenden im Verhaeltnis halten
+        const big = R.TEMPLATES[value][2]; if (big && i.l) { const [now, plan] = i.r % 2 ? [o.w, big.w] : [o.d, big.d]; i = { ...i, l: Math.max(1, Math.floor(i.l * Math.min(1, now / plan) * 10) / 10) }; }   // lange Moebel in kleineren Raeumen kuerzen
+        const [w, h] = R.sizeOf(i), at = (p, size, from, to) => (from - size > .1 ? Math.round(p / (from - size) * Math.max(0, to - size) * 100) / 100 : p);
+        return R.clampItem(big ? { ...i, x: at(i.x, w, big.w, o.w), y: at(i.y, h, big.d, o.d) } : i, o); }) })); return true;
     }
     return false;
   }
@@ -428,7 +431,7 @@ export function makeEditor(H, UI) {
   const ownFloor = (a, id) => { const l = a._cfg.looks[id], r = roomBy(a, id); return !!l?.floor && (!r || look(a, id).wall !== "keine"); };
   function floorPart(a) {
     const n = Object.keys(a._cfg.looks).filter((i) => ownFloor(a, i)).length;
-    return `<div class="wdemo">${demo(a)}</div>` + swatch("Boden", "", "floor-all", [["", "Je nach Raumart", "var(--bg2)", "sy", "mdi:restore"], ...Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti"][v[1]]])], a._cfg.floor_all, 'data-act="cfg" data-id="floor_all"') +
+    return `<div class="wdemo">${demo(a)}</div>` + swatch("Boden", "", "floor-all", [["", "Je nach Raumart", "var(--bg2)", "sy", "mdi:restore"], ...Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]])], a._cfg.floor_all, 'data-act="cfg" data-id="floor_all"') +
       (n ? `<button class="sr go2" data-act="floorall">${text("Auf alle Räume übertragen", `${n === 1 ? "Ein Raum hat" : `${n} Räume haben`} einen eigenen Boden, er wird ersetzt`)}${ico("mdi:arrow-expand-all")}</button>` : "");
   }
   // Beispiel: ein eingerichteter Raum und die erste Etage des Hauses

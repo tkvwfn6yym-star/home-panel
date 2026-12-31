@@ -1,6 +1,7 @@
 """Prueft die Integration in einem echten (Test-)Home-Assistant."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -375,3 +376,15 @@ def test_license_text():
     code = (root / "custom_components/home_panel/frontend/settings.js").read_text()
     shown = json.loads(code.split("const LICENSE = ", 1)[1].split("];", 1)[0] + "]")
     assert " ".join(shown).split() == (root / "LICENSE").read_text().split()
+
+
+async def test_floor_for_all_rooms(hass, hass_ws_client):
+    """Jeder Boden aus raum.js laesst sich fuer alle Raeume speichern, unbekannte nicht."""
+    text = (Path(__file__).parent.parent / "custom_components/home_panel/frontend/raum.js").read_text()
+    floors = re.findall(r"(\w+): \[\"", re.search(r"export const FLOORS = \{(.*?)\};", text, re.S)[1])
+    assert "eiche" in floors and "sand" in floors
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    for nr, floor in enumerate([*floors, "", "lava"], 1):
+        await ws.send_json({"id": nr, "type": "home_panel/config/save", "config": {"floor_all": floor}})
+        assert (await ws.receive_json())["success"] is (floor != "lava"), floor

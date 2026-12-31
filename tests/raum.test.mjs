@@ -1,0 +1,29 @@
+// Prueft alle Moebel und Raumvorlagen: Teile vollstaendig, Farben vorhanden, in jeder Ansicht zeichenbar
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as R from "../custom_components/home_panel/frontend/raum.js";
+const css = readFileSync(new URL("../custom_components/home_panel/frontend/home-panel.js", import.meta.url), "utf8");
+
+test("Moebel haben gueltige Teile und Farben", () => {
+  const items = Object.keys(R.ITEMS); assert.ok(items.length > 50);
+  for (const t of items) {
+    const svg = R.itemPreview(t); assert.ok(svg.includes("<svg") && !/NaN|undefined/.test(svg), t);
+    for (const [, c] of svg.matchAll(/--f-([a-z]+)-1/g)) assert.equal(css.split(`--f-${c}-1:`).length > 1, true, t + " " + c);
+  }
+  for (const t of Object.values(R.ITEM_GROUPS).flat()) assert.ok(R.ITEMS[t], t);
+});
+test("Boeden gibt es hell und dunkel", () => { for (const f of Object.keys(R.FLOORS)) assert.ok(css.split(`--fl-${f}:`).length > (["eiche", "sand"].includes(f) ? 2 : 1), f); });
+test("Vorlagen nutzen bekannte Moebel und passen in ihren Raum", () => {
+  for (const [k, [name, items, size]] of Object.entries(R.TEMPLATES)) for (const i of items) {
+    assert.ok(name && R.ITEMS[i.t], k); const l = size || { w: 10, d: 10 }, [w, d] = R.sizeOf(i);
+    assert.ok(i.x + w <= l.w + .6 && i.y + d <= l.d + .6, `${k} ${i.t}`);
+  }
+});
+// In 0.31.0 hat das Solardiagramm mit ".sub{...}" die Textzeile der Raumkacheln veraendert (Linie und Leerraum)
+test("Andere Dateien aendern keine Klassen der Raumkachel", () => {
+  for (const f of ["solar", "rauch", "akku", "detail", "verbrauch", "energie", "wetter", "kamera", "person", "regeln", "automationen", "editor", "settings", "geraete"]) {
+    const text = readFileSync(new URL(`../custom_components/home_panel/frontend/${f}.js`, import.meta.url), "utf8");
+    assert.ok(!/(^|[}`\n,])\s*\.(tile|sub|cap|open|temp|btns|lamp|vals)\s*[{,]/.test(text), f);
+  }
+});

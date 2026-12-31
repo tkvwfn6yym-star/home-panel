@@ -292,7 +292,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
         vol.Optional("guests"): {vol.All(str, vol.Length(max=255)): _ENTITIES},
-        vol.Optional("floor_all"): vol.In(["", "holz", "hell", "dunkel", "fliese", "anthrazit", "teppich", "deck", "rasen"]),
+        vol.Optional("floor_all"): vol.In(["", "holz", "hell", "eiche", "dunkel", "fliese", "sand", "anthrazit", "teppich", "deck", "rasen"]),
         vol.Optional("wall_color"): vol.In(["", "creme", "weiss", "grau", "salbei", "himmel", "rose", "ocker"]),
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
