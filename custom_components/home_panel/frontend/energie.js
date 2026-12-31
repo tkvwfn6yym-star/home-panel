@@ -252,7 +252,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${e.page ? "" : SU.banner(a)}${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d && !e.page ? SU.days(a) + users(a, d) : ""}</div>`;
   }
   // Der Energiefluss steht im Fenster der Solarleistung. Ist die ausgeblendet, bleibt er hier
-  const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${SU.days(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
+  const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
 
   function click(a, act, d) {
     const e = st(a);

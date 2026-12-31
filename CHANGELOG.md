@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.33.1 (31.12.2026)
+
+- Geändert: Die Solarprognose steht nicht mehr in der rechten Spalte der Energie-Ansicht. Sie bleibt im Fenster „Energieübersicht“ (Solarleistung antippen) und auf dem iPhone in der Energie-Ansicht.
+
 ## 0.33.0 (31.12.2026)
 
 - Neu: Boden „Graue Eiche“, Dielen mit versetzten Stößen, wechselnder Helligkeit und Maserung. Für alle Räume auf einmal unter Einstellungen > Grundriss und Einrichtung > „Böden“ oder je Raum. Dazu Boden „Beige Fliesen“.
