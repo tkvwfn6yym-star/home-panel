@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.54.0";
+import { tr, LOC } from "./texte.js?v=0.55.0";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -170,13 +170,13 @@ export function makeEditor(H, UI) {
     return R.layoutFloor(here, looksOf(a, here), plan);
   }
   /* Namensschilder verschieben: gezeigt wird genau das Bild der Hausansicht */
-  const modeRow = (a) => `<div class="pmode">${[["", tr("Räume")], ["1", tr("Namen")]].map(([v, t]) => `<button class="opt${!!a._names === !!v ? " on" : ""}" aria-pressed="${!!a._names === !!v}" data-act="names" data-v="${v}">${t}</button>`).join("")}</div>`;
+  const modeRow = (a) => `<div class="pmode">${[["", tr("Räume")], ["1", tr("Raumlabel")]].map(([v, t]) => `<button class="opt${!!a._names === !!v ? " on" : ""}" aria-pressed="${!!a._names === !!v}" data-act="names" data-v="${v}">${t}</button>`).join("")}</div>`;
   function namePage(a, fid, f) {
     const fit = [a._phone ? (a._w || 390) - 60 : 700, a._phone ? 400 : 520], sel = String(a._sel || "").startsWith("sign:") ? a._sel.slice(5) : null, r = sel && f.rooms.find((x) => x.area_id === sel);
     const pic = R.floorPicture(f.rooms.map((x) => a._sign(x)), layout(a, fid), { names: true, man: a._cfg.presence === "figur", sel: a._sel, fit, ...(f.roof ? { roof: roofOf(a) } : {}) }, esc), own = f.rooms.some((x) => a._cfg.signs[x.area_id]);
     return [tr("Grundriss {0}", f.name), tr("Namen dorthin ziehen, wo sie gut lesbar sind."),
       `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", tr("Automatisch"), `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">${tr("Jeder Name steht automatisch auf freiem Boden, bis du ihn verschiebst.")}</p>`}</div></div>` +
-      grp("", pick(tr("Auf den Schildern"), "", "f-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"'), a._cfg.sign_text === "wert" && !r ? tr("Tippe im Bild auf einen Namen, um für diesen Raum eigene Angaben zu wählen.") : "") +
+      grp("", pick(tr("Auf den Labels"), "", "f-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"'), a._cfg.sign_text === "wert" && !r ? tr("Tippe im Bild auf einen Namen, um für diesen Raum eigene Angaben zu wählen.") : "") +
       (r && a._cfg.sign_text === "wert" ? UI.signRoom(a, r) : "") + UI.signAll(a, "nm", tr(", alle Räume ({0})", a._phone ? tr("iPhone") : tr("Tablet und PC"))) +
       (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">${tr("Alle Namen automatisch platzieren")}</button>` : "")];
   }
@@ -443,7 +443,7 @@ export function makeEditor(H, UI) {
     const F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
     return [tr("Ebenen"), tr("Auf welcher Etage ein Raum gezeichnet wird. Ein Balkon passt zum Beispiel zur Etage, an der er liegt, eine Solaranlage auf das Dach. In Home Assistant bleibt der Raum, wo er ist."),
       F.map((f) => grp(f.name, a._m.rooms.filter((r) => r.floor_id === f.floor_id && !a._cfg.hidden_areas.includes(r.area_id)).map((r) => UI.drop(r.name, "", "hr-" + r.area_id, [["", tr("Bei {0}", f.name)], ...F.filter((q) => q !== f).map((q) => [q.floor_id, tr("Bei {0}", q.name)]), [ROOF, tr("Auf dem Dach")], ["-", tr("Nicht zeichnen")]], a._cfg.house_rooms[r.area_id] || "", `data-act="hroom" data-id="${esc(r.area_id)}"`)).join(""))).join("") +
-      grp("", "", tr("Verschieben kannst du den Raum danach unter „Grundriss“."))];
+      grp("", "", tr("Verschieben kannst du den Raum danach oben unter „Räume anordnen“."))];
   }
   /* ---- Seite "Fenster und Türen": Standardmasse fuer das ganze Haus ---- */
   function stdPage(a) {

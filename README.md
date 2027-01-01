@@ -30,8 +30,8 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 
 ## Räume einrichten und Grundriss
 - Einstellungen > Grundriss und Einrichtung > Räume: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
-- Einstellungen > Grundriss und Einrichtung > Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
-- Einstellungen > Dashboard > Start: Haus oder Etage. Unter „Haus“ stehen die Etagen und ihre Reihenfolge.
+- Einstellungen > Grundriss und Einrichtung > Etagen: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
+- Einstellungen > Endgeräte > Start: Haus oder Etage. Unter „Haus und Etagen“ stehen die Etagen und ihre Reihenfolge.
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
@@ -53,7 +53,7 @@ Dir gefällt Home-Panel? Dann freut sich Thomas über einen Kaffee: [Buy me a co
 ## Sicherung und Geräte
 
 - Einstellungen > System > Export und Import: Datei herunterladen und wieder einspielen (nur Administratoren). Komplett oder in Teilen (`PARTS` in `const.py`), beim Wiederherstellen auch einzelne Räume. Ausgewählte Teile werden vollständig ersetzt, der Rest bleibt. Dateien mit einer Auswahl nicht in Versionen vor 0.36.0 einspielen, dort würde alles andere zurückgesetzt. Der Stand vor dem letzten Import liegt in `.storage/home_panel.vorher`.
-- Einstellungen > System > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
+- Einstellungen > Endgeräte > Dieses Gerät: eigene Werte je Tablet, iPhone oder PC. Das Gerät erkennt sich an einer Kennung im Speicher seines Browsers. Gehen die App-Daten verloren, das Gerät dort in der Liste öffnen und „Auf diesem Gerät verwenden“ wählen.
 - Grundriss, Raumbilder, Reinigung, Personen sowie Fenster und Türen gelten immer für alle Geräte.
 
 ## Fenster und Türen
@@ -106,7 +106,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - „Bild an, wenn läuft“: Mediengerät (spielt oder ist an) oder Leistungssensor (über 30 W).
 
 ## Boden und Raumvorlagen
-- Boden für alle Räume: Einstellungen > Grundriss und Einrichtung > „Böden“. Räume mit eigenem Boden behalten ihren.
+- Boden für alle Räume: Einstellungen > Grundriss und Einrichtung > Alles > „Böden“. Räume mit eigenem Boden behalten ihren.
 - Einstellungen > Grundriss und Einrichtung > Räume > Raum > „Vorlage“ ersetzt Möbel, Boden und Wandfarbe. Größe, Fenster und Türen bleiben. Maße der Möbel sind geschätzt und lassen sich ändern.
 - Balkon und Terrasse: „Geländer“ kennt Keins, Glas und Gemauerte Brüstung (`rail` 0, 1, 2).
 - Neue Böden stehen in `raum.js` unter `FLOORS` und in `home-panel.js` als `--fl-<name>` (hell und dunkel), dazu in `websocket.py` bei `floor_all`.
@@ -201,7 +201,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
 
 ## Wandpanel
-- Einstellungen > Dashboard Tablet und PC > Wandpanel, Vorgabe: Aus. Beim Einschalten werden Tablet und Melder übernommen, wenn sie eindeutig sind (Melder mit „Terminal“, „Tablet“, „Dashboard“ oder „Wandpanel“ im Namen).
+- Einstellungen > Endgeräte > Tablet und PC > Wandpanel, Vorgabe: Aus. Beim Einschalten werden Tablet und Melder übernommen, wenn sie eindeutig sind (Melder mit „Terminal“, „Tablet“, „Dashboard“ oder „Wandpanel“ im Namen).
 - Den Bildschirm schaltet Home Assistant (`tablet.py`) über die Integration Fully Kiosk Browser, Schalter „Bildschirm“. Den Bildschirmschoner beendet das Panel auf dem Tablet (`tablet.js`).
 - Das Tablet wird am Modell im Browsernamen erkannt. Klappt das nicht: am Tablet „Dieses Gerät ist das Wandpanel“ antippen.
 - Ausgeschaltet wird nur ohne Bewegung und ohne Berührung. Ist kein Melder erreichbar oder wird die Funktion ausgeschaltet, geht der Bildschirm wieder an. Von Hand ausgeschaltet bleibt er aus bis zur nächsten Bewegung.
@@ -216,12 +216,12 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Geschaltet wird nichts.
 
 ## Namensschilder
-- Einstellungen > Dashboard > Haus > „Beschriftung“, getrennt für Tablet und iPhone. Die oberste zutreffende Angabe erscheint zuerst (`sign_show`, höchstens `sign_count` zugleich), dazu Symbole (`sign_icons`). Gilt für „Haus“ und den Grundriss einer Etage.
+- Einstellungen > Endgeräte > Raumlabel, getrennt für Tablet und iPhone. Die oberste zutreffende Angabe erscheint zuerst (`sign_show`, höchstens `sign_count` zugleich), dazu Symbole (`sign_icons`). Gilt für „Haus“ und den Grundriss einer Etage.
 
 ## Haus mit Balkon und Dach
-- Höhe eines Raums: Einstellungen > Grundriss und Einrichtung > Grundriss > Etage > Raum antippen > „Höhe“ (`looks[].lift` in Metern, `base` = Hauswand darunter). Ein hoher Raum verdeckt, was im Bild hinter ihm steht.
+- Höhe eines Raums: Einstellungen > Grundriss und Einrichtung > Etagen > Etage > Raum antippen > „Höhe“ (`looks[].lift` in Metern, `base` = Hauswand darunter). Ein hoher Raum verdeckt, was im Bild hinter ihm steht.
 - Ein Bereich „Dach“ mit Etage (z. B. „Außen“) lässt sich wie ein Raum zeichnen: Einstellungen > Grundriss und Einrichtung > Räume > Dach > Vorlage „Flachdach mit PV“. Die Größe bleibt, danach Module antippen, verschieben, drehen oder ihre Zahl ändern.
-- Einstellungen > Grundriss und Einrichtung > Ebenen: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
+- Einstellungen > Grundriss und Einrichtung > Etagen > „Ebenen“: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach oben unter „Räume anordnen“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
 
 ## Bildschirmschoner, Termine und Listen

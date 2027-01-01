@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.55.0 (01.01.2027)
+
+- Geändert: Einstellungen neu gegliedert: Allgemein, Grundriss und Einrichtung, Räume und Geräte, Endgeräte, Automationen, Sicherheit, Energie, System. Alle Werte bleiben erhalten.
+- Geändert: „Grundriss und Einrichtung“ führt von Alles (Wände, Böden, Fenster und Türen) über Etagen (Räume anordnen, Ebenen) zu Räume.
+- Neu: „Endgeräte“ fasst beide Dashboards und „Dieses Gerät“ zusammen, oben umschaltbar. Seiten: Start, Haus und Etagen, Raumansicht, Raumlabel, Seitenleiste, Kopf und Reiter, Bildschirmschoner, Wandpanel. Beim Umschalten bleibt dieselbe Seite offen.
+- Neu: Unter Räume und Geräte eine Übersicht der Szenen je Raum. Personen stehen jetzt unter Allgemein.
+- Geändert: Einheitliche Namen: „Raumlabel“ statt Namensschild und „Seitenleiste“ statt rechte Spalte. Von dort geht es direkt zum Verschieben der Labels.
+
 ## 0.54.0 (01.01.2027)
 
 - Neu: Home-Panel gibt es auch auf Englisch. Die Oberfläche folgt der Sprache im Benutzerprofil von Home Assistant, auch beim 12- oder 24-Stunden-Format. Handy-Meldungen, Durchsagen und Fehlermeldungen folgen der Sprache der Installation. Andere Sprachen zeigen vorerst Englisch.

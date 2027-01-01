@@ -6,7 +6,7 @@
  * ("map_tiles", ab 2026.12). Aeltere Versionen zeigen die Ansicht ohne Karte.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.54.0";
+import { tr } from "./texte.js?v=0.55.0";
 const EMPTY = ["unknown", "unavailable", "none", "", "--", "not connected"];
 const FIND = {                       // Ende der Entity-ID -> Angabe
   level: /_battery_level$/, charge: /_battery_state$/, net: /_(connection|network)_type$/, wifi: /_(ssid|wi_?fi_connection)$/,
@@ -95,7 +95,7 @@ export function makePerson(H) {
     if (plan) facts.push(fact("mdi:calendar-clock", plan.text || tr("Abwesend"), tr("{0}bis {1}", plan.from <= t ? "" : tr("ab {0} ", H.dayText(plan.from)), H.dayText(plan.to)), "", "plan"));
     // Haeufige Ursachen fuer einen fehlenden Ort beim Namen nennen
     const locked = list.length && list.every((x) => x.permission && !/^authorized|^always|^when/i.test(x.permission));
-    const why = mode !== "none" ? "" : !list.length ? tr("Dieser Person ist kein Gerät zugeordnet. Das geht in den Einstellungen unter Räume und Geräte > Personen.")
+    const why = mode !== "none" ? "" : !list.length ? tr("Dieser Person ist kein Gerät zugeordnet. Das geht in den Einstellungen unter Allgemein > Personen.")
       : locked ? tr("Das Handy gibt der Home-Assistant-App den Standort nicht frei. Erlaube ihn auf dem Handy mit „Immer“, dann erscheint hier der Ort.") : tr("Das zugeordnete Gerät meldet gerade keinen Ort.");
     const upd = d.tracker && S[d.tracker], age = upd && mode !== "none" ? a._ago(upd.last_updated) : "";
     return a._side(name, "", `${since ? `<p class="hint top">${esc(place === tr("Abwesend") ? tr("Unterwegs") : place)} ${esc(since)}</p>` : ""}${hero}

@@ -4,14 +4,14 @@
  * Assistant liegen dazu nur die abweichenden Werte: { kennung: { name, config } }.
  * Welche Werte abweichen duerfen, prueft auch der Server (DEVICE_KEYS in const.py).
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.54.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.55.0";
 
 // Bereiche, die ein Geraet fuer sich allein haben kann: Name, Erklaerung, Felder
 export const GROUPS = {
   anzeige: [tr("Allgemein und Startbildschirm"), tr("Titel, Wetter, Startansicht und Rückkehr dorthin"), ["title", "weather", "idle_minutes", "start", "start_floor"]],
   farben: [tr("Farben"), tr("Hell oder dunkel, Akzentfarbe, Hintergrund"), ["theme", "accent", "tone"]],
   schoner: [tr("Bildschirmschoner"), tr("Zeit, Farbe und Inhalte"), ["saver_minutes", "saver_color", "saver_show"]],
-  inhalte: [tr("Haus, Etage, Raum und Statuskarten"), tr("Alles aus dem Dashboard dieses Geräts außer der Startansicht"), ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "floor_side", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order"]],
+  inhalte: [tr("Haus, Etage, Raum und Statuskarten"), tr("Alles unter „Endgeräte“ außer der Startansicht"), ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "floor_side", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order"]],
   raeume: [tr("Räume und Geräte"), tr("Reihenfolge, ausgeblendete Räume und Geräte"), ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "shown_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
   listen: [tr("Kalender und Listen"), tr("Welche Termine und Listen erscheinen"), ["calendars", "todo_lists"]],
   kameras: [tr("Kameras"), tr("Wie oft ein neues Bild geladen wird"), ["cam_refresh", "cam_battery"]],
@@ -19,8 +19,8 @@ export const GROUPS = {
 // Das iPhone-Dashboard hat hierfuer eigene Werte (PHONE_KEYS in const.py)
 export const PHONE_KEYS = ["start", "start_floor", "floor_view", "tile_show", "detail_show", "cards", "machines", "badges", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order"];
 // Zu welchem Bereich eine Einstellungsseite gehoert; alle anderen gelten immer fuer alle Geraete
-const PAGE_GROUP = { allgemein: "anzeige", aussehen: "farben", schoner: "schoner", raeume: "raeume", klassen: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
-const SHARED = ["wandpanel", "medien", "boeden", "rauch", "speicher", "preis", "grundriss", "haus", "standard", "einrichten", "waende", "fenster", "personen", "reinigung", "rolllaeden", "licht", "putzplan"];
+const PAGE_GROUP = { allgemein: "anzeige", aussehen: "farben", schoner: "schoner", raeume: "raeume", klassen: "raeume", szenen: "raeume", kalender: "listen", listen: "listen", kameras: "kameras" };
+const SHARED = ["wandpanel", "medien", "ganz", "rauch", "speicher", "preis", "grundriss", "einrichten", "fenster", "personen", "reinigung", "rolllaeden", "licht", "putzplan"];
 
 /* ---- Kennung im Browser ---- */
 const KEY = "home_panel_geraet";

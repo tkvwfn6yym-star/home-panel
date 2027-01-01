@@ -553,3 +553,20 @@ async def test_sign_per_room(hass, hass_ws_client):
     assert await send({"dach": {"sign": ["value"]}, "bad": {"sign": [], "tile": ["temp"]}})
     assert hass.data[DOMAIN]["config"]["rooms"]["dach"] == {"sign": ["value"]}
     assert not await send({"dach": {"sign": ["x"]}})
+
+
+def test_settings_pages_exist():
+    """Jede Seite der Gliederung gibt es, auch die Ziele alter Kennungen."""
+    import re
+    from pathlib import Path
+    code = (Path(__file__).parents[1] / "custom_components/home_panel/frontend/settings.js").read_text("utf-8")
+    nav = code[code.index("  const NAV = ["):code.index("  const scenesOf")]
+    pages = code[code.index("  const PAGES = {"):code.index("  function roomPage")]
+    boards = set(re.findall(r'\[k \+ "_(\w+)", "mdi:', code))
+    assert boards == set(re.findall(r'put\("(\w+)"', pages))
+    listed = {i for i in re.findall(r'\["([a-z]+)", "mdi:[^"]+", tr\("[^"]+"\)(?!, tr\()', nav)}
+    known = set(re.findall(r'(?:^|[\s,{])([a-z]+): ?(?:\(a\) =>|auto\.|rules\.|dev\.|bk\.|akku\.|H\.|editor\.)', pages))
+    assert listed and sorted(listed - known) == []
+    ids = listed | {f"{k}_{b}" for k in "tm" for b in boards}
+    moved = dict(re.findall(r'(\w+): "(\w+)"', re.search(r"const MOVED = \{(.*?)\}", code)[1]))
+    assert sorted(set(moved.values()) - ids) == [] and not set(moved) & ids

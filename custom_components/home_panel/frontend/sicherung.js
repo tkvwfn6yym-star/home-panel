@@ -4,13 +4,13 @@
  * kommt von Home Assistant mit (cfg.parts). Hier stehen Namen und Bedienung.
  * Tasten "bk...", die gelesene Datei liegt in a._imp, die Auswahl zum Export in a._exp.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.54.0";
+import { tr, LOC } from "./texte.js?v=0.55.0";
 export const OWN = "geraete_eigen";
 // Teil: Symbol, Name, Erklaerung. Reihenfolge = Reihenfolge auf der Seite
 export const PART_INFO = {
   raeume: ["mdi:sofa-outline", tr("Grundriss und Einrichtung"), tr("Räume, Möbel, Wände, Böden, Fenster und Türen")],
   geraete: ["mdi:floor-plan", tr("Räume und Geräte"), tr("Reihenfolge, Ausgeblendetes, Medien, Kontakte, Kameras, Personen")],
-  uebersicht: ["mdi:view-dashboard-outline", tr("Dashboards"), tr("Haus, Etage, Raum und Statuskarten für Tablet und iPhone, Kalender, Listen")],
+  uebersicht: ["mdi:view-dashboard-outline", tr("Endgeräte"), tr("Haus, Etage, Raum und Statuskarten für Tablet und iPhone, Kalender, Listen")],
   anzeige: ["mdi:palette-outline", tr("Anzeige"), tr("Titel, Farben, Startansicht, Bildschirmschoner")],
   beschattung: ["mdi:window-shutter-auto", tr("Beschattung"), tr("Regeln für Rollläden")],
   licht: ["mdi:lightbulb-auto-outline", tr("Licht"), tr("Regeln für Licht bei Bewegung")],

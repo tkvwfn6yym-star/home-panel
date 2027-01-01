@@ -4,7 +4,7 @@
  * Einstellungen (Energie > Ueberschuss). Geschaltet wird nichts.
  * Tasten "su...", gespeichert unter "surplus".
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.54.0";
+import { tr, LOC } from "./texte.js?v=0.55.0";
 const list = (l) => (l.length < 2 ? l.join("") : tr("{0} oder {1}", l.slice(0, -1).join(", "), l.at(-1)));
 
 // Name eines Tages: Heute, Morgen, danach der Wochentag. iso = 2026-12-31

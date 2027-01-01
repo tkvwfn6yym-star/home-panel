@@ -5,7 +5,7 @@
  * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.54.0";
+import { tr, LOC } from "./texte.js?v=0.55.0";
 export const TILE_INFO = { picture: tr("Raumbild"), temp: tr("Temperatur"), humidity: tr("Luftfeuchte"), motion: tr("Bewegung und Präsenz"), lights: tr("Licht"),
   covers: tr("Beschattung"), openings: tr("Offene Fenster und Türen"), climate: tr("Heizung, wenn sie heizt"), media: tr("Laufende Musik"), sensors: tr("Zusätzliche Werte"), camera: tr("Kamerabild statt Raumbild") };
 export const TILE_BUTTONS = { b_light: tr("Licht schalten"), b_clean: tr("Schnellreinigung"), b_cover: tr("Beschattung öffnen und schließen") };
@@ -77,8 +77,8 @@ export function makeSettings(H) {
 
   /* Angaben auf den Namensschildern. Dieselben Bausteine stehen beim Dashboard unter "Haus" und im
      Grundriss unter "Namen". signAll = alle Schilder, signRoom = eigene Wahl fuer einen Raum (rooms.<Raum>.sign). */
-  const signAll = (a, k, where) => (a._cfg.sign_text === "wert" ? grp(tr("Angaben unter dem Namen") + where, pick(tr("Gleichzeitig"), tr("So viele Angaben stehen höchstens auf einem Schild"), k + "-scount", [[1, "1"], [2, "2"], [3, "3"]], a._cfg.sign_count, cfg("sign_count")) + ordered(SIGN_INFO, a._cfg.sign_show, "sign_show", HINT.sign), tr("Von oben nach unten: Es erscheint, was gerade zutrifft. Was weiter oben steht, hat Vorrang.")) : "") +
-    (a._cfg.sign_text !== "keine" ? grp(tr("Symbole im Schild") + where, flags(SIGN_ICONS, a._cfg.sign_icons, "sign_icons", HINT.signicon)) : "");
+  const signAll = (a, k, where) => (a._cfg.sign_text === "wert" ? grp(tr("Angaben unter dem Namen") + where, pick(tr("Gleichzeitig"), tr("So viele Angaben stehen höchstens auf einem Label"), k + "-scount", [[1, "1"], [2, "2"], [3, "3"]], a._cfg.sign_count, cfg("sign_count")) + ordered(SIGN_INFO, a._cfg.sign_show, "sign_show", HINT.sign), tr("Von oben nach unten: Es erscheint, was gerade zutrifft. Was weiter oben steht, hat Vorrang.")) : "") +
+    (a._cfg.sign_text !== "keine" ? grp(tr("Symbole im Label") + where, flags(SIGN_ICONS, a._cfg.sign_icons, "sign_icons", HINT.signicon)) : "");
   // Messwerte eines Raums: die der Solaranlage aus dem Energie-Dashboard, dann nach Namen. first = gewaehlte ganz oben
   function valuesOf(a, r, first) {
     const c = a._cfg, src = H.energy(a), sun = src ? [...src.power.solar.flat(2), ...src.sol] : [], rank = (i) => (first && c.sensors[i] ? 0 : sun.includes(i) ? 1 : 2);
@@ -87,7 +87,7 @@ export function makeSettings(H) {
   }
   function signRoom(a, r) {
     const own = a._cfg.rooms[r.area_id]?.sign, e = esc(r.area_id), c = a._cfg, l = own?.includes("value") ? valuesOf(a, r) : [];
-    return grp(tr("Angaben für ") + r.name, toggle(tr("Eigene Auswahl für diesen Raum"), own ? "" : tr("Aus: Es gilt die Auswahl für alle Schilder"), !!own, `data-act="sown" data-k="sign" data-id="${e}"`) + (own ? ordered(SIGN_INFO, own, `rooms/${r.area_id}/sign`, { ...HINT.sign, value: tr("Welche Werte das sind, wählst du weiter unten") }) : ""),
+    return grp(tr("Angaben für ") + r.name, toggle(tr("Eigene Auswahl für diesen Raum"), own ? "" : tr("Aus: Es gilt die Auswahl für alle Raumlabel"), !!own, `data-act="sown" data-k="sign" data-id="${e}"`) + (own ? ordered(SIGN_INFO, own, `rooms/${r.area_id}/sign`, { ...HINT.sign, value: tr("Welche Werte das sind, wählst du weiter unten") }) : ""),
       own ? tr("Alles Zutreffende erscheint zugleich, höchstens drei Angaben. Gilt für alle Geräte.") : "") +
       (l.length ? grp(tr("Zusätzliche Werte für ") + r.name, l.map((i) => toggle(label(a._hass, i, r), a._value(i), c.sensors[i] === "kachel", `data-act="svalue" data-e="${esc(i)}"`)).join(""), tr("Diese Werte stehen auch auf der Kachel und im geöffneten Raum.") + (a._hasPv(r) || H.solarIn(a, r) ? tr(" Ohne Auswahl erscheint die aktuelle Solarleistung.") : "")) : "");
   }
@@ -105,45 +105,56 @@ export function makeSettings(H) {
   /* ---- Navigation ---- */
   /* Bereiche: [Kennung, Symbol, Name, Inhalt in Worten, Seiten]. Tablet: Bereiche links, Seiten als Reiter oben.
      iPhone: Bereich -> Seite. Seite: [Kennung, Symbol, Name, Wert, nur zeigen wenn]. Die Kennungen stehen auch in PAGES.
-     Die beiden Dashboards haben dieselben Seiten: "t_..." = Tablet und PC, "m_..." = iPhone. Ihre Werte sind getrennt. */
+     Tablet und iPhone haben dieselben Seiten: "t_..." = Tablet und PC, "m_..." = iPhone. Ihre Werte sind getrennt. */
   const L = (k, f) => (a) => a._with(k === "m" ? "phone" : "tablet", () => f(a));
   const board = (k) => [
     [k + "_start", "mdi:home-outline", tr("Start"), L(k, (a) => a._cfg.start === "haus" ? tr("Haus") : a._m.floors.find((f) => f.floor_id === a._cfg.start_floor)?.name || tr("Erste Etage"))],
-    [k + "_haus", "mdi:home-city-outline", tr("Haus"), L(k, (a) => tr("{0} Etagen", editor.houseLevels(a).length))],
-    [k + "_etage", "mdi:floor-plan", tr("Etage"), L(k, (a) => a._cfg.floor_view === "kacheln" ? tr("Kacheln") : tr("Grundriss"))],
-    [k + "_raum", "mdi:format-list-bulleted", tr("Raum"), L(k, (a) => tr("{0} Bereiche", a._cfg.detail_show.length))],
-    [k + "_status", "mdi:view-agenda-outline", tr("Statuskarten"), L(k, (a) => tr("{0} von {1}", a._cfg.cards.length, Object.keys(CARDS).length))],
+    [k + "_haus", "mdi:home-city-outline", tr("Haus und Etagen"), L(k, (a) => a._cfg.floor_view === "kacheln" ? tr("Kacheln") : tr("Grundriss"))],
+    [k + "_raum", "mdi:format-list-bulleted", tr("Raumansicht"), L(k, (a) => tr("{0} Bereiche", a._cfg.detail_show.length))],
+    [k + "_label", "mdi:label-outline", tr("Raumlabel"), L(k, (a) => ({ wert: tr("Name und Angaben"), name: tr("Nur Name"), keine: tr("Aus") })[a._cfg.sign_text])],
+    [k + "_leiste", "mdi:view-agenda-outline", k === "m" ? tr("Status") : tr("Seitenleiste"), L(k, (a) => tr("{0} von {1}", a._cfg.cards.length, Object.keys(CARDS).length))],
     [k + "_kopf", "mdi:dock-top", tr("Kopf und Reiter"), L(k, (a) => ["energy", "media"].filter((x) => a._cfg[x]).length ? "" : tr("Nur Räume"))]];
+  /* Gliederung nach Vorgabe des Nutzers (01.01.2027): 1 Allgemein, 2 alles Optische (Alles > Etagen > Räume),
+     3 Räume und Geräte samt Szenen, 4 Endgeräte mit ihrer Darstellung, 5 Automationen, 6 Sicherheit, 7 Energie, 8 System.
+     "Endgeräte" besteht aus drei Gruppen, zwischen denen eine eigene Reihe umschaltet (DEVS). */
+  const DEVS = [["t_", "mdi:tablet", tr("Tablet und PC")], ["m_", "mdi:cellphone", tr("iPhone")], ["d_", "mdi:tablet-cellphone", tr("Dieses Gerät")]], isDev = (g) => DEVS.some((x) => x[0] === g?.[0]);
+  const END = ["mdi:tablet-cellphone", tr("Endgeräte"), tr("Darstellung auf Tablet, PC und iPhone")];
+  // Kennungen bis 0.54: die Seiten sind zusammengelegt
+  const MOVED = { haus: "grundriss", standard: "ganz", waende: "ganz", boeden: "ganz", t_etage: "t_haus", m_etage: "m_haus", t_status: "t_leiste", m_status: "m_leiste" };
   const NAV = [
-    ["allgemein_", "mdi:tune-variant", tr("Allgemein"), tr("Titel, Farben, Kalender, Listen"), [
+    ["allgemein_", "mdi:tune-variant", tr("Allgemein"), tr("Titel, Farben, Personen, Kalender, Listen"), [
       ["allgemein", "mdi:tune-variant", tr("Titel und Wetter"), (a) => a._cfg.title], ["aussehen", "mdi:theme-light-dark", tr("Farben"), (a) => H.ACCENTS[a._cfg.accent] || tr("Eigene")],
+      ["personen", "mdi:account-multiple", tr("Personen"), (a) => String(a._persons().length)],
       ["kalender", "mdi:calendar", tr("Kalender"), (a) => a._cfg.calendars.length ? tr("{0} gewählt", a._cfg.calendars.length) : tr("Keiner")], ["listen", "mdi:cart-outline", tr("Listen"), (a) => a._cfg.todo_lists.length ? tr("{0} gewählt", a._cfg.todo_lists.length) : tr("Keine")]]],
-    ["t_", "mdi:tablet", tr("Dashboard Tablet und PC"), tr("Start, Haus, Etage, Raum, Ruhezustand"), [...board("t"),
-      ["schoner", "mdi:clock-outline", tr("Bildschirmschoner"), (a) => a._cfg.saver_minutes ? tr("nach {0} min", a._cfg.saver_minutes) : tr("Aus")],
-      ["wandpanel", "mdi:motion-sensor", tr("Wandpanel"), (a) => H.WP.value(a)]]],
-    ["m_", "mdi:cellphone", tr("Dashboard iPhone"), tr("Start, Haus, Etage, Raum"), board("m")],
-    ["gestaltung", "mdi:sofa-outline", tr("Grundriss und Einrichtung"), tr("Räume zeichnen und einrichten"), [
-      ["einrichten", "mdi:sofa-outline", tr("Räume")], ["grundriss", "mdi:home-floor-g", tr("Grundriss")], ["haus", "mdi:layers-outline", tr("Ebenen")], ["standard", "mdi:window-closed-variant", tr("Fenster und Türen")], ["waende", "mdi:wall", tr("Wände")], ["boeden", "mdi:floor-plan", tr("Böden")]]],
-    ["geraete", "mdi:devices", tr("Räume und Geräte"), tr("Was erscheint und was nicht"), [
-      ["raeume", "mdi:floor-plan", tr("Räume"), (a) => tr("{0} sichtbar", a._m.visible.length)], ["klassen", "mdi:shape-outline", tr("Gerätearten"), (a) => a._cfg.hidden_kinds.length ? tr("{0} ausgeblendet", a._cfg.hidden_kinds.length) : tr("Alle")],
+    ["gestaltung", "mdi:sofa-outline", tr("Grundriss und Einrichtung"), tr("Alles, was das Bild zeigt"), [
+      ["ganz", "mdi:home-outline", tr("Alles")], ["grundriss", "mdi:floor-plan", tr("Etagen")], ["einrichten", "mdi:sofa-outline", tr("Räume")]]],
+    ["geraete", "mdi:devices", tr("Räume und Geräte"), tr("Räume mit Geräten, Szenen und Medien"), [
+      ["raeume", "mdi:floor-plan", tr("Räume"), (a) => tr("{0} sichtbar", a._m.visible.length)],
+      ["szenen", "mdi:palette-outline", tr("Szenen"), (a) => { const l = a._m.rooms.flatMap((r) => scenesOf(a, r)); return tr("{0} von {1}", l.filter((i) => !a._cfg.hidden_entities.includes(i)).length, l.length); }, (a) => a._m.rooms.some((r) => scenesOf(a, r).length)],
+      ["klassen", "mdi:shape-outline", tr("Gerätearten"), (a) => a._cfg.hidden_kinds.length ? tr("{0} ausgeblendet", a._cfg.hidden_kinds.length) : tr("Alle")],
       ["medien", "mdi:speaker", tr("Medien"), (a) => H.media().value(a)],
       ["fenster", "mdi:window-open-variant", tr("Kontakte"), (a) => { const n = contacts(a).filter((i) => a._isOn(i) && (a._cfg.inner_doors || a._openKind(i) !== "zimmertuer")).length; return n ? tr("{0} offen", n) : tr("Alles zu"); }],
-      ["kameras", "mdi:cctv", tr("Kameras"), (a) => { const n = new Set(a._m.visible.flatMap((r) => r.of("camera"))).size; return n ? String(n) : tr("Keine"); }],
-      ["personen", "mdi:account-multiple", tr("Personen"), (a) => String(a._persons().length)]]],
+      ["kameras", "mdi:cctv", tr("Kameras"), (a) => { const n = new Set(a._m.visible.flatMap((r) => r.of("camera"))).size; return n ? String(n) : tr("Keine"); }]]],
+    ["t_", ...END, [...board("t"),
+      ["schoner", "mdi:clock-outline", tr("Bildschirmschoner"), (a) => a._cfg.saver_minutes ? tr("nach {0} min", a._cfg.saver_minutes) : tr("Aus")],
+      ["wandpanel", "mdi:motion-sensor", tr("Wandpanel"), (a) => H.WP.value(a)]]],
+    ["m_", ...END, board("m")],
+    ["d_", ...END, [["geraet", "mdi:tablet-cellphone", tr("Dieses Gerät"), (a) => dev.owns(a) ? tr("Eigene") : tr("Wie alle")]]],
     ["auto", "mdi:window-shutter-auto", tr("Automationen"), tr("Beschattung, Licht, Urlaub, Reinigung"), [
       ["rolllaeden", "mdi:window-shutter-auto", tr("Beschattung"), (a) => auto.status(a), (a) => auto.covers(a).length],
       ["licht", "mdi:lightbulb-auto-outline", tr("Licht"), (a) => rules.lightStatus(a), (a) => rules.lightCount(a)],
       ["urlaub", "mdi:home-clock-outline", tr("Anwesenheit simulieren"), (a) => rules.awayStatus(a)],
       ["putzplan", "mdi:calendar-clock", tr("Reinigungsplan"), (a) => rules.planStatus(a), (a) => rules.planCount(a)], ["reinigung", "mdi:robot-vacuum", tr("Reinigung")]]],
+    ["schutz", "mdi:shield-home-outline", tr("Sicherheit"), tr("Rauchmelder und Meldungen"), [
+      ["rauch", "mdi:smoke-detector-variant", tr("Rauchmelder"), (a) => H.SM.status(a)]]],
     ["strom", "mdi:lightning-bolt-outline", tr("Energie"), tr("Speicher, Überschuss, Preis"), [
       ["speicher", "mdi:home-battery-outline", tr("Speicher"), (a) => akku.value(a), (a) => akku.section(a)],
       ["ueberschuss", "mdi:solar-power-variant-outline", tr("Überschuss"), (a) => H.SU.value(a), (a) => H.energy(a)?.sol.length],
       ["preis", "mdi:currency-eur", tr("Preis und Quellen"), (a) => (a._cfg.energy_price ? tr("{0} ct", H.num(a._cfg.energy_price * 100, 2)) : "")]]],
-    ["schutz", "mdi:shield-home-outline", tr("Sicherheit"), tr("Rauchmelder und Meldungen"), [
-      ["rauch", "mdi:smoke-detector-variant", tr("Rauchmelder"), (a) => H.SM.status(a)]]],
-    ["system", "mdi:cog-outline", tr("System"), tr("Dieses Gerät, Sicherung, Version"), [
-      ["geraet", "mdi:tablet-cellphone", tr("Dieses Gerät"), (a) => dev.owns(a) ? tr("Eigene") : tr("Wie alle")], ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["info", "mdi:information-outline", tr("Über Home-Panel"), () => VERSION]]],
+    ["system", "mdi:cog-outline", tr("System"), tr("Sicherung, Version, Lizenz"), [
+      ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["info", "mdi:information-outline", tr("Über Home-Panel"), () => VERSION]]],
   ];
+  const scenesOf = (a, r) => r.own.filter((i) => kindOf(a._hass, i) === "scene");
   const pagesOf = (a, area) => area[4].filter((n) => !n[4] || n[4](a));
   const areaOf = (root) => NAV.find((g) => g[4].some((n) => n[0] === root));
   const KIND_ICONS = { light: "mdi:lightbulb-outline", cover: "mdi:window-shutter", climate: "mdi:radiator", scene: "mdi:palette-outline", media_player: "mdi:speaker", vacuum: "mdi:robot-vacuum", lock: "mdi:lock-outline",
@@ -153,7 +164,7 @@ export function makeSettings(H) {
   const PAGES = {
     rolllaeden: auto.listPage, licht: rules.lightList, urlaub: rules.awayPage, putzplan: rules.planList,
     geraet: dev.devicePage, sicherung: bk.page,
-allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), grp("", `<label class="sr">${text(tr("Titel"), tr("Steht oben links"))}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
+allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für alle Endgeräte."), grp("", `<label class="sr">${text(tr("Titel"), tr("Steht oben links"))}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select(tr("Wetter"), tr("Liefert Temperatur und Vorhersage. Automatisch nimmt die erste Wetterquelle."), "f-weather", [["", tr("Automatisch")], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather"))) +
       (a._cfg.start_panel == null ? "" : grp("Home Assistant", toggle(tr("Home-Panel als Startseite für alle"), a._cfg.start_panel ? tr("Öffnet sich bei allen Benutzern zuerst") : tr("Zurzeit öffnet sich zuerst eine andere Seite"), a._cfg.start_panel, 'data-act="startall"'),
         tr("Gilt für alle Benutzer und Geräte, auch wenn jemand im Benutzerprofil eine andere Startseite gewählt hat. Ausschalten stellt den Stand von vorher wieder her."))) ],
@@ -165,23 +176,23 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
           grp(tr("Startansicht"), `<div class="sr col" role="radiogroup" aria-label="${tr("Startansicht")}">${r("haus", tr("Haus"), tr("Alle Etagen auf einen Blick"))}${r("raeume", tr("Eine Etage"), tr("Grundriss oder Kacheln dieser Etage"))}</div>` +
             (c.start === "raeume" ? select(tr("Welche Etage"), "", k + "-sfloor", [["", tr("Erste Etage")], ...a._m.floors.map((f) => [f.floor_id, f.name])], c.start_floor, cfg("start_floor")) : "")) +
           (phone ? "" : grp(tr("Rückkehr"), select(tr("Zurück zur Startansicht"), tr("Wenn so lange niemand tippt. Geöffnete Räume und Fenster schließen sich dabei."), "f-idle", [[0, tr("Nie")], ...[1, 2, 5, 10].map((n) => [n, tr("nach {0} min", n)])], c.idle_minutes, cfg("idle_minutes")))) ]; }),
-      put("haus", (a) => [tr("Haus"), tr("Alle Etagen auf einen Blick. Ein Tipp auf die Etage öffnet sie, ein Tipp auf einen Raum seine Bedienung."), editor.housePart(a) +
-        grp(tr("Beschriftung"), pick(tr("Namensschilder"), { wert: tr("Darunter stehen die Angaben, die du unten auswählst"), name: tr("Nur der Name, das Bild wirkt ruhiger"), keine: tr("Keine Schilder") }[a._cfg.sign_text], k + "-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, cfg("sign_text")) +
-          pick(tr("Anwesenheit"), a._cfg.presence === "figur" ? tr("Eine Figur steht im Raum") : tr("Ein Personensymbol im Namensschild"), k + "-pres", [["schild", tr("Im Schild")], ["figur", tr("Als Figur")]], a._cfg.presence, cfg("presence")), tr("Gilt auch für den Grundriss in der Etagen-Ansicht. Schilder verschieben: Grundriss und Einrichtung > Grundriss > Etage > „Namen“. Ein Rauchalarm erscheint immer.")) +
-        signAll(a, k, "")]),
-      put("etage", (a) => { const c = a._cfg, tiles = c.floor_view === "kacheln";
-        return [tr("Etage"), phone ? tr("Erscheint beim Antippen von EG, OG usw. Unter dem Grundriss stehen die Räume als Liste.") : tr("Erscheint beim Antippen von EG, OG usw. Ein Doppeltipp auf einen Raum zeigt ihn groß."),
-          grp(tr("Darstellung"), select(tr("Etage zeigen als"), tiles ? tr("Jeder Raum als eigene Kachel") : phone ? tr("Ein Bild der ganzen Etage, darunter die Raumliste") : tr("Ein Bild der ganzen Etage"), k + "-fview", [["plan", tr("Grundriss")], ["kacheln", tr("Kacheln")]], c.floor_view, cfg("floor_view")) +
+      put("haus", (a) => { const c = a._cfg, tiles = c.floor_view === "kacheln";
+        return [tr("Haus und Etagen"), phone ? tr("Haus: alle Etagen auf einen Blick. Ein Tipp auf EG, OG usw. zeigt die Etage, darunter stehen ihre Räume als Liste.") : tr("Haus: alle Etagen auf einen Blick. Ein Tipp auf EG, OG usw. zeigt die Etage, ein Doppeltipp auf einen Raum zeigt ihn groß."), editor.housePart(a) +
+          grp(tr("Etage"), select(tr("Etage zeigen als"), tiles ? tr("Jeder Raum als eigene Kachel") : phone ? tr("Ein Bild der ganzen Etage, darunter die Raumliste") : tr("Ein Bild der ganzen Etage"), k + "-fview", [["plan", tr("Grundriss")], ["kacheln", tr("Kacheln")]], c.floor_view, cfg("floor_view")) +
             (phone ? select(tr("Kacheln pro Zeile"), tiles ? "" : tr("Nur für Etagen ohne Grundriss"), "f-colsp", [1, 2, 3].map((n) => [n, String(n)]), c.columns_phone, cfg("columns_phone")) : select(tr("Kacheln pro Zeile"), tiles ? tr("Automatisch wählt die größten Raumbilder") : tr("Nur für Etagen ohne Grundriss. Automatisch wählt die größten Raumbilder."), "f-cols", [[0, tr("Automatisch")], ...[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])], c.columns, cfg("columns"))), tr("Eine Etage, deren Räume noch nicht im Grundriss liegen, zeigt immer Kacheln.")) +
-          (phone ? "" : a._m.floors.map((f) => { const own = a._sideKinds(f), all = a._sideItems(f, true), e = esc(f.floor_id);
-            return grp(tr("Rechte Spalte: ") + f.name, pick(tr("Inhalt"), "", "fs-" + f.floor_id, [["haus", tr("Statuskarten des Hauses")], ["etage", tr("Nur diese Etage")]], own.length ? "etage" : "haus", `data-act="fsmode" data-id="${e}"`) +
-              (own.length ? all.map(([x]) => toggle(SIDE[x], "", own.includes(x), `data-act="fskind" data-id="${e}" data-k="${x}"`)).join("") : ""), own.length ? (all.some(([x]) => own.includes(x)) ? tr("Direkt bedienbar. Einzelne Geräte blendest du unter Räume und Geräte > Räume > Raum > „Geräte“ aus.") : tr("Von deiner Auswahl gibt es hier kein Gerät, deshalb erscheinen die Statuskarten.")) : ""); }).join("")) +
           grp(phone ? tr("Angaben auf Kacheln und in der Raumliste") : tr("Angaben auf Kacheln"), flags(TILE_INFO, c.tile_show, "tile_show", HINT.tile), TILE_NOTE) +
           grp(tr("Schnelltasten"), flags(TILE_BUTTONS, c.tile_show, "tile_show", HINT.tile)) +
-          grp(tr("Haushaltsgeräte"), toggle(tr("Waschmaschine und Spülmaschine"), tr("Zustand und Restzeit, auch in der Raum-Ansicht"), c.machines, bool("machines")) + toggle(tr("Restzeit im Raumbild"), tr("Kleines Schild über dem Gerät"), c.badges, bool("badges"))) + grp("", "", tr("Ein Raum kann davon abweichen: Räume und Geräte > Räume > Raum > „Ansicht“."))]; }),
-      put("raum", (a) => [tr("Raum"), phone ? tr("Erscheint beim Antippen eines Raums.") : tr("Bedienung in der rechten Spalte, sobald ein Raum geöffnet ist."), grp(tr("Bereiche und Reihenfolge"), ordered(DETAIL, a._cfg.detail_show, "detail_show", HINT.detail), `${tr("{0} Einzelne Geräte blendest du unter Räume und Geräte > Räume > Raum > „Geräte“ aus, oder direkt im geöffneten Raum mit der Taste oben rechts.", TILE_NOTE)}`) +
-        (phone ? "" : grp(tr("Rechte Spalte"), toggle(tr("Raumbild über der Bedienung"), tr("Kleines Bild des Raums. Groß siehst du ihn immer per Doppeltipp."), a._cfg.side_picture, bool("side_picture"))))]),
-      put("status", (a) => [tr("Statuskarten"), phone ? tr("Die Karten im Reiter „Status“.") : tr("Die Karten in der rechten Spalte, solange kein Raum geöffnet ist."), grp(tr("Karten und Reihenfolge"), ordered(CARDS, a._cfg.cards, "cards", HINT.cards), tr("Karten ohne passende Geräte erscheinen nicht. Der Rauchmelder ist immer dabei."))]),
+          grp(tr("Haushaltsgeräte"), toggle(tr("Waschmaschine und Spülmaschine"), tr("Zustand und Restzeit, auch in der Raumansicht"), c.machines, bool("machines")) + toggle(tr("Restzeit im Raumbild"), tr("Kleines Schild über dem Gerät"), c.badges, bool("badges"))) + grp("", "", tr("Ein Raum kann davon abweichen: Räume und Geräte > Räume > Raum > „Ansicht“."))]; }),
+      put("raum", (a) => [tr("Raumansicht"), phone ? tr("Erscheint beim Antippen eines Raums.") : tr("Bedienung in der Seitenleiste, sobald ein Raum geöffnet ist."), grp(tr("Bereiche und Reihenfolge"), ordered(DETAIL, a._cfg.detail_show, "detail_show", HINT.detail), `${tr("{0} Einzelne Geräte blendest du unter Räume und Geräte > Räume > Raum > „Geräte“ aus, oder direkt im geöffneten Raum mit der Taste oben rechts.", TILE_NOTE)}`) +
+        (phone ? "" : grp(tr("Seitenleiste"), toggle(tr("Raumbild über der Bedienung"), tr("Kleines Bild des Raums. Groß siehst du ihn immer per Doppeltipp."), a._cfg.side_picture, bool("side_picture"))))]),
+      put("label", (a) => [tr("Raumlabel"), tr("Der Name auf dem Bild eines Raums, im Haus und im Grundriss der Etage."),
+        grp("", pick(tr("Label"), { wert: tr("Unter dem Namen stehen die Angaben, die du unten auswählst"), name: tr("Nur der Name, das Bild wirkt ruhiger"), keine: tr("Keine Labels") }[a._cfg.sign_text], k + "-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, cfg("sign_text")) +
+          pick(tr("Anwesenheit"), a._cfg.presence === "figur" ? tr("Eine Figur steht im Raum") : tr("Ein Personensymbol im Label"), k + "-pres", [["schild", tr("Im Label")], ["figur", tr("Als Figur")]], a._cfg.presence, cfg("presence")), tr("Ein Rauchalarm erscheint immer.")) +
+        signAll(a, k, "") + grp(tr("Labels verschieben"), a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length).map((f) => `<button class="sr go2" data-act="splace" data-id="${esc(f.floor_id)}"><span class="ic">${ico("mdi:cursor-move")}</span>${text(f.name)}${ico("mdi:chevron-right")}</button>`).join(""), tr("Dort wählst du auch eigene Angaben für einen einzelnen Raum. Die Lage gilt für alle Geräte."))]),
+      put("leiste", (a) => [phone ? tr("Status") : tr("Seitenleiste"), phone ? tr("Die Karten im Reiter „Status“.") : tr("Die rechte Spalte, solange kein Raum geöffnet ist."), grp(phone ? tr("Karten und Reihenfolge") : tr("Statuskarten"), ordered(CARDS, a._cfg.cards, "cards", HINT.cards), tr("Karten ohne passende Geräte erscheinen nicht. Der Rauchmelder ist immer dabei.")) +
+        (phone ? "" : a._m.floors.map((f) => { const own = a._sideKinds(f), all = a._sideItems(f, true), e = esc(f.floor_id);
+          return grp(tr("Etage {0}", f.name), pick(tr("Inhalt"), "", "fs-" + f.floor_id, [["haus", tr("Statuskarten")], ["etage", tr("Nur diese Etage")]], own.length ? "etage" : "haus", `data-act="fsmode" data-id="${e}"`) +
+            (own.length ? all.map(([x]) => toggle(SIDE[x], "", own.includes(x), `data-act="fskind" data-id="${e}" data-k="${x}"`)).join("") : ""), own.length ? (all.some(([x]) => own.includes(x)) ? tr("Direkt bedienbar. Einzelne Geräte blendest du unter Räume und Geräte > Räume > Raum > „Geräte“ aus.") : tr("Von deiner Auswahl gibt es hier kein Gerät, deshalb erscheinen die Statuskarten.")) : ""); }).join(""))]),
       put("kopf", (a) => { const s = H.energy(a), c = a._cfg, P = [["head_solar", tr("Solar"), tr("Aktuelle Solarleistung"), "solar"], ["head_grid", tr("Netz"), tr("Bezug oder Einspeisung"), "grid"], ["head_batt", tr("Speicher"), tr("Leistung und Ladestand"), "batt"]].filter(([, , , p]) => s?.power[p].length || p === "batt" && s?.soc.length);
         return [tr("Kopf und Reiter"), phone ? tr("Was unter dem Titel und in der unteren Leiste steht.") : tr("Was oben neben dem Wetter steht und welche Reiter neben den Etagen erscheinen."),
           grp(tr("Reiter"), toggle(tr("Energie"), tr("Verbrauch, Solarstrom und Speicher. Braucht ein eingerichtetes Energie-Dashboard in Home Assistant."), c.energy, bool("energy")) + toggle(tr("Medien"), tr("Alle Lautsprecher und Fernseher mit Musikauswahl"), c.media, bool("media"))) +
@@ -189,16 +200,23 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
     ]; })),
     medien: (a) => H.media().page(a, { grp, text, pick }),
 
-    grundriss: (a) => { const L = [...(editor.level(a, editor.ROOF).rooms.length ? [editor.level(a, editor.ROOF)] : []), ...a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length)];
-      return [tr("Grundriss"), tr("Ordne die Räume so an, wie sie bei dir liegen."), grp(tr("Räume anordnen"), L.map((f) => link(f.roof ? "mdi:home-roof" : "mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? tr("Selbst angeordnet") : tr("Automatisch angeordnet"), `${f.rooms.length} ${f.rooms.length === 1 ? tr("Raum") : tr("Räume")}`, "grundriss/" + f.floor_id)).join(""),
-        tr("Liegt ein Raum auf einer anderen Etage als in Home Assistant, zum Beispiel ein Balkon, stellst du das unter „Ebenen“ ein."))]; },
-    haus: editor.housePage, standard: editor.stdPage,
-    waende: (a) => [tr("Wände"), tr("Höhe und Farbe der Wände im ganzen Haus."), grp("", editor.wallPart(a) + toggle(tr("Kleine Räume angleichen"), tr("In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken"), a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), tr("Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du unter „Räume“.")) + editor.wallColor(a)],
-    boeden: (a) => [tr("Böden"), tr("Boden für das ganze Haus."), grp("", editor.floorPart(a), tr("Gilt für alle Räume ohne eigenen Boden. Einzelne Räume änderst du unter „Räume“. Balkon und Terrasse behalten ihren Boden."))],
+    // Alles = gilt fuer das ganze Haus
+    ganz: (a) => { const std = editor.stdPage(a), part = (t, p) => `<div class="part"><h3>${t}</h3>${p ? `<p class="lead">${p}</p>` : ""}</div>`;
+      return [tr("Alles"), tr("Gilt für das ganze Haus. Was du bei einem Raum selbst festlegst, geht vor."),
+        part(tr("Wände")) + grp("", editor.wallPart(a) + toggle(tr("Kleine Räume angleichen"), tr("In kleinen Räumen sind die Wände im Bild etwas niedriger, damit sie nicht riesig wirken"), a._cfg.wall_fit, 'data-act="sbool" data-k="wall_fit"'), tr("Fenster, Türen und Wandleuchten passen sich an. Einzelne Wände änderst du unter „Räume“.")) + editor.wallColor(a) +
+        part(tr("Böden")) + grp("", editor.floorPart(a), tr("Gilt für alle Räume ohne eigenen Boden. Balkon und Terrasse behalten ihren Boden.")) +
+        part(std[0], std[1]) + std[2]]; },
+    grundriss: (a) => { const L = [...(editor.level(a, editor.ROOF).rooms.length ? [editor.level(a, editor.ROOF)] : []), ...a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length)], zone = editor.housePage(a);
+      return [tr("Etagen"), tr("Ordne die Räume so an, wie sie bei dir liegen."), grp(tr("Räume anordnen"), L.map((f) => link(f.roof ? "mdi:home-roof" : "mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? tr("Selbst angeordnet") : tr("Automatisch angeordnet"), `${f.rooms.length} ${f.rooms.length === 1 ? tr("Raum") : tr("Räume")}`, "grundriss/" + f.floor_id)).join(""),
+        tr("Dort verschiebst du auch die Raumlabel.")) + `<div class="part"><h3>${zone[0]}</h3><p class="lead">${zone[1]}</p></div>` + zone[2]]; },
 
     // Alle Raeume als Bild, ein Tipp oeffnet den Raum-Editor
     einrichten: (a) => [tr("Räume"), tr("Raum antippen und Größe, Form, Boden, Wände, Möbel, Fenster und Türen festlegen."), a._m.floors.map((f) => `<section class="sg" data-key="ein-${esc(f.floor_id)}"><h3>${esc(f.name)}</h3><div class="rpics">${f.rooms.map((r) =>
       `<button data-key="er-${esc(r.area_id)}" data-act="spage" data-id="einrichten/${esc(r.area_id)}">${H.R.roomPicture("ein_" + r.area_id, a._look(r), a._info(r))}<b>${esc(r.name)}</b><small>${a._cfg.looks[r.area_id] ? tr("Eingerichtet") : tr("Vorlage")}</small></button>`).join("")}</div></section>`).join("")],
+
+    // Szenen: ein Eintrag je Raum, die Auswahl steht beim Raum
+    szenen: (a) => [tr("Szenen"), tr("Welche Szenen erscheinen, wählst du je Raum."), grp("", a._m.rooms.map((r) => [r, scenesOf(a, r)]).filter(([, l]) => l.length).map(([r, l]) => { const n = l.filter((i) => !a._cfg.hidden_entities.includes(i)).length;
+      return link(r.icon || "mdi:palette-outline", r.name, n === l.length ? tr("Alle sichtbar") : n ? tr("{0} von {1} sichtbar", n, l.length) : tr("Keine sichtbar"), String(n), `raeume/${r.area_id}/szenen`); }).join(""), a._cfg.hidden_kinds.includes("scene") ? tr("Szenen sind unter „Gerätearten“ zurzeit ganz ausgeblendet. ") : "")],
 
     // Ganze Geraetearten aus dem Panel nehmen
     klassen: (a) => { const all = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)), n = (k) => all.map((r) => r.own.filter((i) => kindOf(a._hass, i) === k).length).filter(Boolean);
@@ -256,7 +274,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
     reinigung: (a) => { const c = a._cfg, bots = Object.keys(c.clean).filter((v) => a._hass.states[v]);
       if (!bots.length) return [tr("Reinigung"), "", grp("", "", tr("Kein Saugroboter mit Raumzuordnung gefunden. Ordne in Home Assistant beim Roboter die Kartenräume deinen Bereichen zu."))];
       const fans = [...new Set(bots.flatMap((v) => a._choices(v, "fan")))], scripts = ids(a, "script").map((i) => [i, name(a, i)]);
-      return [tr("Reinigung"), "", grp(tr("Schnellreinigung"), select(tr("Saugstufe"), "", "f-qfan", [["", tr("Nicht ändern")], ...fans.map((f) => [f, CLEAN_DE.fan[f] || f])], c.quick_fan, cfg("quick_fan")) + select(tr("Durchgänge"), "", "f-qpass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), c.quick_passes, cfg("quick_passes")), tr("Startet über die Taste „Schnellreinigung“ im Raum. Ob sie auch auf Kacheln und in der Raumliste erscheint, stellst du beim jeweiligen Dashboard unter „Etage“ ein.")) +
+      return [tr("Reinigung"), "", grp(tr("Schnellreinigung"), select(tr("Saugstufe"), "", "f-qfan", [["", tr("Nicht ändern")], ...fans.map((f) => [f, CLEAN_DE.fan[f] || f])], c.quick_fan, cfg("quick_fan")) + select(tr("Durchgänge"), "", "f-qpass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), c.quick_passes, cfg("quick_passes")), tr("Startet über die Taste „Schnellreinigung“ im Raum. Ob sie auch auf Kacheln und in der Raumliste erscheint, stellst du unter Endgeräte > „Haus und Etagen“ ein.")) +
         grp(tr("Bewegung durch den Saugroboter"), select(tr("Bewegung ignorieren"), tr("Solange ein Roboter reinigt"), "f-cmo", [["aus", tr("Nie")], ["raum", tr("Im selben Raum")], ["etage", tr("Auf der ganzen Etage")]], c.clean_motion, cfg("clean_motion")) +
           (c.clean_motion === "aus" ? "" : select(tr("Nachlauf"), tr("Nachdem der Roboter den Raum verlassen hat"), "f-cmm", [[0, tr("Keiner")], ...[1, 2, 5, 10].map((n) => [n, tr("{0} min", n)])], c.clean_motion_min, cfg("clean_motion_min")) +
           `<div class="sr">${text(tr("Wer schon da war, zählt weiter"), tr("Bewegung, die vor dem Roboter begann, gilt weiter als belegt"))}<button class="sw${c.clean_motion_before ? " on" : ""}" role="switch" aria-checked="${c.clean_motion_before}" aria-label="${tr("Wer schon da war, zählt weiter")}" data-act="sbool" data-k="clean_motion_before"><i></i></button></div>`), tr("Gilt für die Anzeige im Panel. Deine Automationen in Home Assistant bekommen weiter jede Bewegung mit.")) +
@@ -265,7 +283,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
     kameras: (a) => { const rs = a._m.visible.filter((r) => r.of("camera").length);
       return [tr("Kameras"), tr("Das Panel zeigt Kameras in dem Raum, dem sie in Home Assistant zugeordnet sind."),
         grp("", select(tr("Neues Bild"), tr("Nur solange die Kamera zu sehen ist"), "f-cam", [[0, tr("Nur auf Antippen")], [2, tr("alle 2 s")], [5, tr("alle 5 s")], [10, tr("alle 10 s")], [30, tr("alle 30 s")], [60, tr("jede Minute")]], a._cfg.cam_refresh, cfg("cam_refresh")) +
-          `<div class="sr">${text(tr("Akku-Kameras automatisch laden"), tr("Jedes Bild weckt die Kamera auf und kostet Akku"))}<button class="sw${a._cfg.cam_battery ? " on" : ""}" role="switch" aria-checked="${a._cfg.cam_battery}" aria-label="${tr("Akku-Kameras automatisch laden")}" data-act="sbool" data-k="cam_battery"><i></i></button></div>`, tr("Auf Kacheln erneuert sich das Bild höchstens einmal pro Minute. Ob dort Kamerabilder erscheinen, stellst du beim jeweiligen Dashboard unter „Etage“ oder beim Raum ein.")) +
+          `<div class="sr">${text(tr("Akku-Kameras automatisch laden"), tr("Jedes Bild weckt die Kamera auf und kostet Akku"))}<button class="sw${a._cfg.cam_battery ? " on" : ""}" role="switch" aria-checked="${a._cfg.cam_battery}" aria-label="${tr("Akku-Kameras automatisch laden")}" data-act="sbool" data-k="cam_battery"><i></i></button></div>`, tr("Auf Kacheln erneuert sich das Bild höchstens einmal pro Minute. Ob dort Kamerabilder erscheinen, stellst du unter Endgeräte > „Haus und Etagen“ oder beim Raum ein.")) +
         (rs.length ? grp(tr("Gefundene Kameras"), rs.flatMap((r) => r.of("camera").filter((i) => r.own.includes(i)).map((i) => `<button class="sr go2" data-act="spage" data-id="raeume/${esc(r.area_id)}"><span class="ic">${ico("mdi:cctv")}</span>${text(name(a, i), r.name)}<span class="val">${DEAD.includes(a._hass.states[i].state) ? tr("Nicht erreichbar") : tr("Bereit")}</span>${ico("mdi:chevron-right")}</button>`)).join("")) : grp("", "", tr("Keine Kamera in deinen Räumen gefunden.")))]; },
 
     kalender: (a) => { const l = ids(a, "calendar"); return [tr("Kalender"), tr("Termine der nächsten 14 Tage aus den gewählten Kalendern."), grp("", l.map((i) => toggle(name(a, i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), l.length ? "" : tr("In Home Assistant ist noch kein Kalender eingerichtet.")) + `<button class="wide" data-act="hago" data-id="/config/integrations/dashboard">${tr("Integrationen in Home Assistant öffnen")}</button>`]; },
@@ -287,7 +305,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
     const by = (cls) => [["", tr("Automatisch")], ...Object.keys(S).filter((i) => i.startsWith("sensor.") && S[i].attributes.device_class === cls && a._areaOf(i) === id).map((i) => [i, label(a._hass, i, r)])];
     const extra = valuesOf(a, r, true);
     const modeOf = (i) => c.hidden_entities.includes(i) || a._m.extra.has(i) ? "aus" : c.locked_entities.includes(i) ? "sperre" : c.quiet_entities.includes(i) ? "raum" : "an";
-    const view = (key, title, all, std) => grp(title, `<div class="sr">${text(tr("Eigene Auswahl für diesen Raum"), own[key] ? "" : tr("Aus: Es gilt, was beim jeweiligen Dashboard eingestellt ist"))}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${tr("{0}: eigene Auswahl", title)}" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
+    const view = (key, title, all, std) => grp(title, `<div class="sr">${text(tr("Eigene Auswahl für diesen Raum"), own[key] ? "" : tr("Aus: Es gilt, was unter „Endgeräte“ eingestellt ist"))}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${tr("{0}: eigene Auswahl", title)}" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
       (own[key] ? (key === "tile" ? flags(all, own[key], `rooms/${id}/${key}`, HINT.tile) : ordered(all, own[key], `rooms/${id}/${key}`, HINT.detail)) : ""));
     const scenes = r.own.filter((i) => kindOf(a._hass, i) === "scene"), devs = r.own.filter((i) => !scenes.includes(i));      // Szenen haben eine eigene Seite
     /* Szenen: je Gruppe (Hue-Raum oder Zone) ein Schalter fuer alle, darunter jede einzelne */
@@ -304,7 +322,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
     const body = part === "szenen" && scenes.length ? sceneBox() : part === "geraete" ? (devs.length ? grp(tr("Geräte"), filterBox(a, "dev", devs.length) + devs.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => { const m = modeOf(i), on = m !== "aus", n = label(a._hass, i, r), e = esc(i);
         return `<div class="sr" data-key="dm-${e}">${text(n, [KINDS[kindOf(a._hass, i)], a._m.extra.has(i) ? tr("steckt schon im Fenster der Lampe") : ""].filter(Boolean).join(", "))}${on ? `<select id="m-${e}" aria-label="${tr("{0}: wo", esc(n))}" data-act="mode" data-e="${e}">${opts([["an", tr("Überall")], ["raum", tr("Nur im Raum")], ["sperre", tr("Gesperrt")]], m)}</select>` : ""}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${tr("{0} anzeigen", esc(n))}" data-act="mtog" data-e="${e}"><i></i></button></div>`; }).join(""),
         tr("Schalter aus: Das Gerät erscheint nirgends im Panel, in Home Assistant läuft es weiter. „Nur im Raum“: zählt nicht auf Kacheln und Statuskarten, zum Beispiel für einen Melder, der ständig anschlägt. „Gesperrt“: sichtbar, aber nicht bedienbar.")) : "") + guestBox()
-      : part === "ansicht" ? view("tile", tr("Kachel und Raumliste"), { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", tr("Raum-Ansicht"), DETAIL)
+      : part === "ansicht" ? view("tile", tr("Kachel und Raumliste"), { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", tr("Raumansicht"), DETAIL)
       : part === "werte" && extra.length ? grp(tr("Zusätzliche Werte"), filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), a._value(i), "s-" + i, [["", tr("Nicht anzeigen")], ["raum", tr("Nur im Raum")], ["kachel", tr("Im Raum und auf der Kachel")]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join(""))
       : grp("", link("mdi:sofa-outline", tr("Raum einrichten"), tr("Möbel, Größe, Boden, Wände, Fenster und Türen"), "", `einrichten/${id}`)) + grp("", toggle(tr("Raum anzeigen"), "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
         select(tr("Temperatur"), r.temp == null ? tr("Zurzeit kein Wert") : tr("Zurzeit {0}°", H.num(r.temp)), "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
@@ -331,16 +349,20 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
   const boardOf = (a) => ({ t: "tablet", m: "phone" })[/^([tm])_/.exec(a._view?.id || "")?.[1]];
   const inBoard = (a, run) => { const w = a._view?.type === "settings" && boardOf(a); return w ? a._with(w, run) : run(); };
   function view(a) {
-    const path = (a._view.id || "").replace(/^raeume\/([^/]+)\/bild$/, "einrichten/$1"), cur = path || (a._phone ? "" : "allgemein"), [root, sub, part] = cur.split("/");
+    const path = (a._view.id || "").replace(/^raeume\/([^/]+)\/bild$/, "einrichten/$1").replace(/^[a-z_]+$/, (x) => MOVED[x] || x), cur = path || (a._phone ? "" : "allgemein"), [root, sub, part] = cur.split("/");
     const areas = NAV.filter((g) => pagesOf(a, g).length), group = root === "b" ? areas.find((g) => g[0] === sub) : areaOf(root);
     let page = null;
     if (root === "b") page = group && [group[2], "", `<div class="box2 sg">${pagesOf(a, group).map(([id, ic, n, val]) => row(id, ic, n, "", val?.(a))).join("")}</div>`];     // iPhone: Seiten eines Bereichs
     else if (root === "einrichten" && sub) page = editor.roomPage(a, sub); else if (root === "grundriss" && sub) page = editor.planPage(a, sub);
     else if (root === "raeume" && sub) page = roomPage(a, sub, part); else if (root === "personen" && sub) page = personPage(a, sub); else if (root === "rolllaeden" && sub) page = auto.coverPage(a, sub); else if (root === "licht" && sub) page = rules.lightPage(a, sub); else if (root === "putzplan" && sub) page = rules.planPage(a, sub); else if (root === "geraet" && sub) page = dev.oneDevice(a, sub); else if (cur) page = PAGES[root]?.(a);
-    const nav = `<nav class="snav" aria-label="${tr("Einstellungen")}"><div class="box2">${areas.map((g) => row(a._phone ? "b/" + g[0] : pagesOf(a, g)[0][0], g[1], g[2], g[3], "", g === group && !a._phone)).join("")}</div></nav>`;
+    const mine = isDev(group) ? group[0] : a._which === "phone" ? "m_" : "t_", list = areas.filter((g) => !isDev(g) || g[0] === mine);      // "Endgeräte" nur einmal nennen
+    const nav = `<nav class="snav" aria-label="${tr("Einstellungen")}"><div class="box2">${list.map((g) => row(a._phone ? "b/" + g[0] : pagesOf(a, g)[0][0], g[1], g[2], g[3], "", g === group && !a._phone)).join("")}</div></nav>`;
+    // Umschalter der Endgeraete; dieselbe Seite bleibt offen, wenn es sie dort auch gibt
+    const same = (k) => (k === "d_" ? "geraet" : a._phone && root === "b" ? "b/" + k : areas.find((g) => g[0] === k)[4].find((n) => n[0] === k + root.slice(2) && /^[tm]_/.test(root))?.[0] || (a._phone ? "b/" + k : k + "start"));
+    const devs = isDev(group) && !sub || root === "b" && isDev(group) ? `<div class="seg devs" role="tablist" aria-label="${tr("Endgeräte")}">${DEVS.map(([k, ic, n]) => `<button class="opt${k === group[0] ? " on" : ""}" role="tab" aria-selected="${k === group[0]}" data-act="spage" data-id="${same(k)}">${ico(ic)}${esc(n)}</button>`).join("")}</div>` : "";
     const parent = sub && group?.[4].find((n) => n[0] === root)?.[2], tabs = sub ? page?.[3] || [] : a._phone || !group ? [] : pagesOf(a, group).map((n) => [n[0], n[2]]);
     return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? tr("Zurück") : tr("Einstellungen schließen")}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : tr("Einstellungen")}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}${tr("Rückgängig")}</button>` : ""}</header>
-      <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${sub ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent || tr("Zurück"))}</button>` : ""}<h2>${esc(sub ? page[0] : group?.[2] || page[0])}</h2>` : ""}${tabBar(tabs, cur)}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${root === "b" ? "" : dev.scope(a, root)}${page[2]}</main>` : ""}</div></div>`;
+      <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${sub ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent || tr("Zurück"))}</button>` : ""}<h2>${esc(sub ? page[0] : group?.[2] || page[0])}</h2>` : ""}${devs}${tabBar(tabs, cur)}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${root === "b" ? "" : dev.scope(a, root)}${page[2]}</main>` : ""}</div></div>`;
   }
 
   /* ---- Bedienung; true = erledigt ---- */
@@ -355,6 +377,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Gilt für beide Dashboards."), gr
         a._show("settings", root === "b" ? "" : sub ? root : a._phone ? "b/" + (areaOf(root)?.[0] || "") : ""); return true; }
       case "svalue": { const s = { ...a._cfg.sensors }; if (s[e] === "kachel") delete s[e]; else s[e] = "kachel"; a._save({ sensors: s }); return true; }
       case "fskind": { const f = a._m.floors.find((x) => x.floor_id === id), o = a._sideKinds(f), n = o.includes(k) ? o.filter((x) => x !== k) : [...o, k]; if (!n.length) a._say(tr("Mindestens ein Eintrag bleibt, sonst wähle die Statuskarten")); else a._save({ floor_side: { ...a._cfg.floor_side, [id]: n } }); return true; }
+      case "splace": a._names = "1"; a._from = null; a._sel = null; a._show("settings", "grundriss/" + id); return true;      // Labels einer Etage verschieben
       case "sval": a._save({ [k]: v }); return true;
       case "sset": { const x = getScope(a, k); setScope(a, k, x.includes(id) ? x.filter((i) => i !== id) : [...x, id]); return true; }
       case "smove": { const x = [...getScope(a, k)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; setScope(a, k, x); } return true; }
@@ -416,7 +439,7 @@ export const SETTINGS_CSS = `
 .sg{margin-bottom:22px}.sg h3{margin:0 6px 8px}.sg .hint{margin:8px 6px 0;max-width:64ch}.lic{margin-top:28px}.lic .hint{font-size:13px}.box2{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden}
 .sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}.sr.col{flex-direction:column;align-items:stretch;padding-block:14px}.sr .tx{overflow:visible}.sr .tx b,.sr .tx small{white-space:normal;overflow-wrap:break-word;hyphens:auto}.sr .tx b{font-weight:600}.sr .who{flex:1}.sr .rb{background:var(--bg2);box-shadow:none}
 .sr select,.sr input:not(.sq){min-height:44px;width:min(230px,46%);border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}.sr .flt{width:100%!important}.val{color:var(--mut);max-width:45%;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.go2 ha-icon:last-child{color:var(--mut)}.go2.cur{background:var(--on);color:var(--on-ink)}.go2.cur .val,.go2.cur ha-icon:last-child{color:inherit}.go2.cur .ic{background:var(--card);color:var(--on-ink)}.snav .ic{width:38px;height:38px}
-.snav .tx small{white-space:normal}.snav .val:empty{display:none}.stabs{margin:10px 0 18px}.spage>.stabs{max-width:none}.stabs .opt{background:var(--card);box-shadow:var(--sh)}.stabs .opt.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.snav .tx small{white-space:normal}.snav .val:empty{display:none}.stabs{margin:10px 0 18px}.devs{margin:10px 0 4px;gap:4px;background:var(--bg2);border-radius:26px;padding:4px;width:fit-content;max-width:100%}.devs .opt{display:flex;align-items:center;gap:8px;background:none;--mdc-icon-size:20px;--ha-icon-size:20px}.devs .opt.on{background:var(--card);box-shadow:var(--sh);outline:none;border-color:transparent}.phone .devs{flex-wrap:nowrap;width:auto;margin:4px 0 14px}.phone .devs .opt{flex:1 1 auto;justify-content:center;padding:0 8px;white-space:nowrap}.phone .devs ha-icon{display:none}.part{margin-top:30px}.part:first-child{margin-top:0}.part>h3{font-size:22px;margin:0 0 4px}.spage>.stabs{max-width:none}.stabs .opt{background:var(--card);box-shadow:var(--sh)}.stabs .opt.on{background:var(--ink);color:var(--bg);box-shadow:none}
 .rpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.rpics button{display:grid;grid-template-rows:1fr auto auto;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:12px 14px}.rpics svg{height:104px;pointer-events:none}.rpics b{margin-top:8px;font-weight:650}
 .tones{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:14px}.tones button{display:grid;gap:8px;justify-items:center;align-content:start;text-align:center;padding:10px 8px;border-radius:18px;font-size:14px;font-weight:600;line-height:1.2}.tones .on{box-shadow:inset 0 0 0 3px var(--acc)}.tones span{display:flex;gap:6px;align-items:end;justify-content:center;width:100%;height:62px;border-radius:12px;padding:12px;box-shadow:inset 0 0 0 1px #8884}.tones i{width:34%;height:100%;border-radius:8px}.tones i+i{width:16%}
 .sr.ch{flex-wrap:wrap;padding-block:12px}.sr.ch .tx{flex:1 1 190px}.sr.ch .seg{flex:0 1 auto;max-width:100%}.sws{gap:12px;padding:6px 3px 4px}
