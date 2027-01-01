@@ -4,13 +4,13 @@
  * kommt von Home Assistant mit (cfg.parts). Hier stehen Namen und Bedienung.
  * Tasten "bk...", die gelesene Datei liegt in a._imp, die Auswahl zum Export in a._exp.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.0";
+import { tr, LOC } from "./texte.js?v=0.55.1";
 export const OWN = "geraete_eigen";
 // Teil: Symbol, Name, Erklaerung. Reihenfolge = Reihenfolge auf der Seite
 export const PART_INFO = {
   raeume: ["mdi:sofa-outline", tr("Grundriss und Einrichtung"), tr("Räume, Möbel, Wände, Böden, Fenster und Türen")],
-  geraete: ["mdi:floor-plan", tr("Räume und Geräte"), tr("Reihenfolge, Ausgeblendetes, Medien, Kontakte, Kameras, Personen")],
-  uebersicht: ["mdi:view-dashboard-outline", tr("Endgeräte"), tr("Haus, Etage, Raum und Statuskarten für Tablet und iPhone, Kalender, Listen")],
+  geraete: ["mdi:floor-plan", tr("Räume und Geräte"), tr("Sichtbarkeit, Medien, Kontakte, Kameras und Personen")],
+  uebersicht: ["mdi:view-dashboard-outline", tr("Endgeräte"), tr("Ansichten für Tablet und iPhone, Kalender, Listen")],
   anzeige: ["mdi:palette-outline", tr("Anzeige"), tr("Titel, Farben, Startansicht, Bildschirmschoner")],
   beschattung: ["mdi:window-shutter-auto", tr("Beschattung"), tr("Regeln für Rollläden")],
   licht: ["mdi:lightbulb-auto-outline", tr("Licht"), tr("Regeln für Licht bei Bewegung")],
@@ -40,22 +40,22 @@ export function makeBackup(H, UI, dev) {
   const flip = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
 
   function page(a) {
-    const P = ids(a), f = a._imp, prev = a._cfg.previous, intro = tr("Sichert alle Einstellungen des Panels in einer Datei, komplett oder nur ausgewählte Teile.");
+    const P = ids(a), f = a._imp, prev = a._cfg.previous, intro = tr("Sichere deine Einstellungen in einer Datei und spiele sie wieder ein, ganz oder in Teilen.");
     if (!a._cfg.parts) return [tr("Export und Import"), intro, grp("", "", tr("Verfügbar nach dem Neustart von Home Assistant."))];
     const back = prev ? grp(tr("Stand davor"), "", tr("Gesichert am {0}, vor dem letzten Import oder Zurücksetzen.", dev.when(prev))) + `<button class="wide" data-act="impback">${tr("Zu diesem Stand zurückkehren")}</button>` : "";
     if (f) {
       const some = f.rooms !== null, looks = Object.keys(f.config.looks || {}).sort((x, y) => (room(a, x) || x).localeCompare(room(a, y) || y, LOC)), bad = !f.pick.length || (f.pick.includes("raeume") && some && !f.rooms.length);
       return [tr("Wiederherstellen"), tr("{0}, gesichert am {1} mit Version {2}", f.name, dev.when(f.created), f.version),
         grp(tr("Was soll wiederhergestellt werden?"), (f.parts.length > 1 ? all(f.parts, f.pick, "bkin") : "") + rows(f.parts, f.pick, "bkin", (p) => sum(p, f.config, f.devices)), tr("Ausgewähltes wird vollständig ersetzt, alles andere bleibt, wie es ist.{0}{1}", f.parts.length < P.length ? tr(" Die Datei enthält nur diese Teile.") : "", f.odd ? tr(" Die Datei stammt aus einer neueren Version. Was diese Version nicht kennt, wird ausgelassen.") : "")) +
-        (f.pick.includes("raeume") && looks.length ? grp(tr("Welche Räume?"), toggle(tr("Nur einzelne Räume"), some ? tr("Grundriss, Wandhöhen und Vorgaben bleiben unverändert") : tr("Aus: alles aus „Grundriss und Einrichtung“"), some, 'data-act="bksome"') +
+        (f.pick.includes("raeume") && looks.length ? grp(tr("Welche Räume?"), toggle(tr("Nur einzelne Räume"), some ? tr("Grundriss, Wandhöhen und Vorgaben bleiben unverändert") : tr("Ausgeschaltet kommt alles aus „Grundriss und Einrichtung“ zurück"), some, 'data-act="bksome"') +
           (some ? looks.map((r) => toggle(room(a, r) || r, room(a, r) ? n(f.config.looks[r].items?.length || 0, tr("Möbelstück"), tr("Möbelstücke")) : tr("Diesen Raum gibt es nicht mehr"), f.rooms.includes(r), `data-act="bkroom" data-id="${esc(r)}"`)).join("") : "")) : "") +
         `<button class="wide go" data-act="bkgo"${bad ? " disabled" : ""}>${tr("Wiederherstellen")}</button><button class="wide" data-act="bkno">${tr("Abbrechen")}</button>`];
     }
     const chosen = a._exp || P, own = a._base?.devices || {};
     return [tr("Export und Import"), intro,
-      grp(tr("Exportieren"), all(P, chosen, "bkout") + rows(P, chosen, "bkout", (p) => sum(p, a._base || {}, own)), tr("Die Datei enthält Namen von Räumen, Geräten und Personen, aber keine Passwörter. Nicht enthalten ist, was Home Assistant selbst verwaltet: die Geräte und Bereiche, die Quellen des Energie-Dashboards, die Startseite für alle und Verlaufsdaten. Dafür ist die Sicherung von Home Assistant da.")) +
+      grp(tr("Exportieren"), all(P, chosen, "bkout") + rows(P, chosen, "bkout", (p) => sum(p, a._base || {}, own)), tr("Die Datei enthält Namen von Räumen, Geräten und Personen, aber keine Passwörter. Geräte, Bereiche, Energie-Dashboard, Startseite und Verlauf gehören zu Home Assistant und sind nur in dessen eigener Sicherung enthalten.")) +
       `<button class="wide go" data-act="bkexp"${chosen.length ? "" : " disabled"}>${chosen.length === P.length ? tr("Alles exportieren") : tr("{0} exportieren", n(chosen.length, tr("Teil"), tr("Teile")))}</button>` +
-      grp(tr("Wiederherstellen"), "", tr("Du siehst zuerst, was in der Datei steckt, und wählst dann aus. Geändert wird erst nach deiner Bestätigung.")) + `<label class="wide file">${tr("Datei auswählen")}<input type="file" id="f-imp" data-act="impfile" accept=".json,application/json"></label>` + back];
+      grp(tr("Wiederherstellen"), "", tr("Du siehst zuerst den Inhalt der Datei und wählst aus, was du zurückholst. Geändert wird erst nach deiner Bestätigung.")) + `<label class="wide file">${tr("Datei auswählen")}<input type="file" id="f-imp" data-act="impfile" accept=".json,application/json"></label>` + back];
   }
 
   async function download(a) {
@@ -93,7 +93,7 @@ export function makeBackup(H, UI, dev) {
     const known = new Set(Object.values(a._cfg.parts).flat()), P = ids(a), devices = x.devices && typeof x.devices === "object" ? x.devices : {};
     const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => known.has(k)));      // Unbekanntes aus neueren Versionen weglassen
     const parts = Array.isArray(x.parts) ? P.filter((p) => x.parts.includes(p)) : P;               // aeltere Dateien enthalten immer alles
-    if (!parts.length) { a._say(tr("In dieser Datei steckt nichts, was diese Version kennt")); return; }
+    if (!parts.length) { a._say(tr("Diese Datei enthält nichts, was diese Version verwenden kann")); return; }
     a._imp = { name: f.name, created: x.created, version: String(x.version || tr("unbekannt")), level: Number(x.level) || 0, config, devices, parts, pick: parts, rooms: null, odd: len(config) < len(x.config) };
     a._queue();
   }

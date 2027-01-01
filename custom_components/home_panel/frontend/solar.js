@@ -4,7 +4,7 @@
  * Einstellungen (Energie > Ueberschuss). Geschaltet wird nichts.
  * Tasten "su...", gespeichert unter "surplus".
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.0";
+import { tr, LOC } from "./texte.js?v=0.55.1";
 const list = (l) => (l.length < 2 ? l.join("") : tr("{0} oder {1}", l.slice(0, -1).join(", "), l.at(-1)));
 
 // Name eines Tages: Heute, Morgen, danach der Wochentag. iso = 2026-12-31
@@ -34,7 +34,7 @@ export function makeSolar(H) {
   /* ---- Einstellungen > Energie > Ueberschuss ---- */
   const save = (a, part) => a._save({ surplus: { ...rule(a), ...part } });
   function page(a, { grp, text, toggle }) {
-    const r = rule(a), s = live(a), src = H.found(a), intro = tr("Ein Hinweis, wenn Solarstrom übrig ist. Home-Panel schaltet dabei nichts.");
+    const r = rule(a), s = live(a), src = H.found(a), intro = tr("Meldet, wenn mehr Solarstrom da ist, als du brauchst. Geschaltet wird dabei nichts.");
     if (!("on" in r)) return [tr("Überschuss"), intro, grp("", "", tr("Verfügbar nach dem Neustart von Home Assistant."))];
     if (!s.days?.length) return [tr("Überschuss"), intro, grp("", "", tr("Im Energie-Dashboard von Home Assistant ist noch keine Solarprognose eingerichtet, oder sie ist gerade nicht verfügbar."))];
     const S = a._hass.states, phones = [...new Set([...Object.keys(a._cfg.smoke_state?.phones || {}), ...r.phones])], names = a._cfg.smoke_state?.phones || {};
@@ -44,14 +44,14 @@ export function makeSolar(H) {
     const c = s.checks || {}, row = (ok, t, sub) => (ok == null ? "" : `<div class="sr" data-key="sc-${esc(t)}"><span class="ic${ok ? " suok" : ""}">${ico(ok ? "mdi:check" : "mdi:close")}</span>${text(t, sub)}</div>`);
     const pick = (k, v) => `data-act="suset" data-k="${k}" data-id="${esc(v)}"`;
     return [tr("Überschuss"), intro,
-      grp("", toggle(tr("Hinweis bei Überschuss"), tr("In der Kopfzeile, der Energieübersicht und der Energie-Ansicht"), r.on, 'data-act="suset" data-k="on"')) +
-      (r.on && s.checks ? grp(s.on ? tr("Gerade ist Solarstrom übrig") : s.soon ? tr("Alles erfüllt, Hinweis kommt in wenigen Minuten") : tr("Gerade kein Überschuss"),
-        row(c.soc, tr("Speicher"), s.soc == null ? tr("Ladestand zurzeit nicht verfügbar") : tr("{0} %, nötig sind {1} %", s.soc, r.soc)) + row(c.power, tr("Sonne in dieser Stunde"), tr("{0} erwartet, nötig sind {1}", watt(s.power), watt(r.power))) +
-        row(c.left, tr("Sonne bis heute Abend"), s.want == null ? tr("Noch kein Tagesverbrauch bekannt") : tr("{0} erwartet, nötig sind {1}", kwh(s.left), kwh(s.want))) + row(r.devices.length ? c.free : null, tr("Große Verbraucher"), s.running?.length ? tr("Läuft oder war gerade erst fertig: {0}", s.running.join(", ")) : tr("Keiner läuft")), tr("Der Hinweis erscheint, wenn alles fünf Minuten lang erfüllt ist.")) : "") +
-      grp(tr("Wann ist etwas übrig?"), num2("soc", tr("Speicher mindestens"), tr("Vorher lädt die Sonne besser den Speicher"), 5, 10, 100, "%") + num2("power", tr("Sonne mindestens"), tr("Prognose für die laufende Stunde"), 100, 100, 10000, "W") + num2("share", tr("Restliche Sonne mindestens"), tr("Anteil an deinem Tagesverbrauch"), 10, 0, 200, "%"),
-        tr("Gerechnet wird mit der Prognose. Bei vollem Speicher regelt die Anlage ab, die gemessene Leistung zeigt dann nicht, was möglich wäre.")) +
-      grp(tr("Große Verbraucher"), devices.map(([e, n]) => toggle(n, "", r.devices.includes(e), pick("devices", e))).join(""), devices.length ? tr("Diese Geräte nennt der Hinweis. Läuft eines davon, gilt der Strom als verplant und der Hinweis verschwindet bis 30 Minuten nach dem Ende.") : tr("Im Energie-Dashboard gibt es kein Gerät mit Leistungsmessung.")) +
-      grp(tr("Meldung aufs Handy"), phones.map((p) => toggle(names[p] || p, names[p] ? "" : tr("Zurzeit nicht vorhanden"), r.phones.includes(p), pick("phones", p))).join(""), phones.length ? tr("Höchstens einmal am Tag, als normale Mitteilung.") : tr("Kein Handy mit der App von Home Assistant gefunden."))];
+      grp("", toggle(tr("Hinweis bei Überschuss"), tr("Erscheint in der Kopfzeile und in der Energie-Ansicht"), r.on, 'data-act="suset" data-k="on"')) +
+      (r.on && s.checks ? grp(s.on ? tr("Gerade ist Solarstrom übrig") : s.soon ? tr("Alle Bedingungen erfüllt, der Hinweis kommt in wenigen Minuten") : tr("Gerade kein Überschuss"),
+        row(c.soc, tr("Speicher"), s.soc == null ? tr("Ladestand derzeit nicht verfügbar") : tr("{0} %, nötig sind {1} %", s.soc, r.soc)) + row(c.power, tr("Sonne in dieser Stunde"), tr("{0} erwartet, nötig sind {1}", watt(s.power), watt(r.power))) +
+        row(c.left, tr("Sonne bis heute Abend"), s.want == null ? tr("Noch kein Tagesverbrauch bekannt") : tr("{0} erwartet, nötig sind {1}", kwh(s.left), kwh(s.want))) + row(r.devices.length ? c.free : null, tr("Große Verbraucher"), s.running?.length ? tr("Läuft oder war gerade erst fertig: {0}", s.running.join(", ")) : tr("Keiner läuft")), tr("Der Hinweis erscheint, wenn alle Bedingungen fünf Minuten lang erfüllt sind.")) : "") +
+      grp(tr("Bedingungen"), num2("soc", tr("Mindestladestand des Speichers"), tr("Darunter soll die Sonne zuerst den Speicher laden"), 5, 10, 100, "%") + num2("power", tr("Mindestleistung der Sonne"), tr("Prognose für die laufende Stunde"), 100, 100, 10000, "W") + num2("share", tr("Mindestertrag bis zum Abend"), tr("Anteil an deinem Tagesverbrauch"), 10, 0, 200, "%"),
+        tr("Home-Panel rechnet mit der Prognose. Ist der Speicher voll, drosselt die Anlage, und die gemessene Leistung wäre zu niedrig.")) +
+      grp(tr("Große Verbraucher"), devices.map(([e, n]) => toggle(n, "", r.devices.includes(e), pick("devices", e))).join(""), devices.length ? tr("Der Hinweis schlägt diese Geräte vor. Läuft eines davon, pausiert er bis 30 Minuten nach dem Ende.") : tr("Im Energie-Dashboard gibt es kein Gerät mit Leistungsmessung.")) +
+      grp(tr("Meldung aufs Handy"), phones.map((p) => toggle(names[p] || p, names[p] ? "" : tr("Zurzeit nicht vorhanden"), r.phones.includes(p), pick("phones", p))).join(""), phones.length ? tr("Höchstens eine normale Mitteilung am Tag.") : tr("Kein Handy mit der App von Home Assistant gefunden."))];
   }
   const value = (a) => (!rule(a).on ? tr("Aus") : on(a) ? tr("Gerade übrig") : tr("Ein"));
   const put = (a, d, v) => { const n = Math.round(v); if (!(n >= Number(d.lo) && n <= Number(d.hi))) return a._queue(); save(a, { [d.id]: n }); };

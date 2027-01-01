@@ -6,29 +6,29 @@
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.55.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.55.1";
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.55.0";
-import * as R from "./raum.js?v=0.55.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.55.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.55.0";
-import { makeAutomations } from "./automationen.js?v=0.55.0";
-import { makeBattery } from "./akku.js?v=0.55.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.55.0";
-import { makeRules } from "./regeln.js?v=0.55.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.55.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.55.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.55.0";
-import { makeTablet } from "./tablet.js?v=0.55.0";
-import { makeBackup } from "./sicherung.js?v=0.55.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.55.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.55.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.55.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.55.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.55.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.55.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.55.1";
+import * as R from "./raum.js?v=0.55.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.55.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.55.1";
+import { makeAutomations } from "./automationen.js?v=0.55.1";
+import { makeBattery } from "./akku.js?v=0.55.1";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.55.1";
+import { makeRules } from "./regeln.js?v=0.55.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.55.1";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.55.1";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.55.1";
+import { makeTablet } from "./tablet.js?v=0.55.1";
+import { makeBackup } from "./sicherung.js?v=0.55.1";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.55.1";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.55.1";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.55.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.55.1";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.55.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.55.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -848,7 +848,7 @@ class HomePanelApp extends HTMLElement {
     if (DEAD.includes(s.state)) return `<div class="clean">${head}</div>`;
     // Auftrag offen, Roboter steht aber (noch oder wieder) in der Station
     if (c.job && s.state === "docked" && this._sib(v, "active")?.state !== "on")
-      return `<div class="clean">${head}<p class="hint">${tr("Einen Moment, der Roboter startet oder schließt gerade ab. Danach gelten wieder die vorherigen Einstellungen.")}</p></div>`;
+      return `<div class="clean">${head}<p class="hint">${tr("Einen Moment, der Roboter startet oder beendet gerade die Reinigung. Danach gelten wieder die vorherigen Einstellungen.")}</p></div>`;
     if (this._botBusy(v)) {
       const pct = Number(this._sib(v, "percent")?.state), now = c.rooms[this._sib(v, "room")?.state];
       const where = c.job ? c.job.areas.map(nameOf).join(", ") : now ? nameOf(now) : "";
@@ -1061,7 +1061,7 @@ class HomePanelApp extends HTMLElement {
     const lit = (x) => x.rooms.some((r) => r.of("light").some((i) => this._isOn(i))), dot = (x) => (lit(x) ? `<i class="dot" title="${tr("Licht an")}"></i>` : "");
     return `<div class="top">${this._head()}
       <nav class="floors" aria-label="${tr("Etagen")}"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">${tr("Haus")}</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${dot(x)}</button>`).join("")}${EN.has(this) ? `<button data-key="f-energie" data-act="floor" data-id="${ENERGY}" aria-pressed="${this._floor === ENERGY}" class="${this._floor === ENERGY ? "on" : ""}">${tr("Energie")}</button>` : ""}${MP.has(this) ? `<button data-key="f-medien" data-act="floor" data-id="${MEDIA}" aria-pressed="${this._floor === MEDIA}" class="${this._floor === MEDIA ? "on" : ""}">${tr("Medien")}</button>` : ""}</nav>${list ? `<nav class="floors rlist" data-key="rlist" aria-label="${tr("Räume")}"><button data-key="r-all" data-act="floor" data-id="${esc(f.floor_id)}" aria-pressed="${!this._focus}" class="${this._focus ? "" : "on"}">${tr("Gesamt¦Etage")}</button>${list.map((r) => `<button data-key="r-${esc(r.area_id)}" data-act="goto" data-id="${esc(r.area_id)}" aria-pressed="${this._focus === r.area_id}" class="${this._focus === r.area_id ? "on" : ""}">${esc(r.name)}${dot({ rooms: [r] })}</button>`).join("")}</nav>` : ""}${!this._focus && EN.shown(this) ? EN.bar(this) : ""}</div>
-      <main${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? ' class="full"' : ""}>${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : MP.shown(this) ? MP.main(this) : house && this._m.floors.length ? this._houseView() : plan ? this._houseView(plan) : `<div class="grid${this._cfg.columns > 0 && this._mainW / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">${tr("Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.")}</p>`}</div>`}</main>
+      <main${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? ' class="full"' : ""}>${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : MP.shown(this) ? MP.main(this) : house && this._m.floors.length ? this._houseView() : plan ? this._houseView(plan) : `<div class="grid${this._cfg.columns > 0 && this._mainW / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">${tr("Noch keine Räume vorhanden. Lege in Home Assistant Bereiche an und ordne ihnen eine Etage und Geräte zu.")}</p>`}</div>`}</main>
       ${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? "" : `<aside>${this._detail() || (EN.shown(this) ? EN.side(this) : f && this._floorSide(f) || this._groupCards())}</aside>`}`;
   }
   /* iPhone: Haus > Etage > Raum in einem Reiter. Eine Etage zeigt ihren Grundriss und darunter die Raeume
@@ -1230,7 +1230,7 @@ class HomePanelApp extends HTMLElement {
         this._tab = id; this._view = null; return this._queue();
       case "menu": return this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
       // Detail-Dialog von HA (Farbe, Verlauf, alle Funktionen); gesperrte Geraete nicht
-      case "more": if (this._cfg.locked_entities.includes(e)) return this._say(tr("Dieses Gerät ist im Panel gesperrt"));
+      case "more": if (this._cfg.locked_entities.includes(e)) return this._say(tr("Dieses Gerät ist in Home-Panel gesperrt"));
         if (e.startsWith("media_player.")) return MP.open(this, e);
         if (DV.can(e)) return DV.open(this, e);      // Lampen und Steckdosen: eigenes Fenster
         return this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: e } }));

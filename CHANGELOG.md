@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.55.1 (01.01.2027)
+
+- Geändert: Überschriften und Beschreibungen aller Einstellungsseiten überarbeitet, über 300 Texte auf Deutsch und Englisch, dazu Regeln, Raum-Editor, Rückfragen und Hinweise. Jede Seite sagt am Anfang kurz, was sich dort einstellen lässt. Begriffe sind einheitlich: Endgeräte, Raumansicht, Raumlabel, Seitenleiste, Messwerte.
+
 ## 0.55.0 (01.01.2027)
 
 - Geändert: Einstellungen neu gegliedert: Allgemein, Grundriss und Einrichtung, Räume und Geräte, Endgeräte, Automationen, Sicherheit, Energie, System. Alle Werte bleiben erhalten.

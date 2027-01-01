@@ -221,7 +221,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 ## Haus mit Balkon und Dach
 - Höhe eines Raums: Einstellungen > Grundriss und Einrichtung > Etagen > Etage > Raum antippen > „Höhe“ (`looks[].lift` in Metern, `base` = Hauswand darunter). Ein hoher Raum verdeckt, was im Bild hinter ihm steht.
 - Ein Bereich „Dach“ mit Etage (z. B. „Außen“) lässt sich wie ein Raum zeichnen: Einstellungen > Grundriss und Einrichtung > Räume > Dach > Vorlage „Flachdach mit PV“. Die Größe bleibt, danach Module antippen, verschieben, drehen oder ihre Zahl ändern.
-- Einstellungen > Grundriss und Einrichtung > Etagen > „Ebenen“: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach oben unter „Räume anordnen“ verschieben.
+- Einstellungen > Grundriss und Einrichtung > Etagen > „Zuordnung der Räume“: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach oben im Grundriss der Etage verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
 
 ## Bildschirmschoner, Termine und Listen

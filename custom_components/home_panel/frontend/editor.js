@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.0";
+import { tr, LOC } from "./texte.js?v=0.55.1";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -50,39 +50,39 @@ export function makeEditor(H, UI) {
     const r = roomBy(a, id); if (!r) return null;
     const l = look(a, id), info = a._info(r), e = esc(id), G = R.geometry(l), ops = R.opsOf(l, info), none = l.wall === "keine";
     const it = typeof a._sel === "number" ? l.items[a._sel] : null, on = none ? -1 : selected(a, "op"), op = ops[on], wn = none ? -1 : selected(a, "wall"), wall = G.walls[wn], shape = R.shapeOf(l);
-    let tools = `<p class="hint">${tr("Möbel, Fenster, Tür, Wand oder Person antippen und ziehen.")}</p>`, extra = "";
+    let tools = `<p class="hint">${tr("Tippe auf Möbel, Fenster, Tür, Wand oder Person und ziehe sie an ihren Platz.")}</p>`, extra = "";
     const paints = Object.entries(R.COLORS).map(([k, n]) => [k, n, `var(--f-${k}-1)`]), walls = Object.entries(R.WALLS).filter(([k]) => k !== "keine").map(([k, n]) => [k, n, `var(--wl-${k})`]);
     if (a._sel === "man0") tools = `<b>${tr("Person")}</b>${l.man ? btn("mreset", "mdi:auto-fix", tr("Automatisch"), `data-id="${e}"`) : ""}<p class="hint">${tr("Erscheint, sobald Bewegung oder Präsenz erkannt wird.")}</p>`;
     else if (it) {
       tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", tr("Drehen"), `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", tr("Kopieren"), `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", tr("Entfernen"), `data-id="${e}"`)}`;
       const lamp = R.LIGHTS.includes(it.t);
       if (lamp) extra += select(tr("Art"), "", "ia-" + id, R.LIGHTS.map((k) => [k, R.ITEMS[k][0]]), it.t, `data-act="eart" data-id="${e}"`);
-      if (it.t !== "pvrow") extra += swatch(lamp ? tr("Farbe der Leuchte") : tr("Farbe"), lamp ? tr("Zu sehen, solange sie aus ist") : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
+      if (it.t !== "pvrow") extra += swatch(lamp ? tr("Farbe der Leuchte") : tr("Farbe"), lamp ? tr("Sichtbar, solange die Lampe aus ist") : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.canSize(it.t)) { const m = R.itemMeters(it), own = ["iw", "id", "ih", "iz"].some((k) => it[k] != null);
         extra += measure(e, "iw", tr("Breite"), "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", tr("Tiefe"), "", m.id, .1, 6, "eown", "eownm")) + (it.t === "pvrow" ? "" : measure(e, "ih", tr("Höhe"), tr("2,5 m entspricht der Raumhöhe"), m.ih, .1, 2.5, "eown", "eownm")) +
           measure(e, "iz", tr("Abstand zum Boden"), tr("0 = steht auf dem Boden"), m.iz, 0, 2.3, "eown", "eownm") + (own ? `<button class="sr go2" data-act="eown0" data-id="${e}">${text(tr("Normale Größe"), tr("Eigene Maße entfernen"))}${ico("mdi:restore")}</button>` : ""); }
       if (R.TVS.includes(it.t)) {      // Fernseher und Ambilight als ein Moebel
         const amb = R.AMBI.includes(it.t), S = a._hass.states, put = (k) => `data-act="tvset" data-id="${e}" data-k="${k}"`, tag = (q, i) => (q === r.area_id ? "" : `${a._hass.areas[q]?.name || tr("Ohne Raum")}: `) + (S[i].attributes.friendly_name || i);
         const src = Object.keys(S).filter((i) => (i.startsWith("media_player.") || (i.startsWith("sensor.") && S[i].attributes.device_class === "power")) && !a._hass.entities[i]?.hidden && a._areaOf(i)).sort((x, y) => (a._areaOf(y) === r.area_id) - (a._areaOf(x) === r.area_id) || /tv|fernseh/i.test(tag("", y)) - /tv|fernseh/i.test(tag("", x)) || tag(a._areaOf(x), x).localeCompare(tag(a._areaOf(y), y), LOC));
-        extra = pick(tr("Platz"), "", "tp-" + id, [["", tr("Auf dem Lowboard")], ["w", tr("An der Wand")]], it.t.startsWith("tvw") ? "w" : "", put("w")) + pick(tr("Ambilight"), amb ? tr("Antippen im geöffneten Raum schaltet es") : "", "ta-" + id, [["", tr("Ohne")], ["a", tr("Mit")]], amb ? "a" : "", put("a")) +
+        extra = pick(tr("Platz"), "", "tp-" + id, [["", tr("Auf dem Lowboard")], ["w", tr("An der Wand")]], it.t.startsWith("tvw") ? "w" : "", put("w")) + pick(tr("Ambilight"), amb ? tr("Ein Tipp im geöffneten Raum schaltet es") : "", "ta-" + id, [["", tr("Ohne")], ["a", tr("Mit")]], amb ? "a" : "", put("a")) +
           (amb ? select(tr("Lampe für das Ambilight"), "", "tl-" + id, [["", tr("Bitte wählen")], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", put("e")) +
             swatch(tr("Lichtfarbe"), "", "ig-" + id, [["", tr("Wie die Lampe"), "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) : "") +
           drop(tr("Bild an, wenn läuft"), tr("Bei einem Leistungssensor ab 30 W"), "tv-" + id, [["", amb ? tr("Mit dem Ambilight") : tr("Nie")], ...src.map((i) => [i, tag(a._areaOf(i), i)])], it.v || "", put("v")) + extra;      // das Wichtigste zuerst, darunter Farbe und Masse
       }
       if (R.SPEAKERS.includes(it.t)) {      // welches Geraet hier steht
         const S = a._hass.states, sp = [...r.of("media_player"), ...a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("media_player")).filter((i) => !r.all.includes(i))];
-        extra = select(tr("Lautsprecher"), tr("Antippen im geöffneten Raum öffnet die Steuerung. Ein Notenzeichen zeigt, dass etwas läuft."), "sp-" + id, [["", tr("Keiner")], ...sp.map((i) => [i, r.all.includes(i) ? H.label(a._hass, i, r) : `${a._roomOf(i)?.name || tr("Ohne Raum")}: ${S[i].attributes.friendly_name || i}`])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) + extra;
+        extra = select(tr("Lautsprecher"), tr("Ein Tipp im geöffneten Raum öffnet die Steuerung. Eine Note zeigt, dass etwas läuft."), "sp-" + id, [["", tr("Keiner")], ...sp.map((i) => [i, r.all.includes(i) ? H.label(a._hass, i, r) : `${a._roomOf(i)?.name || tr("Ohne Raum")}: ${S[i].attributes.friendly_name || i}`])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) + extra;
       }
       if (["cabinbed", "tvpanel"].includes(it.t)) {      // LED-Streifen im Moebel, bei der Lamellenwand auch der Fernseher
         const S = a._hass.states, tv = Object.keys(S).filter((i) => (i.startsWith("media_player.") || (i.startsWith("sensor.") && S[i].attributes.device_class === "power")) && a._areaOf(i) === r.area_id);
-        extra = select(tr("LED-Streifen"), tr("Antippen im geöffneten Raum schaltet ihn"), "ll-" + id, [["", tr("Ohne")], ...r.of("light").map((i) => [i, H.label(a._hass, i, r)])], it.e || "", `data-act="ilight" data-id="${e}"`) +
+        extra = select(tr("LED-Streifen"), tr("Ein Tipp im geöffneten Raum schaltet ihn"), "ll-" + id, [["", tr("Ohne")], ...r.of("light").map((i) => [i, H.label(a._hass, i, r)])], it.e || "", `data-act="ilight" data-id="${e}"`) +
           (it.t === "tvpanel" ? select(tr("Bild an, wenn läuft"), tr("Bei einem Leistungssensor ab 30 W"), "lv-" + id, [["", tr("Mit dem LED-Streifen")], ...tv.map((i) => [i, S[i].attributes.friendly_name || i])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) : "") +
           swatch(tr("Lichtfarbe"), "", "ig-" + id, [["", tr("Wie die Lampe"), "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) + extra;
       }
       if (it.t === "pergola") {        // Antrieb der Lamellen und Lichtband
         const S = a._hass.states, C = Object.keys(S).filter((i) => i.startsWith("cover.") && !S[i].attributes.entity_id).sort((x, y) => (a._areaOf(y) === r.area_id) - (a._areaOf(x) === r.area_id));
         extra = select(tr("Lamellen"), tr("Das Bild zeigt ihre echte Stellung"), "pv-" + id, [["", tr("Immer zu")], ...C.map((i) => [i, (a._areaOf(i) === r.area_id ? "" : `${a._hass.areas[a._areaOf(i)]?.name || tr("Ohne Raum")}: `) + (S[i].attributes.friendly_name || i)])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) +
-          select(tr("Lichtband"), tr("Antippen im geöffneten Raum schaltet es"), "pl-" + id, [["", tr("Ohne")], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", `data-act="ilight" data-id="${e}"`) +
+          select(tr("Lichtband"), tr("Ein Tipp im geöffneten Raum schaltet es"), "pl-" + id, [["", tr("Ohne")], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", `data-act="ilight" data-id="${e}"`) +
           swatch(tr("Lichtfarbe"), "", "ig-" + id, [["", tr("Wie die Lampe"), "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) + extra;
       }
       if (it.t === "pvrow") extra += pick(tr("Module in der Reihe"), tr("Je 1,76 m lang und quer montiert"), "ip-" + id, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)]), R.pvCount(it), `data-act="epv" data-id="${e}"`);
@@ -106,11 +106,11 @@ export function makeEditor(H, UI) {
         (op.t === "gap" || op.t === "rad" ? "" : select(tr("Sensor"), tr("Zeigt offen und geschlossen"), "oe-" + id, C, op.e || "", `data-act="oset" data-id="${e}" data-k="e"`)) +
         (glass ? select(tr("Rollladen"), "", "ob-" + id, [["", tr("Aus diesem Raum")], ["-", tr("Keiner")], ...Object.keys(a._hass.states).filter((i) => i.startsWith("cover.")).map((i) => [i, a._hass.states[i].attributes.friendly_name || i])], op.b || "", `data-act="oset" data-id="${e}" data-k="b"`) : "") +
         (["door", "exit", "french"].includes(op.t) ? (() => { const sw = R.swingOf(op, l, R.placeOp(op, l).q);
-          return pick(tr("Anschlag"), tr("Wo die Bänder sitzen, so wie du die Tür im Bild siehst"), "os-" + id, [["l", tr("Links")], ["r", tr("Rechts")]], sw.side, `data-act="oset" data-id="${e}" data-k="s"`) +
+          return pick(tr("Anschlag"), tr("Seite mit den Bändern, aus deiner Sicht auf das Bild"), "os-" + id, [["l", tr("Links")], ["r", tr("Rechts")]], sw.side, `data-act="oset" data-id="${e}" data-k="s"`) +
             pick(tr("Öffnet"), tr("Solange die Tür ausgewählt ist, zeigt das Bild sie offen"), "ov-" + id, [["0", tr("In den Raum")], ["1", tr("Nach außen")]], sw.out ? "1" : "0", `data-act="oset" data-id="${e}" data-k="v"`); })() : "") +
         (glass ? pick(tr("Flügel"), "", "on-" + id, [1, 2, 3, 4].map((x) => [x, String(x)]), R.panesOf(op, m.w / R.UNIT), `data-act="oset" data-id="${e}" data-k="n"`) : "") +
         `<div class="sr">${text(tr("Ausrichten"), tr("An der Wand, links und rechts wie im Bild"))}<div class="seg">${[["l", "mdi:format-horizontal-align-left", tr("Links")], ["m", "mdi:format-horizontal-align-center", tr("Mittig")], ["r", "mdi:format-horizontal-align-right", tr("Rechts")], ["v", "mdi:distribute-horizontal-center", tr("Alle Öffnungen dieser Wand gleichmäßig verteilen")]].map(([v, i, n]) => `<button class="opt" data-act="oalign" data-id="${e}" data-v="${v}" aria-label="${n}" title="${n}">${ico(i)}</button>`).join("")}</div></div>` +
-        measure(e, "w", tr("Breite"), "", m.w, .3, m.maxW) + measure(e, "h", tr("Höhe"), "", m.h, .3, R.ROOM_H - m.u) + (op.t === "win" || op.t === "rad" ? measure(e, "u", op.t === "rad" ? tr("Abstand zum Boden") : tr("Brüstungshöhe"), tr("Vom Boden bis zur Unterkante"), m.u, 0, R.ROOM_H - .3) : "") +
+        measure(e, "w", tr("Breite"), "", m.w, .3, m.maxW) + measure(e, "h", tr("Höhe"), "", m.h, .3, R.ROOM_H - m.u) + (op.t === "win" || op.t === "rad" ? measure(e, "u", op.t === "rad" ? tr("Abstand zum Boden") : tr("Brüstungshöhe"), tr("Abstand vom Boden bis zur Unterkante"), m.u, 0, R.ROOM_H - .3) : "") +
         measure(e, "p", tr("Abstand zur Ecke"), tr("Von der hinteren Ecke gemessen"), m.p, 0, m.maxP);
     } else if (wall) {
       const st = R.wallStyle(l, wall);
@@ -124,27 +124,27 @@ export function makeEditor(H, UI) {
     return [tr("{0} einrichten", r.name), "", `<div class="ed" data-key="ed-${e}"><div class="stage" data-id="${e}">${R.roomPicture(id + "_ed", l, info, { edit: true, sel: a._sel, fit: [a._phone ? (a._w || 390) - 60 : 720, a._phone ? 330 : 400] })}</div><div class="tools">${tools}</div>${extra ? `<div class="more">${extra}</div>` : ""}</div>` +
       grp(tr("Form und Größe"), `<div class="forms" role="radiogroup" aria-label="${tr("Raumform")}">${Object.entries(R.SHAPES).map(([k, n]) => { const cur = (shape?.k || "") === k; return `<button class="${cur ? "on" : ""}" role="radio" aria-checked="${cur}" data-act="shape" data-id="${e}" data-v="${k}">${R.shapeIcon(k, cur ? shape?.r : 0)}${n}</button>`; }).join("")}</div>` +
         (shape ? `<div class="sr">${text(tr("Ausrichtung"), tr("Dreht den Ausschnitt"))}<button class="chip soft" data-act="sturn" data-id="${e}">${ico("mdi:rotate-right")}${tr("Drehen")}</button></div>` + (shape.k === "f" ? [["cw", tr("Ausschnitt 1 breit")], ["cd", tr("Ausschnitt 1 tief")], ["cw2", tr("Ausschnitt 2 breit")], ["cd2", tr("Ausschnitt 2 tief")]] : shape.k === "l" ? [["aw", tr("Breite des einen Arms")], ["ad", tr("Breite des anderen Arms")]] : [["cw", tr("Ausschnitt breit")], ["cd", tr("Ausschnitt tief")]]).map(([k, n]) => measure(e, k, n, "", k === "aw" ? toM(l.w - shape.cw) : k === "ad" ? toM(l.d - shape.cd) : toM(shape[k]), .3, 12, "scut", "scm")).join("") : "") +
-        wallSizes(id, l), tr("Wände lassen sich auch direkt im Bild ziehen. Die Maße gelten auch für den Grundriss im Haus.")) +
-      (none ? "" : grp(tr("Fenster, Türen und Heizkörper"), (ops.length ? pick(tr("Bearbeiten"), tr("Auch wenn ein Möbel davor steht"), "op-" + id, ops.map((o, i) => {
+        wallSizes(id, l), tr("Wände kannst du auch direkt im Bild ziehen. Die Maße gelten ebenso für den Grundriss.")) +
+      (none ? "" : grp(tr("Fenster, Türen und Heizkörper"), (ops.length ? pick(tr("Auswählen und bearbeiten"), tr("Auch wenn ein Möbelstück davor steht"), "op-" + id, ops.map((o, i) => {
           if (o.to && roomBy(a, o.to)) return [i, tr("Tür {0}", roomBy(a, o.to).name)];
           const same = ops.filter((q) => q.t === o.t), S = a._hass.states;              // gleiche Arten unterscheidbar benennen
           return [i, same.length < 2 ? R.OPS[o.t][0] : `${R.OPS[o.t][0]} ${o.e && S[o.e] && a._roomOf(o.e) && a._roomOf(o.e) !== r ? a._roomOf(o.e).name : same.indexOf(o) + 1}`];
         }), on, `data-act="opick" data-id="${e}"`) : "") + `<div class="sr col">${text(tr("Einfügen"), "")}<div class="cats in wrap2">${Object.entries(R.OPS).map(([k, v]) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="${k}">${ico("mdi:plus")}${v[0]}</button>`).join("")}</div></div>` +
-        (doors.length ? `<div class="sr col">${text(tr("Tür zu einem anderen Raum"), tr("Mit dem Türsensor des Raums, falls es einen gibt. Danach an die richtige Wand ziehen."))}<div class="cats in wrap2">${doors.map((q) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="door" data-to="${esc(q.area_id)}" data-e="${esc(doorOf(a, q))}">${ico("mdi:plus")}${esc(q.name)}</button>`).join("")}</div></div>` : "") +
+        (doors.length ? `<div class="sr col">${text(tr("Tür zu einem anderen Raum"), tr("Übernimmt den Türsensor des Raums, falls vorhanden. Ziehe die Tür danach an die richtige Wand."))}<div class="cats in wrap2">${doors.map((q) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="door" data-to="${esc(q.area_id)}" data-e="${esc(doorOf(a, q))}">${ico("mdi:plus")}${esc(q.name)}</button>`).join("")}</div></div>` : "") +
         lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), tr("Sensor ohne Platz im Raumbild"))}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras|balcony|patio/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}${tr("Einfügen")}</button></div>`).join("") +
-        (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text(tr("Automatisch anordnen"), tr("Setzt Fenster, Türen und Heizkörper zurück"))}${ico("mdi:auto-fix")}</button>` : ""), tr("Ziehen verschiebt sie auch an eine andere Wand."))) +
-      grp(tr("Leuchten"), (lit.length ? pick(tr("Bearbeiten"), "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
-        (free.length ? `<div class="sr col">${text(tr("Lampen aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Sie leuchten im Bild mit der echten Lampe."))}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
-        tr("{0}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet Antippen einer Leuchte die zugeordnete Lampe.", lit.length || free.length ? "" : tr("In diesem Raum gibt es in Home Assistant keine Lampe. "))) +
+        (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text(tr("Automatisch anordnen"), tr("Verwirft die eigene Lage von Fenstern, Türen und Heizkörpern"))}${ico("mdi:auto-fix")}</button>` : ""), tr("Ziehe sie im Bild an die richtige Stelle, auch an eine andere Wand."))) +
+      grp(tr("Leuchten"), (lit.length ? pick(tr("Auswählen und bearbeiten"), "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
+        (free.length ? `<div class="sr col">${text(tr("Lampen aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Im Bild leuchten sie zusammen mit der echten Lampe."))}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
+        tr("{0}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet ein Tipp auf die Leuchte die zugeordnete Lampe.", lit.length || free.length ? "" : tr("In diesem Raum gibt es in Home Assistant keine Lampe. "))) +
       (() => { const box = l.items.map((n, i) => [i, n]).filter(([, n]) => R.SPEAKERS.includes(n.t)), open = r.of("media_player").filter((i) => !l.items.some((n) => n.v === i) && H.media().mode(a, i) === "an"), model = (i) => { const d = a._hass.devices?.[a._hass.entities[i]?.device_id]; return `${d?.model || ""} ${a._hass.states[i].attributes.friendly_name || ""}`; };
-        return !box.length && !open.length ? "" : grp(tr("Lautsprecher"), (box.length ? pick(tr("Bearbeiten"), "", "ls-" + id, box.map(([i, n]) => [i, a._hass.states[n.v] ? H.label(a._hass, n.v, r) : R.ITEMS[n.t][0]]), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
+        return !box.length && !open.length ? "" : grp(tr("Lautsprecher"), (box.length ? pick(tr("Auswählen und bearbeiten"), "", "ls-" + id, box.map(([i, n]) => [i, a._hass.states[n.v] ? H.label(a._hass, n.v, r) : R.ITEMS[n.t][0]]), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
           (open.length ? `<div class="sr col">${text(tr("Lautsprecher aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Die Form richtet sich nach dem Modell."))}<div class="cats in wrap2">${open.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessSpeaker(model(i))}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))} (${esc(R.ITEMS[R.guessSpeaker(model(i))][0])})</button>`).join("")}</div></div>` : ""), tr("Andere Formen findest du bei den Möbeln unter „Lautsprecher“.")); })() +
       grp(tr("Möbel und Wände im Raum"), `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(tr(k))}</button>`).join("")}</div>
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp(tr("Boden und Wände"), swatch(tr("Boden"), "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
-        swatch(tr("Wandfarbe"), "", "ew-" + id, [...walls, ["keine", R.WALLS.keine, "var(--bg2)", "", "mdi:tree-outline"]], l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : tr("Einzelne Wände im Bild antippen, um Höhe und Farbe zu ändern.")) +
-      (none ? grp(tr("Geländer"), pick(tr("Geländer"), tr("Ein Geländer fehlt im Haus dort, wo ein Raum anschließt"), "er-" + id, [[0, tr("Keins")], [1, tr("Glas")], [2, tr("Gemauerte Brüstung")], [3, tr("Blechkante (Flachdach)")]], l.rail || 0, `data-act="erail" data-id="${e}"`)) : "") +
-      grp(tr("Vorlage"), pick(tr("Einrichtung übernehmen"), tr("Ersetzt Möbel, Boden und Wandfarbe"), "et-" + id, Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]]), null, `data-act="etpl" data-id="${e}"`)) +
+        swatch(tr("Wandfarbe"), "", "ew-" + id, [...walls, ["keine", R.WALLS.keine, "var(--bg2)", "", "mdi:tree-outline"]], l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : tr("Tippe im Bild auf eine Wand, um ihre Höhe und Farbe zu ändern.")) +
+      (none ? grp(tr("Geländer"), pick(tr("Geländer"), tr("Wo ein anderer Raum anschließt, entfällt das Geländer"), "er-" + id, [[0, tr("Keins")], [1, tr("Glas")], [2, tr("Gemauerte Brüstung")], [3, tr("Blechkante (Flachdach)")]], l.rail || 0, `data-act="erail" data-id="${e}"`)) : "") +
+      grp(tr("Vorlage"), pick(tr("Fertige Einrichtung"), tr("Ersetzt Möbel, Boden und Wandfarbe dieses Raums"), "et-" + id, Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]]), null, `data-act="etpl" data-id="${e}"`)) +
       (a._cfg.looks[id] ? `<button class="wide" data-act="ereset" data-id="${e}">${tr("Auf Vorgabe zurücksetzen")}</button>` : "")];
   }
 
@@ -174,11 +174,11 @@ export function makeEditor(H, UI) {
   function namePage(a, fid, f) {
     const fit = [a._phone ? (a._w || 390) - 60 : 700, a._phone ? 400 : 520], sel = String(a._sel || "").startsWith("sign:") ? a._sel.slice(5) : null, r = sel && f.rooms.find((x) => x.area_id === sel);
     const pic = R.floorPicture(f.rooms.map((x) => a._sign(x)), layout(a, fid), { names: true, man: a._cfg.presence === "figur", sel: a._sel, fit, ...(f.roof ? { roof: roofOf(a) } : {}) }, esc), own = f.rooms.some((x) => a._cfg.signs[x.area_id]);
-    return [tr("Grundriss {0}", f.name), tr("Namen dorthin ziehen, wo sie gut lesbar sind."),
-      `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", tr("Automatisch"), `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">${tr("Jeder Name steht automatisch auf freiem Boden, bis du ihn verschiebst.")}</p>`}</div></div>` +
-      grp("", pick(tr("Auf den Labels"), "", "f-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"'), a._cfg.sign_text === "wert" && !r ? tr("Tippe im Bild auf einen Namen, um für diesen Raum eigene Angaben zu wählen.") : "") +
+    return [tr("Grundriss {0}", f.name), tr("Ziehe die Raumlabel dorthin, wo sie gut lesbar sind."),
+      `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", tr("Automatisch"), `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">${tr("Raumlabel stehen von selbst auf freiem Boden, bis du sie verschiebst.")}</p>`}</div></div>` +
+      grp("", pick(tr("Auf den Labels"), "", "f-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"'), a._cfg.sign_text === "wert" && !r ? tr("Tippe im Bild auf ein Raumlabel, um für diesen Raum eigene Angaben zu wählen.") : "") +
       (r && a._cfg.sign_text === "wert" ? UI.signRoom(a, r) : "") + UI.signAll(a, "nm", tr(", alle Räume ({0})", a._phone ? tr("iPhone") : tr("Tablet und PC"))) +
-      (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">${tr("Alle Namen automatisch platzieren")}</button>` : "")];
+      (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">${tr("Alle Raumlabel automatisch platzieren")}</button>` : "")];
   }
   function planPage(a, fid) {
     const f = level(a, fid); if (!f || !f.rooms.length) return null;
@@ -187,10 +187,10 @@ export function makeEditor(H, UI) {
     const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover, wallHouse: a._cfg.wall_house } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480], ...(f.roof ? { roof: roofOf(a) } : {}) }, esc);
     a._box = pic.box;
     const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.liftOf(look(a, q.area_id)) === R.liftOf(look(a, r.area_id)) && R.overlaps(pos[r.area_id], pos[q.area_id])));
-    return [tr("Grundriss {0}", f.name), tr("Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein."),
-      `${modeRow(a)}<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", tr("Einrichten"), `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">${tr("Raum antippen, um Größe und Höhe zu ändern.")}</p>`}</div></div>` +
+    return [tr("Grundriss {0}", f.name), tr("Ziehe die Räume, bis sie wie in deinem Zuhause liegen. Sie rasten aneinander ein."),
+      `${modeRow(a)}<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", tr("Einrichten"), `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">${tr("Tippe auf einen Raum, um Größe und Höhe zu ändern.")}</p>`}</div></div>` +
       (hit ? `<p class="warn">${ico("mdi:alert-outline")}${tr("Die markierten Räume überlappen sich.")}</p>` : "") +
-      (s ? grp(roomBy(a, s).name, wallSizes(s, l)) + grp(tr("Höhe"), liftBox(s, l), tr("Räume auf verschiedenen Höhen dürfen übereinander liegen. Ein hoher Raum verdeckt, was hinter ihm steht.")) : "") +
+      (s ? grp(roomBy(a, s).name, wallSizes(s, l)) + grp(tr("Höhe"), liftBox(s, l), tr("Räume mit unterschiedlicher Höhe dürfen übereinander liegen. Ein angehobener Raum verdeckt, was hinter ihm liegt.")) : "") +
       (f.rooms.some((r) => a._cfg.plan[r.area_id]) ? `<button class="wide" data-act="preset" data-id="${esc(fid)}">${tr("Automatisch anordnen")}</button>` : "")];
   }
   // Etagen, die im Haus stehen: eigene Auswahl, sonst alle ueber der Ebene 0 (ohne Aussenbereich)
@@ -249,7 +249,7 @@ export function makeEditor(H, UI) {
       case "sturn": { a._sel = null; const n = { ...l, shape: { ...l.shape, r: ((l.shape.r || 0) + 1) % 4 } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "scut": { const q = R.shapeOf(l), arm = { aw: ["w", "cw"], ad: ["d", "cd"] }[k], now = arm ? l[arm[0]] - q[arm[1]] : q[k], size = toU(d.set ? Number(v) : toM(now) + Number(v)), n = { ...l, shape: { ...q, ...(arm ? { [arm[1]]: l[arm[0]] - size } : { [k]: size }) } }; n.shape = R.shapeOf(n); put({ shape: n.shape, ...items(n) }); break; }
       case "oadd": {
-        const list = ops(); if (list.length >= 30) { a._say(tr("Mehr als 30 Fenster und Türen passen nicht")); break; }
+        const list = ops(); if (list.length >= 30) { a._say(tr("In einen Raum passen höchstens 30 Fenster und Türen")); break; }
         const w = R.opWidth(v), P = list.map((o) => R.placeOp(o, l)), walls = R.geometry(l).walls.filter((q) => R.wallStyle(l, q).h !== "keine" || q.back); let spot = null;
         for (const q of walls) for (let i = 0; i < 80 && !spot; i++) {      // von der Mitte der Wand nach aussen suchen
           const m = (q.a + q.b) / 2 + Math.ceil(i / 2) * .5 * (i % 2 ? 1 : -1); if (m - w / 2 < q.a + .1 || m + w / 2 > q.b - .1) continue;
@@ -283,7 +283,7 @@ export function makeEditor(H, UI) {
       case "ecopy": if (l.items.length < 60) { put({ items: [...l.items, R.clampItem({ ...l.items[s], x: l.items[s].x + 1, y: l.items[s].y + 1 }, l)] }); a._sel = l.items.length; } break;
       case "edel": a._sel = null; put({ items: l.items.filter((_, i) => i !== s) }); break;
       case "eadd": {
-        if (l.items.length >= 60) { a._say(tr("Mehr als 60 Möbel passen nicht in einen Raum")); break; }
+        if (l.items.length >= 60) { a._say(tr("In einen Raum passen höchstens 60 Möbelstücke")); break; }
         const it = { t: v, x: 0, y: 0, r: v === "pergola" && l.w > l.d ? 1 : 0, ...(d.e ? { [R.SPEAKERS.includes(v) ? "v" : "e"]: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
         if (v === "pergola") {           // Lamellen und Licht dieses Raums gleich zuordnen, wenn sie eindeutig sind
           const rm = roomBy(a, id), S = a._hass.states, one = (dom, re) => { const l2 = rm.of(dom), hit = l2.filter((i) => re.test(`${i} ${S[i]?.attributes.friendly_name || ""}`)); return hit.length === 1 ? hit[0] : l2.length === 1 ? l2[0] : ""; };
@@ -436,23 +436,23 @@ export function makeEditor(H, UI) {
     const shown = houseShown(a), rest = houseAll(a).filter((i) => !shown.includes(i)), name = (i) => (i === ROOF ? tr("Dach") : level(a, i).name);
     return grp(tr("Etagen"), [...shown, ...rest].map((i) => { const n = shown.indexOf(i), on = n >= 0, e = esc(i), t = esc(name(i)), k = level(a, i).rooms.length;
       return `<div class="sr" data-key="hf-${e}">${text(name(i), on ? tr("Position {0}, {1} {2}", n + 1, k, k === 1 ? tr("Raum") : tr("Räume")) : tr("Ausgeblendet"))}${on ? `<button class="rb" data-act="hmove" data-id="${e}" data-v="-1" aria-label="${tr("{0} nach oben", t)}"${n ? "" : " disabled"}>${ico("mdi:arrow-up")}</button><button class="rb" data-act="hmove" data-id="${e}" data-v="1" aria-label="${tr("{0} nach unten", t)}"${n < shown.length - 1 ? "" : " disabled"}>${ico("mdi:arrow-down")}</button>` : ""}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${tr("{0} anzeigen", t)}" data-act="hfloor" data-id="${e}"><i></i></button></div>`; }).join("") +
-      (a._cfg.house_order.length ? `<button class="sr go2" data-act="hauto">${text(tr("Wie im echten Haus"), tr("Alle Etagen, die oberste zuerst"))}${ico("mdi:restore")}</button>` : ""), tr("Die erste Etage steht oben. Auf breiten Bildschirmen stehen die Etagen nebeneinander, dann steht sie links. Ausgeblendete Etagen bleiben über die Reiter erreichbar."));
+      (a._cfg.house_order.length ? `<button class="sr go2" data-act="hauto">${text(tr("Wie im echten Haus"), tr("Alle Etagen, die oberste zuerst"))}${ico("mdi:restore")}</button>` : ""), tr("Die oberste in der Liste steht im Bild oben, auf breiten Bildschirmen links. Ausgeblendete Etagen erreichst du weiter über ihren Reiter."));
   }
   // Seite "Ebenen": welcher Raum wird auf welcher Etage gezeichnet
   function housePage(a) {
     const F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
-    return [tr("Ebenen"), tr("Auf welcher Etage ein Raum gezeichnet wird. Ein Balkon passt zum Beispiel zur Etage, an der er liegt, eine Solaranlage auf das Dach. In Home Assistant bleibt der Raum, wo er ist."),
+    return [tr("Zuordnung der Räume"), tr("Zeichne einen Raum auf einer anderen Etage als in Home Assistant, zum Beispiel den Balkon im Obergeschoss oder die Solaranlage auf dem Dach. In Home Assistant ändert sich nichts."),
       F.map((f) => grp(f.name, a._m.rooms.filter((r) => r.floor_id === f.floor_id && !a._cfg.hidden_areas.includes(r.area_id)).map((r) => UI.drop(r.name, "", "hr-" + r.area_id, [["", tr("Bei {0}", f.name)], ...F.filter((q) => q !== f).map((q) => [q.floor_id, tr("Bei {0}", q.name)]), [ROOF, tr("Auf dem Dach")], ["-", tr("Nicht zeichnen")]], a._cfg.house_rooms[r.area_id] || "", `data-act="hroom" data-id="${esc(r.area_id)}"`)).join(""))).join("") +
-      grp("", "", tr("Verschieben kannst du den Raum danach oben unter „Räume anordnen“."))];
+      grp("", "", tr("Die genaue Lage bestimmst du danach oben im Grundriss der Etage."))];
   }
   /* ---- Seite "Fenster und Türen": Standardmasse fuer das ganze Haus ---- */
   function stdPage(a) {
     const looks = Object.values(a._cfg.looks), own = (t) => looks.reduce((n, l) => n + (l.ops || []).filter((o) => o.t === t).length, 0), colors = Object.entries(R.COLORS).map(([k, n]) => [k, n, `var(--f-${k}-1)`]);
-    return [tr("Fenster und Türen"), tr("Gilt für neue Fenster und Türen und überall, wo nichts Eigenes eingestellt ist. Einzelne kannst du beim Raum weiter abweichend einstellen."),
+    return [tr("Fenster und Türen"), tr("Standardmaße und Farben. Einzelne Fenster und Türen kannst du beim Raum anders einstellen."),
       R.STD_KINDS.map((t) => { const s = R.stdOf(t), n = own(t), glass = R.OPS[t][4] === "glass", m = (k, name, sub, lo, hi) => measure(t, k, name, sub, s[k], lo, hi, "std", "stdm");
-        return grp({ win: tr("Fenster"), french: tr("Balkontüren"), door: tr("Zimmertüren"), exit: tr("Haustür") }[t], m("w", tr("Breite"), "", .3, 5) + m("h", tr("Höhe"), "", .3, 2.5 - s.u) + (t === "win" ? m("u", tr("Brüstungshöhe"), tr("Vom Boden bis zur Unterkante"), 0, 2.2) : "") +
-          swatch(glass ? tr("Rahmenfarbe") : tr("Farbe"), "", "std-c-" + t, [["", tr("Wie bisher"), `var(--f-${R.OPS[t][5]}-1)`, "", "mdi:restore"], ...colors], s.c, `data-act="stdc" data-id="${t}"`) +
-          (n ? `<button class="sr go2" data-act="stdall" data-id="${t}">${text(tr("Auf alle Räume übertragen"), tr("{0} schon eingesetzt, eigene Maße und Farben werden ersetzt", n))}${ico("mdi:arrow-expand-all")}</button>` : "")); }).join("")];
+        return grp({ win: tr("Fenster"), french: tr("Balkontüren"), door: tr("Zimmertüren"), exit: tr("Haustür") }[t], m("w", tr("Breite"), "", .3, 5) + m("h", tr("Höhe"), "", .3, 2.5 - s.u) + (t === "win" ? m("u", tr("Brüstungshöhe"), tr("Abstand vom Boden bis zur Unterkante"), 0, 2.2) : "") +
+          swatch(glass ? tr("Rahmenfarbe") : tr("Farbe"), "", "std-c-" + t, [["", tr("Standardfarbe"), `var(--f-${R.OPS[t][5]}-1)`, "", "mdi:restore"], ...colors], s.c, `data-act="stdc" data-id="${t}"`) +
+          (n ? `<button class="sr go2" data-act="stdall" data-id="${t}">${text(tr("Für alle Räume übernehmen"), tr("{0} schon eingesetzt, eigene Maße und Farben werden ersetzt", n))}${ico("mdi:arrow-expand-all")}</button>` : "")); }).join("")];
   }
   function setStd(a, t, part) { a._save({ op_std: { ...a._cfg.op_std, [t]: { ...a._cfg.op_std[t], ...part } } }); }
   // Wandfarbe fuer das ganze Haus. Eigene Farben eines Raums oder einer Wand gehen vor, bis man sie ersetzt
@@ -460,14 +460,14 @@ export function makeEditor(H, UI) {
   function wallColor(a) {
     const n = Object.values(a._cfg.looks).filter(ownWall).length, colors = Object.entries(R.WALLS).filter(([k]) => k !== "keine").map(([k, t]) => [k, t, `var(--wl-${k})`]);
     return grp(tr("Farbe"), swatch(tr("Wandfarbe"), "", "wcol-all", [["", tr("Je nach Raumart"), "var(--bg2)", "", "mdi:restore"], ...colors], a._cfg.wall_color, 'data-act="cfg" data-id="wall_color"') +
-      (n ? `<button class="sr go2" data-act="wallall">${text(tr("Auf alle Räume übertragen"), tr("{0} eigene Wandfarben, sie werden ersetzt", n === 1 ? tr("Ein Raum hat") : tr("{0} Räume haben", n)))}${ico("mdi:arrow-expand-all")}</button>` : ""), tr("Gilt für alle Räume ohne eigene Wandfarbe. Räume im Freien bleiben ohne Wände."));
+      (n ? `<button class="sr go2" data-act="wallall">${text(tr("Für alle Räume übernehmen"), tr("{0} eigene Wandfarben, sie werden ersetzt", n === 1 ? tr("Ein Raum hat") : tr("{0} Räume haben", n)))}${ico("mdi:arrow-expand-all")}</button>` : ""), tr("Gilt für Räume ohne eigene Wandfarbe. Balkon und Terrasse haben keine Wände."));
   }
   // Boden fuer das ganze Haus, gleiche Regeln wie bei der Wandfarbe
   const ownFloor = (a, id) => { const l = a._cfg.looks[id], r = roomBy(a, id); return !!l?.floor && (!r || look(a, id).wall !== "keine"); };
   function floorPart(a) {
     const n = Object.keys(a._cfg.looks).filter((i) => ownFloor(a, i)).length;
     return `<div class="wdemo">${demo(a)}</div>` + swatch(tr("Boden"), "", "floor-all", [["", tr("Je nach Raumart"), "var(--bg2)", "sy", "mdi:restore"], ...Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]])], a._cfg.floor_all, 'data-act="cfg" data-id="floor_all"') +
-      (n ? `<button class="sr go2" data-act="floorall">${text(tr("Auf alle Räume übertragen"), tr("{0} einen eigenen Boden, er wird ersetzt", n === 1 ? tr("Ein Raum hat") : tr("{0} Räume haben", n)))}${ico("mdi:arrow-expand-all")}</button>` : "");
+      (n ? `<button class="sr go2" data-act="floorall">${text(tr("Für alle Räume übernehmen"), tr("{0} einen eigenen Boden, er wird ersetzt", n === 1 ? tr("Ein Raum hat") : tr("{0} Räume haben", n)))}${ico("mdi:arrow-expand-all")}</button>` : "");
   }
   // Beispiel: ein eingerichteter Raum und die erste Etage des Hauses
   function demo(a) {
@@ -479,7 +479,7 @@ export function makeEditor(H, UI) {
     const c = a._cfg;
     const row = (k, n, sub) => measure("", k, n, sub, c[k], .5, 3, "wallh", "wallm");
     return `<div class="wdemo">${demo(a)}</div>` +
-      row("wall_room", tr("Raumbilder"), tr("Kacheln und geöffneter Raum")) + row("wall_house", tr("Haus und Grundriss"), tr("Niedrige Wände zeigen mehr vom Raum dahinter"));
+      row("wall_room", tr("Raumbilder"), tr("Wandhöhe auf Kacheln und im geöffneten Raum")) + row("wall_house", tr("Haus und Grundriss"), tr("Wandhöhe im Gesamtbild. Niedrige Wände verdecken weniger."));
   }
   return { ROOF, housePart, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
 }

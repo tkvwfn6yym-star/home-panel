@@ -4,7 +4,7 @@
  * Tablet selbst) und die Einstellungen. Den Bildschirm schaltet tablet.py in
  * Home Assistant. Tasten "wp...", gespeichert unter "tablet".
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.55.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.55.1";
 
 // Liegt die Uhrzeit im Zeitraum? Er darf ueber Mitternacht gehen. Wie in_window in tablet.py
 export function inWindow(now, from, to) {
@@ -51,7 +51,7 @@ export function makeTablet(H) {
   const MIN = (n) => tr("{0} min", n);
 
   function page(a, { grp, text, toggle, pick, drop, select }) {
-    const r = rule(a), intro = tr("Weckt das Tablet an der Wand, sobald sein Bewegungsmelder jemanden bemerkt.");
+    const r = rule(a), intro = tr("Ein fest montiertes Tablet wacht auf, sobald sein Bewegungsmelder jemanden bemerkt, und kann danach wieder dunkel werden.");
     if (!("on" in r)) return [tr("Wandpanel"), intro, grp("", "", tr("Verfügbar nach dem Neustart von Home Assistant."))];
     const F = fully(a), scr = r.screen, devs = Object.entries(a._base?.devices || {}), set = (k, x = "") => `data-act="wpset" data-k="${k}"${x}`, val = (k) => `data-act="wpval" data-k="${k}"`;
     const list = r.sensors, rest = sensors(a).filter((i) => !list.includes(i)), st = a._cfg.tablet_state || {}, own = mine(a), known = !!scr && !!S(a)[scr];
@@ -63,16 +63,16 @@ export function makeTablet(H) {
         (own ? "" : `<button class="sr" data-act="wphere"><span class="ic">${ico("mdi:tablet")}</span>${text(tr("Dieses Gerät ist das Wandpanel"), tr("Nur antippen, wenn du gerade am Tablet stehst"))}</button>`),
         tr("Ohne Fully Kiosk kann Home-Panel nur den Bildschirmschoner beenden, nicht den Bildschirm einschalten.")) +
       grp(tr("Bewegungsmelder"), list.map((i) => `<div class="sr" data-key="wp-${esc(i)}"><span class="ic">${ico("mdi:motion-sensor")}</span>${text(nm(a, i), !S(a)[i] || ["unavailable", "unknown"].includes(S(a)[i].state) ? tr("Nicht erreichbar") : S(a)[i].state === "on" ? tr("Bewegung") : tr("Ruhig"))}<button class="rb" data-act="wpdel" data-id="${esc(i)}" aria-label="${tr("{0} entfernen", esc(nm(a, i)))}">${ico("mdi:close")}</button></div>`).join("") +
-        drop(list.length ? tr("Weiterer Melder") : tr("Melder"), list.length ? tr("Es genügt, wenn einer etwas bemerkt") : tr("Welcher Melder gehört zum Tablet?"), "wp-add", [["", tr("Auswählen")], ...rest.map((i) => [i, nm(a, i)])], "", val("add"))) +
-      grp(tr("Bei Bewegung"), (known ? toggle(tr("Bildschirm einschalten"), tr("Und nach der Wartezeit unten wieder ausschalten"), r.power, set("power")) : "") + toggle(tr("Bildschirmschoner beenden"), tr("Zeigt sofort das Dashboard und lässt es an, solange Bewegung ist"), r.wake, set("wake"))) +
-      grp(tr("Ohne Bewegung"), select(tr("Bildschirmschoner nach"), tr("Seit der letzten Bewegung oder Berührung"), "wp-saver", [[0, tr("Wie unter Anzeige")], ...[1, 2, 5, 10, 15, 30].map((n) => [n, MIN(n)])], r.saver, val("saver")) +
+        drop(list.length ? tr("Weiterer Melder") : tr("Melder"), list.length ? tr("Ein Melder genügt zum Aufwecken") : tr("Welcher Melder gehört zum Tablet?"), "wp-add", [["", tr("Auswählen")], ...rest.map((i) => [i, nm(a, i)])], "", val("add"))) +
+      grp(tr("Bei Bewegung"), (known ? toggle(tr("Bildschirm einschalten"), tr("Und nach der Wartezeit wieder aus"), r.power, set("power")) : "") + toggle(tr("Bildschirmschoner beenden"), tr("Das Dashboard bleibt sichtbar, solange sich jemand bewegt"), r.wake, set("wake"))) +
+      grp(tr("Ohne Bewegung"), select(tr("Bildschirmschoner nach"), tr("Seit der letzten Bewegung oder Berührung"), "wp-saver", [[0, tr("Wie unter „Bildschirmschoner“")], ...[1, 2, 5, 10, 15, 30].map((n) => [n, MIN(n)])], r.saver, val("saver")) +
         (known && r.power ? select(tr("Bildschirm aus nach"), tr("Spart Strom und schont das Display"), "wp-off", [[0, tr("Nie")], ...[1, 2, 5, 10, 15, 30, 60].map((n) => [n, MIN(n)])], r.off, val("off")) : ""), known && r.power && r.off && r.saver && r.off <= r.saver ? tr("Der Bildschirm geht aus, bevor der Bildschirmschoner erscheint.") : "") +
       grp(tr("Nachts"), pick(tr("Verhalten"), "", "wp-night", [["gleich", tr("Wie tagsüber")], ...(known ? [["dunkel", tr("Gedimmt")]] : []), ["aus", tr("Nicht wecken")]], r.night, val("night")) +
         (r.night === "gleich" ? "" : `<label class="sr">${text(tr("Von"))}<input type="time" id="wp-from" ${val("from")} value="${esc(r.from)}"></label><label class="sr">${text(tr("Bis"))}<input type="time" id="wp-to" ${val("to")} value="${esc(r.to)}"></label>`) +
         (r.night === "dunkel" && known ? [["bright", tr("Helligkeit tagsüber")], ["dim", tr("Helligkeit nachts")]].map(([k, t]) => { const b = (n, icon, w) => `<button class="rb" data-act="wpstep" data-k="${k}" data-v="${n}" aria-label="${t} ${w}"${(n < 0 ? r[k] <= 1 : r[k] >= 100) ? " disabled" : ""}>${ico(icon)}</button>`;
           return `<div class="sr" data-key="wp-${k}">${text(t)}${b(-5, "mdi:minus", tr("kleiner"))}<label class="mtr"><input type="number" inputmode="numeric" min="1" max="100" value="${r[k]}" id="wp-${k}" ${val(k)} aria-label="${t}"/>%</label>${b(5, "mdi:plus", tr("größer"))}</div>`; }).join("") : ""),
         r.night === "aus" ? tr("Bewegung weckt das Tablet in dieser Zeit nicht.{0}", known && r.power ? tr(" Der Bildschirm geht aus und lässt sich nur am Gerät selbst einschalten, zum Beispiel mit der Einschalttaste.") : "") : "") +
-      (known ? grp(tr("Sicherheit"), toggle(tr("Bei Rauchalarm einschalten"), tr("Auch nachts, bei „Gedimmt“ mit voller Helligkeit"), r.smoke, set("smoke"))) +
+      (known ? grp(tr("Sicherheit"), toggle(tr("Bei Rauchalarm einschalten"), tr("Auch nachts und immer mit voller Helligkeit"), r.smoke, set("smoke"))) +
         grp(tr("Probe"), `<button class="sr" data-act="wptest"><span class="ic">${ico("mdi:monitor-shimmer")}</span>${text(tr("Bildschirm kurz aus- und einschalten"), tr("Bleibt etwa sechs Sekunden dunkel"))}</button>`) : "")];
   }
   const value = (a) => { const r = rule(a); return !r.on ? tr("Aus") : !r.sensors?.length ? tr("Melder fehlt") : moving(a) ? tr("Bewegung") : tr("Ein"); };

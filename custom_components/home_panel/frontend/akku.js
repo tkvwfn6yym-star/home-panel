@@ -4,7 +4,7 @@
  * Einstellungen und Anzeige. Erscheint nur mit einer steuerbaren Anker Solarbank.
  * Tasten "ba...", gespeichert unter "battery".
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.55.0";
+import { tr } from "./texte.js?v=0.55.1";
 export function makeBattery(H, UI) {
   const { esc, ico, num } = H, { grp, text, pick } = UI;
   const rule = (a) => a._cfg.battery, live = (a) => a._cfg.battery_state || {};
@@ -31,17 +31,17 @@ export function makeBattery(H, UI) {
     const r = rule(a), s = live(a); if (!r?.mode || (!s.found && r.mode === "off")) return "";      // vor dem Neustart nach einem Update fehlt die Regel noch
     const [icon, title, why] = r.mode === "off" ? [] : status(a), own = r.use > 0, dyn = r.style === "dyn";
     const row = (t, sub, v) => `<div class="sr">${text(t, sub)}<span class="val">${esc(v)}</span></div>`;
-    return grp(tr("Akku nach Prognose"), pick(tr("Regel"), tr("Kommt wenig Sonne, gibt die Solarbank nur wenig ab und der Speicher füllt sich"), "ba-mode", [["off", tr("Aus")], ["watch", tr("Nur anzeigen")], ["on", tr("Ein")]], r.mode, 'data-act="bamode"') +
+    return grp(tr("Akku nach Prognose"), pick(tr("Regel"), tr("Bei wenig Sonne gibt die Solarbank weniger ab, und der Speicher kann sich füllen"), "ba-mode", [["off", tr("Aus")], ["watch", tr("Nur anzeigen")], ["on", tr("Ein")]], r.mode, 'data-act="bamode"') +
       (r.mode === "off" ? "" : `<div class="sr" data-key="ba-now"><span class="ic">${ico(icon)}</span>${text(title, why)}${s.paused ? `<button class="wide" data-act="bago">${tr("Fortsetzen")}</button>` : ""}</div>` +
         (s.need != null || s.forecast != null ? row(tr("Prognose {0}", s.day ? tr(s.day) : tr("heute")), tr("Aus dem Energie-Dashboard"), kwh(s.forecast)) + (dyn && s.store != null ? row(tr("Im Speicher über {0} %", r.min), "", kwh(s.store)) + row(tr("Sonne in den nächsten 24 Stunden"), "", kwh(s.sun)) : "") + (own ? "" : row(tr("Durchschnitt je Tag"), s.days ? tr("Aus {0} {1} mit Werten", s.days, s.days === 1 ? tr("Tag¦Anzahl") : tr("Tagen")) : "", kwh(s.need))) : "")),
-      r.mode === "watch" ? tr("Es wird nichts geschaltet. So siehst du vorher, wie die Regel entscheiden würde.") : "") +
-      grp("", pick(tr("Abgabe bei wenig Sonne"), dyn ? tr("Nach Ladestand und Prognose") : tr("Immer dieselbe Leistung"), "ba-style", [["fix", tr("Fest")], ["dyn", tr("Dynamisch")]], r.style, 'data-act="bastyle"') +
-        (dyn ? number(a, "min", tr("Mindestladestand"), tr("Darunter gibt es nur noch das Minimum"), 5, 5, 90, "%") + number(a, "least", tr("Minimum"), tr("Kleinste Abgabeleistung"), 10, 0, 500, "W") :
-        number(a, "limit", tr("Gedrosselte Leistung"), tr("So viel gibt die Solarbank höchstens ab"), 50, 50, 2500, "W") +
-        number(a, "low", tr("Drosseln bis"), tr("Bis zu diesem Ladestand wird gespart"), 5, 5, r.high - 5, "%") + number(a, "high", tr("Volle Leistung ab"), tr("Danach darf der Speicher wieder bis zur unteren Grenze abgeben"), 5, r.low + 5, 100, "%")) +
-        pick(tr("Durchschnitt aus"), own ? tr("Zurzeit gilt dein eigener Wert") : tr("Die letzten vollen Tage"), "ba-days", [[7, tr("7 Tage")], [14, tr("14 Tage")], [30, tr("30 Tage")], [90, tr("90 Tage")]], own ? null : r.days, 'data-act="badays"') +
+      r.mode === "watch" ? tr("Die Regel schaltet noch nichts und zeigt nur, wie sie entscheiden würde.") : "") +
+      grp("", pick(tr("Berechnung der Abgabe"), dyn ? tr("Nach Ladestand und Prognose") : tr("Immer dieselbe Leistung"), "ba-style", [["fix", tr("Fest")], ["dyn", tr("Dynamisch")]], r.style, 'data-act="bastyle"') +
+        (dyn ? number(a, "min", tr("Mindestladestand"), tr("Darunter gibt die Solarbank nur noch das Minimum ab"), 5, 5, 90, "%") + number(a, "least", tr("Minimum"), tr("Kleinste Abgabeleistung"), 10, 0, 500, "W") :
+        number(a, "limit", tr("Höchste Abgabe"), tr("Solange gedrosselt wird"), 50, 50, 2500, "W") +
+        number(a, "low", tr("Drosseln bis"), tr("Bis zu diesem Ladestand wird gespart"), 5, 5, r.high - 5, "%") + number(a, "high", tr("Volle Leistung ab"), tr("Ab diesem Ladestand wird nicht mehr gedrosselt, bis die untere Grenze wieder erreicht ist"), 5, r.low + 5, 100, "%")) +
+        pick(tr("Zeitraum für den Durchschnitt"), own ? tr("Zurzeit gilt dein eigener Wert") : tr("Die letzten vollen Tage"), "ba-days", [[7, tr("7 Tage")], [14, tr("14 Tage")], [30, tr("30 Tage")], [90, tr("90 Tage")]], own ? null : r.days, 'data-act="badays"') +
         `<label class="sr">${text(tr("Eigener Tagesverbrauch"), tr("Leer: Durchschnitt aus der Statistik"))}<span class="mtr"><input type="number" inputmode="decimal" step="0.1" min="0" max="200" id="ba-use" data-act="bause" value="${own ? r.use : ""}" aria-label="${tr("Eigener Tagesverbrauch in Kilowattstunden")}"/>${tr("kWh")}</span></label>`,
-        (dyn ? tr("Verteilt wird, was über dem Mindestladestand im Speicher ist, dazu die Sonne der nächsten 24 Stunden. Reicht das für einen ganzen Tag, gilt die volle Leistung. ") : "") + tr("Volle Leistung gilt, sobald die Prognose mindestens so hoch ist wie der Tagesverbrauch. Ab Sonnenuntergang zählt die Prognose für morgen. Bei voller Leistung regelt die Solarbank selbst nach deinem Verbrauch. Eine Begrenzung in der Anker-App muss dafür aufgehoben sein."));
+        (dyn ? tr("Die Energie über dem Mindestladestand und die erwartete Sonne werden auf 24 Stunden verteilt. Reicht beides für einen ganzen Tag, gilt die volle Leistung. ") : "") + tr("Volle Leistung gilt, sobald die Prognose mindestens so hoch ist wie der Tagesverbrauch. Ab Sonnenuntergang zählt die Prognose für morgen. Bei voller Leistung regelt die Solarbank selbst nach deinem Verbrauch. Eine Begrenzung in der Anker-App muss dafür aufgehoben sein."));
   }
   // Kurzer Stand fuer die Liste der Seiten
   const value = (a) => ({ off: tr("Aus"), watch: tr("Nur anzeigen"), on: tr("Ein") }[rule(a)?.mode] || "");

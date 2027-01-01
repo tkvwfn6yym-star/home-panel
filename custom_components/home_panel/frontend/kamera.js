@@ -6,7 +6,7 @@
  * Livebild und Ton: "Live" oeffnet den Dialog von Home Assistant.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.55.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.55.1";
 const SEEN = [[/_person$/, tr("Person")], [/_(haustier|tier|pet|animal|dog_cat)$/, tr("Haustier")], [/_(fahrzeug|vehicle)$/, tr("Fahrzeug")],
   [/_(besucher|visitor|klingel|doorbell)$/, tr("Besucher")], [/_(paket|package)$/, tr("Paket")]];
 
@@ -79,7 +79,7 @@ export function makeCamera(H) {
   }
   function click(a, act, d) {
     if (act === "camload") { load(a, d.e, a._camBig === d.e ? 1600 : 900); a._queue(); return true; }
-    if (act === "cambig") { if (a._cfg.locked_entities.includes(d.e)) a._say(tr("Dieses Gerät ist im Panel gesperrt")); else { a._camBig = d.e; if (!battery(a, d.e) || a._cfg.cam_battery) load(a, d.e, 1600); a._queue(); } return true; }
+    if (act === "cambig") { if (a._cfg.locked_entities.includes(d.e)) a._say(tr("Dieses Gerät ist in Home-Panel gesperrt")); else { a._camBig = d.e; if (!battery(a, d.e) || a._cfg.cam_battery) load(a, d.e, 1600); a._queue(); } return true; }
     if (act === "camclose") { a._camBig = null; a._queue(); return true; }
     return false;
   }

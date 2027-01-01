@@ -6,7 +6,7 @@
  *   Anwesenheit simulieren: Seite "urlaub"                      Tasten "ra..."
  *   Plan:   Seiten "putzplan", "putzplan/<Kennung>"               Tasten "rp..."
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.55.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.55.1";
 const DAYS = [tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")];
 const PARTS = [["day", tr("Tag")], ["eve", tr("Abend")], ["night", tr("Nacht")]];
 
@@ -62,27 +62,27 @@ export function makeRules(H, UI) {
       return [list.filter(near), list.filter((r) => !near(r))]; },
     why: (a, r) => { const s = L.live(a, r), x = L.rule(a, r); if (!a._cfg.light_rules[r]) return tr("Noch keine Regel"); if (!x.on) return tr("Regel ist ausgeschaltet");
       if (!x.motion.length && !x.doors.length) return tr("Es fehlt ein Melder"); if (!x.lights.length) return tr("Es fehlt eine Lampe");
-      return s.lit ? tr("Licht ist durch die Regel an") : s.hand ? tr("Von Hand bedient, pausiert bis der Raum leer ist") : tr("Wartet auf Bewegung"); },
+      return s.lit ? tr("Licht ist durch die Regel an") : s.hand ? tr("Von Hand bedient, pausiert, bis der Raum leer ist") : tr("Wartet auf Bewegung"); },
   };
   const lightCount = (a) => L.rooms(a).flat().length;
   const lightStatus = (a) => { const n = Object.keys(a._cfg.light_rules).filter((r) => L.rule(a, r).on).length; return n ? tr("{0} aktiv", n) : tr("Aus"); };
   function lightList(a) {
     const [near, far] = L.rooms(a), row = (r) => link(r.icon || "mdi:lightbulb-auto-outline", r.name, L.why(a, r.area_id), a._cfg.light_rules[r.area_id] ? (L.rule(a, r.area_id).on ? tr("Ein") : tr("Aus")) : "", "licht/" + r.area_id);
-    return [tr("Licht bei Bewegung"), tr("Eine Regel je Raum. Ausgeschaltet wird nur Licht, das die Regel selbst eingeschaltet hat."),
-      grp(tr("Räume mit Melder"), near.map(row).join("")) + (far.length ? grp(tr("Räume ohne eigenen Melder"), far.map(row).join(""), tr("Hier kannst du einen Melder aus einem anderen Raum verwenden.")) : "") +
+    return [tr("Licht bei Bewegung"), tr("Licht geht bei Bewegung an und danach wieder aus. Jeder Raum hat seine eigene Regel. Von Hand eingeschaltetes Licht bleibt an."),
+      grp(tr("Räume mit Melder"), near.map(row).join("")) + (far.length ? grp(tr("Räume ohne eigenen Melder"), far.map(row).join(""), tr("Für diese Räume kannst du einen Melder aus einem anderen Raum verwenden.")) : "") +
       grp(tr("Für alle Räume"), link("mdi:theme-light-dark", tr("Helligkeit nach Tageszeit"), PARTS.map(([k, t]) => tr("{0} ab {1}", t, a._cfg.light_times[k])).join(", "), "", "licht/__zeiten"))];
   }
   function timesPage(a) {
     const t = a._cfg.light_times;
-    return [tr("Helligkeit nach Tageszeit"), tr("Gilt für alle Lichtregeln, bei denen „Nach Tageszeit“ eingeschaltet ist."), PARTS.map(([k, n]) => grp(n, `<label class="sr">${text(tr("Beginnt um"))}<input type="time" id="rt-${k}" data-act="rtime" data-id="${k}" value="${esc(t[k])}"></label>` +
-      number(`t||${k}_bri`, tr("Helligkeit"), "", t[k + "_bri"], 5, 1, 100, "%") + number(`t||${k}_ct`, tr("Lichtfarbe"), k === "day" ? tr("Hohe Werte sind kühl, niedrige warm") : "", t[k + "_ct"], 100, 1500, 7000, "K"))).join("") +
-      grp("", "", tr("Kann eine Lampe einen Wert nicht, nimmt sie den nächstmöglichen. Lampen ohne Dimmer werden nur ein- und ausgeschaltet."))];
+    return [tr("Helligkeit nach Tageszeit"), tr("Gilt für alle Lichtregeln, in denen „Nach Tageszeit“ eingeschaltet ist."), PARTS.map(([k, n]) => grp(n, `<label class="sr">${text(tr("Beginnt um"))}<input type="time" id="rt-${k}" data-act="rtime" data-id="${k}" value="${esc(t[k])}"></label>` +
+      number(`t||${k}_bri`, tr("Helligkeit"), "", t[k + "_bri"], 5, 1, 100, "%") + number(`t||${k}_ct`, tr("Lichtfarbe"), k === "day" ? tr("Niedrig ist warmes, hoch ist kühles Licht") : "", t[k + "_ct"], 100, 1500, 7000, "K"))).join("") +
+      grp("", "", tr("Jede Lampe nimmt den Wert, der ihren Möglichkeiten am nächsten kommt. Lampen ohne Dimmer gehen nur an und aus."))];
   }
   function lightPage(a, r) {
     if (r === "__zeiten") return ready(a) ? timesPage(a) : null;
     if (!a._hass.areas[r] || !ready(a)) return null;
     const e = esc(r), title = room(a, r);
-    if (!a._cfg.light_rules[r]) return [title, tr("Licht bei Bewegung"), grp("", "", tr("Für diesen Raum gibt es noch keine Regel. Sie wird ausgeschaltet angelegt, du kannst alles in Ruhe einstellen.")) + `<button class="wide go" data-act="rlnew" data-id="${e}">${tr("Regel anlegen")}</button>`];
+    if (!a._cfg.light_rules[r]) return [title, tr("Licht bei Bewegung"), grp("", "", tr("Für diesen Raum gibt es noch keine Regel. Eine neue Regel ist zuerst ausgeschaltet, damit du alles in Ruhe einstellen kannst.")) + `<button class="wide go" data-act="rlnew" data-id="${e}">${tr("Regel anlegen")}</button>`];
     const x = L.rule(a, r), old = L.others(a, r), busy = old.some((i) => a._isOn(i));
     const label = (i) => (area(a, i) && area(a, i) !== r ? `${name(a, i)} (${room(a, area(a, i))})` : name(a, i));
     // Geraete des Raums als Schalter, weitere aus anderen Raeumen als Auswahl
@@ -95,8 +95,8 @@ export function makeRules(H, UI) {
     const sensors = lux(a), here = (l) => l.sort((p, q) => (area(a, q) === r) - (area(a, p) === r)), sun = S(a)["sun.sun"]?.attributes.elevation, lx = Number(S(a)[x.lux_e]?.state);
     const own = `data-id="${e}"`, pw = meters(a).filter((i) => !x.devices.some((d) => d.e === i)), t = a._cfg.light_times;
     let out = grp("", toggle(tr("Regel eingeschaltet"), busy ? tr("Eine andere Automation macht dasselbe, siehe unten") : "", x.on, `data-act="rlon" ${own}`) +
-      `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(L.why(a, r))}</div>`, tr("Änderst du das Licht mit Taster, App oder Szene, greift die Regel nicht mehr ein, bis der Raum wieder leer ist."));
-    out += oldList(a, old, tr("Schalte sie aus, bevor die Regel übernimmt. Gelöscht wird nichts, du kannst sie jederzeit wieder einschalten."));
+      `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(L.why(a, r))}</div>`, tr("Bedienst du das Licht mit Taster, App oder Szene, pausiert die Regel, bis der Raum wieder leer ist."));
+    out += oldList(a, old, tr("Schalte sie aus, bevor du die Lichtregel einschaltest. Gelöscht wird nichts."));
     out += grp(tr("Einschalten bei Bewegung"), choose("motion", motions(a), seen, tr("Melder aus einem anderen Raum")));
     const dr = doors(a); if (dr.length) out += grp(tr("Einschalten, wenn eine Tür aufgeht"), choose("doors", dr, (i) => (a._isOn(i) ? tr("Offen") : tr("Geschlossen")), tr("Tür aus einem anderen Raum")));
     out += grp(tr("Diese Lampen"), choose("lights", lamps(a), lit, tr("Lampe aus einem anderen Raum"), used));
@@ -106,14 +106,14 @@ export function makeRules(H, UI) {
       const btn = (s, k, on, sub) => toggle(s[1], sub, on, `data-act="rlbtn" ${own} data-k="${k}" data-e="${esc(s[3].join())}"`);
       if (sw.length) out += grp(tr("Taster haben Vorrang"), nearSw.map((s) => btn(s, "no_buttons", !s[3].every((i) => x.no_buttons.includes(i)), "")).join("") + extra.map((s) => btn(s, "buttons", true, room(a, s[2]))).join("") +
         (farSw.length ? drop(tr("Taster aus einem anderen Raum"), "", "rl-buttons", [["", tr("Hinzufügen")], ...farSw.map((s) => [s[3].join(), room(a, s[2]) ? `${s[1]} (${room(a, s[2])})` : s[1]])], "", `data-act="rlbadd" ${own}`) : ""),
-        tr("Drückst du hier eine Taste, schaltet die Regel weder ein noch aus, bis {0} lang keine Bewegung war.", secs(x.after)));
+        tr("Nach einem Tastendruck pausiert die Regel, bis {0} lang keine Bewegung war.", secs(x.after)));
     }
     out += grp(tr("Nur wenn es dunkel ist"), pick(tr("Bedingung"), "", "rl-cond", [["sun", tr("Nach Sonnenstand")], ...(sensors.length ? [["lux", tr("Nach Helligkeit")]] : []), ["always", tr("Immer einschalten")]], x.cond, `data-act="rlset" ${own} data-k="cond"`) +
       (x.cond === "sun" ? number(`l|${r}|sun`, tr("Sonne tiefer als"), sun != null ? tr("Sie steht gerade bei {0}°, der Horizont ist 0°", num(sun, 0)) : tr("Der Horizont ist 0°"), x.sun, 1, -15, 40, "°") : "") +
       (x.cond === "lux" ? drop(tr("Helligkeitssensor"), isNaN(lx) ? "" : tr("Misst gerade {0} lx", num(lx, 0)), "rl-lux", [["", tr("Bitte wählen")], ...here(sensors).map((i) => [i, label(i)])], x.lux_e, `data-act="rlset" ${own} data-k="lux_e"`) + number(`l|${r}|lux`, tr("Dunkler als"), "", x.lux, 5, 1, 5000, "lx") : ""),
-      x.cond === "lux" ? tr("Geprüft wird nur beim Einschalten. Fällt der Sensor aus, gilt der Sonnenstand.") : "");
+      x.cond === "lux" ? tr("Die Helligkeit zählt nur beim Einschalten. Fällt der Sensor aus, gilt der Sonnenstand.") : "");
     out += grp(tr("Ausschalten"), pick(tr("Ohne Bewegung nach"), tr("Eingestellt: {0}", secs(x.after)), "rl-aft", [10, 30, 60, 120, 180, 300, 600].map((n) => [n, secs(n)]), x.after, `data-act="rlset" ${own} data-k="after"`));
-    out += grp(tr("Helligkeit"), toggle(tr("Nach Tageszeit"), x.adapt ? "" : tr("Aus: Die Lampen gehen an wie zuletzt"), x.adapt, `data-act="rlbool" ${own} data-k="adapt"`) + (x.adapt ? link("mdi:theme-light-dark", tr("Tageszeiten einstellen"), PARTS.map(([k, n]) => `${n} ${t[k + "_bri"]} %`).join(", "), "", "licht/__zeiten") : ""));
+    out += grp(tr("Helligkeit"), toggle(tr("Nach Tageszeit"), x.adapt ? "" : tr("Ausgeschaltet gehen die Lampen an wie zuletzt"), x.adapt, `data-act="rlbool" ${own} data-k="adapt"`) + (x.adapt ? link("mdi:theme-light-dark", tr("Tageszeiten einstellen"), PARTS.map(([k, n]) => `${n} ${t[k + "_bri"]} %`).join(", "), "", "licht/__zeiten") : ""));
     out += grp(tr("Nicht einschalten, solange"), drop(tr("Ein Schalter an ist"), tr("Zum Beispiel ein Schlafmodus"), "rl-block", [["", tr("Kein Schalter")], ...all(a, "input_boolean").map((i) => [i, name(a, i)])], x.block, `data-act="rlset" ${own} data-k="block"`) +
       x.devices.map((d, i) => { const w = Number(S(a)[d.e]?.state); return `<div class="sr"><span class="ic">${ico("mdi:power-socket-de")}</span>${text(label(d.e), isNaN(w) ? tr("Kein Messwert") : tr("Braucht gerade {0} {1}", num(w, 0), S(a)[d.e].attributes.unit_of_measurement || "W"))}<button class="rb" data-act="rldel" ${own} data-i="${i}" aria-label="${tr("{0} entfernen", esc(name(a, d.e)))}">${ico("mdi:delete-outline")}</button></div>` + number(`l|${r}|devices|${i}`, tr("Läuft über"), "", d.on, 5, 1, 5000, "W"); }).join("") +
       (pw.length ? drop(tr("Ein Gerät läuft"), tr("Erkannt am Stromverbrauch, zum Beispiel der Fernseher"), "rl-dev", [["", tr("Hinzufügen")], ...here(pw).map((i) => [i, label(i)])], "", `data-act="rldev" ${own}`) : ""));
@@ -128,7 +128,7 @@ export function makeRules(H, UI) {
   const A = {
     get: (a) => a._cfg.away || {}, ready: (a) => "on" in (a._cfg.away || {}),
     save: (a, part) => a._save({ away: { ...A.get(a), ...part } }),
-    WHY: { off: tr("Ausgeschaltet"), lights: tr("Es fehlt eine Lampe"), ended: tr("Zeitraum ist vorbei"), home: tr("Ruht, weil jemand zu Hause ist"), day: tr("Wartet auf den Abend"), run: tr("Läuft gerade") },
+    WHY: { off: tr("Ausgeschaltet"), lights: tr("Es fehlt eine Lampe"), ended: tr("Zeitraum ist vorbei"), home: tr("Pausiert, weil jemand zu Hause ist"), day: tr("Wartet auf den Abend"), run: tr("Läuft gerade") },
   };
   const awayStatus = (a) => (!A.ready(a) || !A.get(a).on ? tr("Aus") : a._cfg.away_state?.why === "ended" ? tr("Beendet") : tr("Ein"));
   function awayPage(a) {
@@ -136,11 +136,11 @@ export function makeRules(H, UI) {
     const x = A.get(a), s = a._cfg.away_state || {}, every = lamps(a), lit = (s.lit || []).map((i) => name(a, i));
     const date = (d) => new Date(d + "T12:00").toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" });
     const here = new Set(every.map((i) => area(a, i))), rooms = a._m.visible.filter((r) => here.has(r.area_id)), gone = x.lights.filter((i) => !every.includes(i));
-    return [tr("Anwesenheit simulieren"), tr("Im Urlaub gehen abends abwechselnd Lampen an und aus, als wäre jemand zu Hause."),
+    return [tr("Anwesenheit simulieren"), tr("Abends gehen abwechselnd Lampen an und aus, als wäre jemand zu Hause."),
       grp("", toggle(tr("Simulation eingeschaltet"), x.lights.length ? "" : tr("Wähle zuerst unten die Lampen aus"), x.on, 'data-act="raon"') +
-        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(A.WHY[s.why] || "", lit.length ? tr("An: {0}", lit.join(", ")) : "")}</div>`, tr("Ausgeschaltet werden nur Lampen, die die Simulation selbst eingeschaltet hat. Schaltet jemand eine davon aus, macht sie 30 bis 60 Minuten Pause.")) +
+        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(A.WHY[s.why] || "", lit.length ? tr("An: {0}", lit.join(", ")) : "")}</div>`, tr("Ausgeschaltet werden nur Lampen, die die Simulation selbst eingeschaltet hat. Schaltet jemand eine davon aus, bleibt sie 30 bis 60 Minuten aus.")) +
       grp(tr("Zeitraum"), `<label class="sr">${text(tr("Letzter Tag"), x.until ? date(x.until) : tr("Ohne Datum läuft sie, bis du sie ausschaltest"))}<input type="date" id="ra-until" data-act="raset" data-k="until" value="${esc(x.until)}"></label>` +
-        toggle(tr("Nur wenn niemand zu Hause ist"), tr("Kommt jemand heim, geht keine weitere Lampe an"), x.home, 'data-act="rabool" data-k="home"'), x.home ? tr("Geprüft werden alle Personen aus Home Assistant.") : "") +
+        toggle(tr("Nur wenn niemand zu Hause ist"), tr("Sobald jemand heimkommt, geht keine weitere Lampe an"), x.home, 'data-act="rabool" data-k="home"'), x.home ? tr("Berücksichtigt werden alle Personen aus Home Assistant.") : "") +
       grp(tr("Abends"), pick(tr("Beginn"), "", "ra-start", [["", tr("Bei Sonnenuntergang")], ["zeit", tr("Feste Uhrzeit")]], x.start ? "zeit" : "", 'data-act="rafrom"') +
         (x.start ? `<label class="sr">${text(tr("Beginnt um"))}<input type="time" id="ra-from" data-act="raset" data-k="start" value="${esc(x.start)}"></label>` : "") +
         `<label class="sr">${text("Endet um", tr("Auch nach Mitternacht möglich"))}<input type="time" id="ra-end" data-act="raset" data-k="end" value="${esc(x.end)}"></label>`, tr("Beginn und Ende verschieben sich jeden Tag zufällig um bis zu 12 Minuten.")) +
@@ -168,10 +168,10 @@ export function makeRules(H, UI) {
   const planStatus = (a) => { const n = Object.keys(a._cfg.clean_plans).filter((p) => P.plan(a, p).on).length; return n ? tr("{0} aktiv", n) : tr("Aus"); };
   function planList(a) {
     const bots = P.bots(a), ids = Object.keys(a._cfg.clean_plans).sort((x, y) => P.plan(a, x).time.localeCompare(P.plan(a, y).time));
-    return [tr("Reinigungsplan"), tr("Regelmäßige Reinigungen nach Wochentag und Uhrzeit. Sie starten auch, wenn kein Panel geöffnet ist."),
+    return [tr("Reinigungsplan"), tr("Saugroboter starten von selbst an festen Wochentagen und Uhrzeiten."),
       (ids.length ? grp(tr("Pläne"), ids.map((i) => { const p = P.plan(a, i); return link("mdi:calendar-clock", P.title(p), `${P.rooms(a, p)}. ${P.state(a, i)}`, p.on ? tr("Ein") : tr("Aus"), "putzplan/" + i); }).join("")) : grp("", "", tr("Es gibt noch keinen Plan."))) +
       bots.map((v) => `<button class="wide go" data-act="rpnew" data-id="${esc(v)}">${tr("Neuer Plan")}${bots.length > 1 ? tr(" für ") + esc(name(a, v)) : ""}</button>`).join("") +
-      grp("", "", tr("Ist der Roboter gerade beschäftigt, wird bis zu drei Stunden gewartet. Klappt es dann nicht, erhältst du eine Meldung in Home Assistant."))];
+      grp("", "", tr("Ist der Roboter beschäftigt, wartet der Plan bis zu drei Stunden. Klappt es dann nicht, erscheint eine Meldung in Home Assistant."))];
   }
   function planPage(a, id) {
     if (!a._cfg.clean_plans[id] || !ready(a)) return null;
@@ -180,13 +180,13 @@ export function makeRules(H, UI) {
     const old = P.others(a, v), opt = (k, t, sub, extra) => { const l = a._choices(v, k); return l.length ? pick(t, sub, "rp-" + k, [...(extra ? [["", tr("Nicht ändern")]] : []), ...l.map((o) => [o, CLEAN_DE[k][o] || o])], p[k], `data-act="rpset" ${e} data-k="${k}"`) : ""; };
     const sucks = /^(|vacuum|vac_and_mop)$/.test(p.mode), mops = /^(mop|vac_and_mop)$/.test(p.mode), people = all(a, "person");
     return [P.title(p), name(a, v), grp("", toggle(tr("Plan eingeschaltet"), old.some((i) => a._isOn(i)) ? tr("Eine andere Automation steuert diesen Roboter, siehe unten") : "", p.on, `data-act="rpon" ${e}`) +
-        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(P.state(a, id), p.on && p.areas.length && P.next(p) ? tr("Nächster Termin: {0}", P.next(p)) : "")}</div>`, tr("Änderungen lassen den Roboter nie sofort losfahren. Es zählt immer der nächste Termin.")) +
-      oldList(a, old, tr("Schalte sie aus, wenn der Plan ihre Aufgabe übernimmt. Gelöscht wird nichts.")) +
+        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(P.state(a, id), p.on && p.areas.length && P.next(p) ? tr("Nächster Termin: {0}", P.next(p)) : "")}</div>`, tr("Eine Änderung startet den Roboter nie sofort, sondern gilt ab dem nächsten Termin.")) +
+      oldList(a, old, tr("Schalte sie aus, sobald der Plan ihre Aufgabe übernimmt. Gelöscht wird nichts.")) +
       grp(tr("Wann"), `<div class="sr ch" data-key="rp-days">${text(tr("Wochentage"), P.days(p.days))}<div class="seg" role="group" aria-label="${tr("Wochentage")}">${DAYS.map((d, i) => `<button class="opt${p.days.includes(i) ? " on" : ""}" aria-pressed="${p.days.includes(i)}" data-act="rpday" ${e} data-v="${i}">${d}</button>`).join("")}</div></div>` +
         `<label class="sr">${text(tr("Uhrzeit"))}<input type="time" id="rp-time" data-act="rpset" ${e} data-k="time" value="${esc(p.time)}"></label>`) +
       grp(tr("Räume"), info.areas.map((r) => toggle(room(a, r) || r, "", p.areas.includes(r), `data-act="rproom" ${e} data-e="${esc(r)}"`)).join("")) +
       grp(tr("Reinigung"), opt("mode", tr("Art"), "") + (sucks ? opt("fan", tr("Saugstufe"), "", true) : "") + (mops ? opt("water", tr("Wassermenge"), "", true) + opt("route", tr("Wischroute"), "", true) : "") +
-        (info.repeat ? pick(tr("Durchgänge"), "", "rp-pass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), p.passes, `data-act="rpset" ${e} data-k="passes"`) : ""), tr("Danach stellt das Panel die Einstellungen des Roboters wieder zurück.")) +
+        (info.repeat ? pick(tr("Durchgänge"), "", "rp-pass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), p.passes, `data-act="rpset" ${e} data-k="passes"`) : ""), tr("Danach stellt Home-Panel die vorherigen Einstellungen des Roboters wieder her.")) +
       (people.length ? grp(tr("Nur starten, wenn unterwegs ist"), people.map((i) => toggle(name(a, i), DEAD.includes(S(a)[i].state) ? tr("Aufenthalt unbekannt, der Plan würde nie starten") : S(a)[i].state === "home" ? tr("Gerade zu Hause") : tr("Gerade unterwegs"), p.away.includes(i), `data-act="rpaway" ${e} data-e="${esc(i)}"`)).join(""), tr("Ohne Auswahl startet der Plan immer.")) : "") +
       `<button class="wide" data-act="rpdrop" ${e}>${tr("Plan löschen")}</button>`];
   }
