@@ -24,6 +24,22 @@ def upgrade_signs(config: dict[str, Any]) -> None:
         config.update(sign_text="wert", sign_show=["robot", "openings"])
 
 
+def upgrade_solar(config: dict[str, Any]) -> None:
+    """Neu in 0.48.0: Solaranlage einmalig in eigene Listen der Raumansicht aufnehmen, hinter dem Raumbild."""
+    for keys in (config.get("detail_show"), *(room.get("detail") for room in config.get("rooms", {}).values())):
+        if keys is not None and "solar" not in keys:
+            keys.insert(keys.index("picture") + 1 if "picture" in keys else 0, "solar")
+
+
+def upgrade_devices(devices: dict[str, Any], level: int) -> None:
+    """Dasselbe fuer die eigenen Werte einzelner Geraete."""
+    for device in devices.values():
+        if level < 3:
+            upgrade_signs(device.get("config", {}))
+        if level < 4:
+            upgrade_solar(device.get("config", {}))
+
+
 def upgrade(saved: dict[str, Any]) -> None:
     """Einstellungen aus aelteren Versionen an die aktuelle anpassen (auch beim Import)."""
     # Bis 0.3.0 gab es fuer die Saug-Taste einen eigenen Schalter
@@ -48,6 +64,9 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.get("level", 0) < 3:
         for config in (saved, saved.get("phone", {})):
             upgrade_signs(config)
+    if saved.get("level", 0) < 4:
+        for config in (saved, saved.get("phone", {})):
+            upgrade_solar(config)
 
 
 def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:

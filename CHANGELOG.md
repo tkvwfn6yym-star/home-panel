@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.48.0 (01.01.2027)
+
+- Behoben: Ein Bereich wie „Dach“ verschwand, sobald dort nur noch Messwerte lagen. Ein eingerichteter Raum und ein Raum mit Solarwerten bleiben jetzt sichtbar.
+- Neu: Bereich „Solaranlage“ in der Raumansicht: aktuelle Leistung, Ertrag heute und insgesamt, Prognose, dazu die Prognose je Dachfläche aus Solcast. Reihenfolge und Sichtbarkeit unter Einstellungen > Dashboard > Raum.
+
 ## 0.47.0 (01.01.2027)
 
 - Neu: Angaben auf den Namensschildern im Haus und im Grundriss auswählen und ordnen: Reinigung, offene Fenster und Türen, laufende Musik, Haushaltsgeräte, Beschattung, Heizung, Temperatur, Luftfeuchte, zusätzlicher Wert. Wahlweise bis zu drei zugleich.

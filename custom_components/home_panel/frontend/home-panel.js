@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.47.0";
-import * as R from "./raum.js?v=0.47.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.47.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.47.0";
-import { makeAutomations } from "./automationen.js?v=0.47.0";
-import { makeBattery } from "./akku.js?v=0.47.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.47.0";
-import { makeRules } from "./regeln.js?v=0.47.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.47.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.47.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.47.0";
-import { makeTablet } from "./tablet.js?v=0.47.0";
-import { makeBackup } from "./sicherung.js?v=0.47.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.47.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.47.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.47.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.47.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.47.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.47.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.48.0";
+import * as R from "./raum.js?v=0.48.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.48.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.48.0";
+import { makeAutomations } from "./automationen.js?v=0.48.0";
+import { makeBattery } from "./akku.js?v=0.48.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.48.0";
+import { makeRules } from "./regeln.js?v=0.48.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.48.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.48.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.48.0";
+import { makeTablet } from "./tablet.js?v=0.48.0";
+import { makeBackup } from "./sicherung.js?v=0.48.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.48.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.48.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.48.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.48.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.48.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.48.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -167,7 +167,7 @@ function inUnit(s, hass) {
 }
 
 /* ---------- 2 Datenmodell: Etagen > Raeume > Geraete ---------------------- */
-function buildModel(hass, cfg) {
+function buildModel(hass, cfg, solar = []) {      // solar = Raeume mit einer Solaranlage (nur Messwerte, keine Geraete)
   const byArea = {}, twice = dropped(hass);      // Lautsprecher, die es ueber Music Assistant schon gibt
   for (const id of Object.keys(hass.states)) {
     if (!kindOf(hass, id) || twice.has(id)) continue;
@@ -198,8 +198,8 @@ function buildModel(hass, cfg) {
       : climate.map((id) => hass.states[id].attributes.current_temperature).find((v) => v != null);
     const hs = hass.states[a.humidity_entity_id]?.state;
     return { ...a, i, own, all, of, loud, hum: hs == null || isNaN(hs) ? null : Number(hs), temp: raw == null || isNaN(raw) ? null : Number(raw),
-      // Raeume ohne Geraete bleiben weg, ausser ein Saugroboter kann sie reinigen
-      empty: !all.some(shown) && raw == null && !(cfg.house_rooms[a.area_id] && cfg.house_rooms[a.area_id] !== "-") && !Object.values(cfg.clean).some((v) => v.areas.includes(a.area_id)) };
+      // Raeume ohne Geraete bleiben weg, ausser sie sind eingerichtet, haben eine Solaranlage oder ein Saugroboter kann sie reinigen
+      empty: !all.some(shown) && !cfg.looks[a.area_id] && !cfg.plan[a.area_id] && !solar.includes(a.area_id) && raw == null && !(cfg.house_rooms[a.area_id] && cfg.house_rooms[a.area_id] !== "-") && !Object.values(cfg.clean).some((v) => v.areas.includes(a.area_id)) };
   }).sort((a, b) => rank(a.area_id) - rank(b.area_id) || a.i - b.i);
 
   const floors = Object.values(hass.floors || {})
@@ -465,7 +465,7 @@ class HomePanelApp extends HTMLElement {
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());
     R.setStd(this._cfg.op_std); R.setWall(this._cfg.wall_color); R.setFloor(this._cfg.floor_all);
-    this._m = buildModel(h, this._cfg);
+    this._m = buildModel(h, this._cfg, EN.areas(this));
     this._trackRobots(); CAMERA.begin(this);
     // Zusaetzlich beobachten: Temperatursensoren und die Entitaeten der Saugroboter
     this._tempIds = new Set([...this._m.rooms.map((r) => r.temperature_entity_id),
@@ -676,7 +676,8 @@ class HomePanelApp extends HTMLElement {
 
   /* Wert unter dem Raumnamen, wenn es keine Temperatur gibt: ein fuer die Kachel gewaehlter Wert,
      bei einer Solaranlage von allein die aktuelle Solarleistung. */
-  _roomValue(r) { if (!this._valueId(r) && this._look(r).items.some((i) => i.t === "pvrow" || i.t === "panel")) return EN.sun(this);      // Dach mit PV: aktuelle Solarleistung
+  _hasPv(r) { return this._look(r).items.some((i) => i.t === "pvrow" || i.t === "panel"); }      // PV-Module im Raumbild
+  _roomValue(r) { if (!this._valueId(r) && (this._hasPv(r) || EN.areas(this).includes(r.area_id))) return EN.sun(this);      // Dach mit PV: aktuelle Solarleistung
     const id = this._valueId(r); return id && !DEAD.includes(this._hass.states[id].state) ? this._value(id) : ""; }
   _valueId(r) {
     const S = this._hass.states, own = Object.keys(this._cfg.sensors).find((i) => this._cfg.sensors[i] === "kachel" && S[i] && this._areaOf(i) === r.area_id);
@@ -707,7 +708,7 @@ class HomePanelApp extends HTMLElement {
     const bot = this._botFor(r.area_id);
     if (n.robot) sub.unshift("Wird gereinigt");
     if (!sub.length) sub.push(devs.length && devs.every((i) => this._dead(i)) ? "Nicht erreichbar"
-      : has("motion") && n.motion === false ? "Frei" : n.lamp && has("lights") ? "Licht aus" : !devs.length ? "Keine Geräte" : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
+      : has("motion") && n.motion === false ? "Frei" : n.lamp && has("lights") ? "Licht aus" : !devs.length ? (EN.areas(this).includes(r.area_id) && EN.sun(this) ? `Solarleistung ${EN.sun(this)}` : "Keine Geräte") : devs.length === 1 ? "1 Gerät" : `${devs.length} Geräte`);
     const clim = [has("temp") && r.temp != null && `${num(r.temp)}°`, has("humidity") && r.hum != null && `<small>${num(r.hum, 0)} %</small>`].filter(Boolean);
     return { n, sub, has, bot, clim };
   }
@@ -948,6 +949,7 @@ class HomePanelApp extends HTMLElement {
         if (info.machines.length) secs.push(`<section data-key="k-mach"><h3>Haushaltsgeräte</h3><ul class="rows">${info.machines.map((m) => `<li class="row mr${m.run ? " on" : ""}" data-key="ma-${esc(m.id)}"><button class="who" data-act="more" data-e="${esc(m.id)}"><span class="ic">${ico(R.MACHINES.dish.test(m.name) ? "mdi:dishwasher" : R.MACHINES.stove.test(m.name) ? "mdi:stove" : "mdi:washing-machine")}</span><span class="tx"><b>${esc(m.name)}</b><small>${esc([m.time ? `${m.word}, noch ${m.time}` : m.word, m.until && `fertig um ${m.until}`, m.prog].filter(Boolean).join(", "))}</small></span></button>${m.pct != null ? `<div class="mbar" role="img" aria-label="${Math.round(m.pct)} Prozent"><i style="width:${Math.min(100, m.pct)}%"></i></div>` : ""}</li>`).join("")}</ul></section>`);
         continue; }
       if (k === "clean") { secs.push(clean); continue; }
+      if (k === "solar") { secs.push(EN.roof(this, r, this._hasPv(r))); continue; }
       let ids = k === "sensor" ? Object.keys(this._cfg.sensors).filter((i) => S[i] && this._areaOf(i) === r.area_id) : r.of(k);
       if (k === "media_player") { ids = MP.inRoom(this, r); if (ids.length) secs.push(`<section data-key="k-media"><h3>${DETAIL[k]}</h3>${ids.map((i) => MP.card(this, i, r)).join("")}</section>`); continue; }
       if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"

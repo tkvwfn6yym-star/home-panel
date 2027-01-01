@@ -307,7 +307,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
       ${SU.days(a)}${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
-    if (!shown(a) && !a._pv) return headIds(a);
+    if (!shown(a) && !a._pv) return [...headIds(a), ...(a._enSrc?.power.solar.flat(2) || [])];      // Solarleistung auch fuer das Schild am Dach
     const s = a._enSrc, p = [...s.power.grid, ...s.power.solar, ...s.power.batt].flat(2);
     return [...p, ...s.soc.map(([i]) => i), ...s.devices.map((d) => d.rate), ...s.imp, typeof s.price === "string" ? s.price : ""];
   }
@@ -315,7 +315,34 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   const U = H.makeUsage({ ...H, S, split, stats, power, watt, money, haPrice, now });
   const wide = (a) => shown(a) && !!st(a).page && a._enSrc.devices.length > 0;      // Geraete: ganze Breite, keine rechte Spalte
   const sun = (a) => { const s = a._enSrc ? now(a).s : null; return s == null ? "" : watt(pos(s)); };      // fuer das Namensschild eines Dachs mit PV
-  return { sun, wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
+
+  /* ---- Solaranlage in der Raumansicht, z. B. beim Dach ---- */
+  // Raeume, denen in HA ein Solarwert aus dem Energie-Dashboard zugeordnet ist
+  const areas = (a) => (a._enSrc ? [...new Set([...a._enSrc.sol, ...a._enSrc.power.solar.flat(2)].map((i) => a._areaOf(i)).filter(Boolean))] : []);
+  function today(a) {                    // heute erzeugt, aus der Statistik, alle 5 Minuten neu
+    const t = Date.now(), { start } = range("day", 0), c = a._enSun;
+    if (!c || c.day !== +start || t - c.at > 3e5) {
+      const e = a._enSun = { day: +start, at: t, kwh: c?.day === +start ? c.kwh : null, ready: false };
+      Promise.resolve(stats(a, a._enSrc.sol, "5minute", start, new Date(t))).then((res) => { const l = Object.values(res).flat(); e.kwh = l.length ? l.reduce((n, r) => n + pos(r.change), 0) : null; }).catch(() => {}).finally(() => { e.ready = true; a._queue(); });
+    }
+    return a._enSun;
+  }
+  // Prognose je Dachflaeche: Solcast legt fuer jede eingerichtete Flaeche einen eigenen Sensor an
+  const sites = (a) => Object.values(a._hass.entities || {}).filter((e) => e.platform === "solcast_solar" && e.translation_key === "site_data" && val(a, e.entity_id) != null).map((e) => {
+    const d = a._hass.devices?.[e.device_id], own = d?.name_by_user || d?.name || "", n = S(a)[e.entity_id].attributes.friendly_name || e.entity_id;
+    return [e.entity_id, own && n.startsWith(own + " ") ? n.slice(own.length + 1) : n, val(a, e.entity_id)];
+  });
+  function roof(a, r, pv) {              // pv = im Raumbild stehen PV-Module
+    const src = a._enSrc; if (!src?.sol.length || !(pv || areas(a).includes(r.area_id))) return "";
+    const n = now(a), done = today(a), all = src.sol.map((i) => { const v = val(a, i); return v == null ? null : v * ({ Wh: .001, MWh: 1000 }[S(a)[i].attributes.unit_of_measurement] || 1); }), sum = all.some((v) => v == null) ? null : all.reduce((x, v) => x + v, 0);
+    const live = a._cfg.surplus_state || {}, l = sites(a), top = Math.max(.1, ...l.map(([, , v]) => v));
+    const box = (t, v, sub) => `<div class="et" data-key="rf-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+    return `<section data-key="k-solar"><h3>Solaranlage</h3><div class="ets rfs">${src.power.solar.length ? box("Jetzt", n.s == null ? "Keine Daten" : watt(pos(n.s)), "") : ""}${box("Heute", done.kwh != null ? kwh(done.kwh) : done.ready ? "Keine Daten" : "Lädt", live.left != null ? `Noch ${kwh(live.left)} erwartet` : "")}
+      ${live.days?.[1] ? box("Morgen", kwh(live.days[1][1]), "Prognose") : ""}${sum != null ? box("Insgesamt", kwh(sum), "Zählerstand") : ""}</div>
+      ${l.length ? `<div class="ecard rff" data-key="rf-sites"><h3>Prognose heute je Dachfläche</h3><ul class="eus">${l.map(([i, t, v]) => `<li data-key="rs-${esc(i)}"><button data-act="more" data-e="${esc(i)}"><span>${esc(t)}</span><em></em><b>${kwh(v)}</b><i style="--w:${(v / top * 100).toFixed(1)}%"></i></button></li>`).join("")}</ul></div>` : ""}
+      <button class="wide" data-act="pvopen">Energieübersicht</button></section>`;
+  }
+  return { areas, roof, sun, wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,
@@ -328,6 +355,7 @@ export const ENERGY_CSS = `
 .ebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.enav{display:flex;align-items:center;gap:8px}.enav b{min-width:150px;text-align:center;font-weight:650}.enav .rb:disabled{opacity:.4}
 .eseg{display:inline-flex;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:4px}.eseg button{text-align:center;min-height:40px;padding:0 16px;border-radius:20px;font-weight:600;color:var(--mut)}.eseg .on{background:var(--ink);color:var(--bg)}
 .ets{display:grid;gap:10px;flex:none}.et{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:10px 13px 11px}.et h3,.ecard h3{font-size:14px;color:var(--mut);font-weight:600;margin:0}.et b{display:block;font-size:21px;letter-spacing:-.015em;white-space:nowrap;font-weight:650;margin:1px 0;font-variant-numeric:tabular-nums}.et small span{display:block}.et dl{margin:4px 0 0;display:grid;gap:3px;font-size:13px;line-height:1.4;letter-spacing:-.015em}.et dl div{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:3px}.et dt{color:var(--mut)}.et dd{margin:0;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}.et small{display:block;color:var(--mut);font-size:13px;line-height:1.3;letter-spacing:-.025em}
+.rfs{grid-template-columns:1fr 1fr;margin-bottom:10px}.rff{margin-bottom:10px}.rff .eus i{--acc:var(--e-sol)}
 .ecard{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:14px 18px}.ec{display:flex;flex-direction:column;gap:10px;flex:1 0 310px}.phone .ec{flex:none}
 .emo{display:flex;align-items:center;justify-content:space-between;gap:10px}.emo .eseg{background:var(--bg2);box-shadow:none}.emo .rb{background:var(--bg2);box-shadow:none}
 .ech{display:flex;justify-content:space-between;gap:4px 18px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}.ech ul{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0;padding:0;color:var(--mut)}.ech li{display:flex;align-items:center;gap:6px}.ech li span,.ech strong{color:var(--ink);font-weight:650}.ech p{margin:0;color:var(--mut)}.ech p b{font-weight:600}

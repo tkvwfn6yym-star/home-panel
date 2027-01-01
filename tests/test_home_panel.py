@@ -149,7 +149,7 @@ async def test_camera_added_once(hass, hass_ws_client, hass_storage, level, expe
     await ws.receive_json()
     event = (await ws.receive_json())["event"]
     cards = [*expected, "media_player"] if level < 2 else expected          # Medien kamen mit Stand 2 dazu
-    assert event["cards"] == cards and event["rooms"]["flur"]["detail"] == expected
+    assert event["cards"] == cards and event["rooms"]["flur"]["detail"] == ["solar", *expected]      # Solaranlage kam mit Stand 4 dazu
     # Das iPhone startet mit denselben Werten und ist ab da unabhaengig
     assert event["phone"] == ({"cards": cards} if level < 2 else {})
 
@@ -492,3 +492,25 @@ async def test_signs_upgrade(hass, hass_ws_client, hass_storage):
     assert await send({"sign_show": ["media", "temp"], "sign_icons": [], "sign_count": 2, "phone": {"sign_count": 3}})
     for bad in ({"sign_show": ["x"]}, {"sign_count": 4}, {"sign_icons": ["robot"]}):
         assert not await send(bad)
+
+
+async def test_solar_upgrade(hass, hass_storage):
+    """Die Solaranlage kommt einmalig in eigene Listen, auch auf iPhone, in Raeumen und auf Geraeten."""
+    from custom_components.home_panel.const import LEVEL, STORAGE_KEY
+    hass_storage[STORAGE_KEY] = {"version": 1, "data": {"level": 3, "detail_show": ["picture", "light"],
+        "rooms": {"dach": {"detail": ["light"]}, "bad": {"tile": ["temp"]}}, "phone": {"detail_show": ["light", "picture"]},
+        "devices": {"tablet_0001": {"name": "Tablet", "config": {"detail_show": ["switch"]}}}}}
+    await _setup(hass)
+    config = hass.data[DOMAIN]["config"]
+    assert config["detail_show"] == ["picture", "solar", "light"] and config["level"] == LEVEL
+    assert config["rooms"] == {"dach": {"detail": ["solar", "light"]}, "bad": {"tile": ["temp"]}}
+    assert config["phone"]["detail_show"] == ["light", "picture", "solar"]
+    assert hass.data[DOMAIN]["devices"]["tablet_0001"]["config"]["detail_show"] == ["solar", "switch"]
+
+
+async def test_solar_choice_stays(hass, hass_storage):
+    """Wer die Solaranlage danach abwaehlt, bekommt sie nicht zurueck."""
+    from custom_components.home_panel.const import LEVEL, STORAGE_KEY
+    hass_storage[STORAGE_KEY] = {"version": 1, "data": {"level": LEVEL, "detail_show": ["light"]}}
+    await _setup(hass)
+    assert hass.data[DOMAIN]["config"]["detail_show"] == ["light"]
