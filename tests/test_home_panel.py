@@ -8,7 +8,7 @@ import pytest
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.home_panel.const import VERSION
+from custom_components.home_panel.const import LEVEL, VERSION
 
 DOMAIN = "home_panel"
 
@@ -73,7 +73,7 @@ async def test_config_save(hass, hass_ws_client, hass_storage):
     await ws.send_json({"id": 2, "type": "home_panel/config/save", "config": {"hidden_areas": ["wc"]}})
     got = [await ws.receive_json(), await ws.receive_json()]
     assert any(m.get("event", {}).get("hidden_areas") == ["wc"] for m in got)
-    assert hass_storage["home_panel.config"]["data"] == {"hidden_areas": ["wc"], "level": 1, "devices": {}}
+    assert hass_storage["home_panel.config"]["data"] == {"hidden_areas": ["wc"], "level": LEVEL, "devices": {}}
     await ws.send_json({"id": 3, "type": "home_panel/config/save", "config": {"theme": "rosa"}})
     assert not (await ws.receive_json())["success"]
 
@@ -139,7 +139,7 @@ async def test_room_looks_and_start(hass, hass_ws_client):
         assert not (await ws.receive_json())["success"], part
 
 
-@pytest.mark.parametrize(("level", "expected"), [(0, ["light", "camera"]), (1, ["light"])])
+@pytest.mark.parametrize(("level", "expected"), [(0, ["light", "camera"]), (1, ["light"]), (2, ["light"])])
 async def test_camera_added_once(hass, hass_ws_client, hass_storage, level, expected):
     """Eigene Listen bekommen die Kamera genau einmal, danach zaehlt die Wahl des Nutzers."""
     hass_storage["home_panel.config"] = {"version": 1, "data": {"level": level, "cards": ["light"], "rooms": {"flur": {"detail": ["light"]}}}}
@@ -148,7 +148,25 @@ async def test_camera_added_once(hass, hass_ws_client, hass_storage, level, expe
     await ws.send_json({"id": 1, "type": "home_panel/config/subscribe"})
     await ws.receive_json()
     event = (await ws.receive_json())["event"]
-    assert event["cards"] == expected and event["rooms"]["flur"]["detail"] == expected
+    cards = [*expected, "media_player"] if level < 2 else expected          # Medien kamen mit Stand 2 dazu
+    assert event["cards"] == cards and event["rooms"]["flur"]["detail"] == expected
+    # Das iPhone startet mit denselben Werten und ist ab da unabhaengig
+    assert event["phone"] == ({"cards": cards} if level < 2 else {})
+
+
+async def test_phone_dashboard_is_separate(hass, hass_ws_client):
+    """Werte des iPhones liegen getrennt, und nur erlaubte Felder werden angenommen."""
+    await _setup(hass)
+    ws, data = await hass_ws_client(hass), hass.data[DOMAIN]
+
+    async def send(config):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": config})
+        return (await ws.receive_json())["success"]
+
+    assert await send({"start": "haus", "phone": {"start": "raeume", "house_order": ["og", "eg"]}, "players": {"media_player.tv": "aktiv"}})
+    assert data["config"]["start"] == "haus" and data["config"]["phone"]["start"] == "raeume"
+    for bad in ({"phone": {"title": "x"}}, {"phone": {"start": "garten"}}, {"phone": {"phone": {}}}, {"players": {"light.x": "an"}}):
+        assert not await send(bad)
 
 
 async def test_room_shapes(hass, hass_ws_client):
@@ -255,7 +273,7 @@ async def test_export_import_and_way_back(hass, hass_client, hass_ws_client, has
     replace = {"type": "home_panel/config/replace"}
     assert (await send(**replace, config={}, devices={}))["success"]                   # zuruecksetzen
     data = hass.data[DOMAIN]
-    assert data["config"] == {"level": 1} and data["devices"] == {}
+    assert data["config"] == {"level": LEVEL} and data["devices"] == {}
     parts = {k: file[k] for k in ("config", "level", "devices")}
     assert (await send(**replace, **parts))["success"]
     assert data["config"]["looks"] == {"flur": look} and data["devices"] == {"iphone-1": device}

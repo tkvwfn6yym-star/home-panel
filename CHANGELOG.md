@@ -1,5 +1,19 @@
 # Verlaufsprotokoll
 
+## 0.43.0 (01.01.2027)
+
+- Neu: Medien. Eigene Ansicht mit allen Lautsprechern, Karte im Raum, Statuskarte und Fenster mit Wiedergabe, Lautstärke, Quelle und gemeinsamem Abspielen. Mit Music Assistant auch Playlists, Radio, Alben, Künstler, Titel, Podcasts und Suche.
+- Neu: Ist ein Lautsprecher doppelt vorhanden (Sonos oder Apple TV und Music Assistant), erscheint er einmal und wird über Music Assistant gesteuert. Fällt Music Assistant aus, steuert das Panel ihn direkt.
+- Neu: Möbel „Lautsprecher“: Soundbar, Regallautsprecher, kleiner Lautsprecher, Bild mit Lautsprecher, Standlautsprecher, Subwoofer. Läuft Musik, zeigt das Bild eine Note, Antippen öffnet das Fenster.
+- Neu: Anwesenheit simulieren für den Urlaub, unter Einstellungen > Automationen. Vorgabe: Aus.
+- Geändert: Einstellungen neu gegliedert. „Dashboard Tablet und PC“ und „Dashboard iPhone“ sind getrennt, jeweils mit Start, Haus, Etage, Raum, Statuskarten sowie Kopf und Reiter. Das iPhone startet mit den bisherigen Werten. Hinweistexte überarbeitet.
+- Neu: Etagen der Ansicht „Haus“ ein- und ausblenden und sortieren, getrennt für Tablet und iPhone.
+- Neu: Einzelne Geräte je Raum mit einem Schalter ausblenden. Die Taste neben der Temperatur öffnet diese Liste. Der Musik-Schalter eines LED-Streifens ist ausgeblendet, er steckt im Fenster der Lampe.
+- Geändert: Seitenleiste breiter, Szenen und lange Namen brechen um statt bis an den Rand zu laufen.
+- Behoben: Die Datumsfelder der geplanten Abwesenheiten überlappten auf dem iPad.
+- Behoben: Nicht vorhandene Symbole wie `mdi:tv` werden durch das passende ersetzt.
+- Hinweis: Vor einer Rückkehr zu 0.42.0 einen Export machen, ältere Versionen kennen die neuen Felder nicht.
+
 ## 0.42.0 (31.12.2026)
 
 - Neu: Lampen mit Musikmodus (Aqara LED Strip T1 über Zigbee2MQTT) zeigen im Fenster den Abschnitt „Musikmodus“ mit Muster und Empfindlichkeit. Bei einer Lampengruppe gilt die Auswahl für alle Streifen.

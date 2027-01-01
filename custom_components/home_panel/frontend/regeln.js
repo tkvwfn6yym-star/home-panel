@@ -3,6 +3,7 @@
  * Gerechnet und geschaltet wird in Home Assistant (lights.py und plan.py), hier stehen nur
  * Einstellungen und Anzeige. Alles erscheint nur, wenn es passende Geraete gibt.
  *   Licht:  Seiten "licht", "licht/<Raum>", "licht/__zeiten"      Tasten "rl..."
+ *   Anwesenheit simulieren: Seite "urlaub"                      Tasten "ra..."
  *   Plan:   Seiten "putzplan", "putzplan/<Kennung>"               Tasten "rp..."
  * ========================================================================== */
 const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -122,6 +123,31 @@ export function makeRules(H, UI) {
     L.save(a, r, { on: false, motion: motions(a).filter((i) => area(a, i) === r), lights: lamps(a).filter((i) => area(a, i) === r && !used.includes(i)) });
   }
 
+  /* ---- Anwesenheit simulieren (away.py): eine Seite, Tasten "ra..." ---- */
+  const A = {
+    get: (a) => a._cfg.away || {}, ready: (a) => "on" in (a._cfg.away || {}),
+    save: (a, part) => a._save({ away: { ...A.get(a), ...part } }),
+    WHY: { off: "Ausgeschaltet", lights: "Es fehlt eine Lampe", ended: "Zeitraum ist vorbei", home: "Ruht, weil jemand zu Hause ist", day: "Wartet auf den Abend", run: "Läuft gerade" },
+  };
+  const awayStatus = (a) => (!A.ready(a) || !A.get(a).on ? "Aus" : a._cfg.away_state?.why === "ended" ? "Beendet" : "Ein");
+  function awayPage(a) {
+    if (!A.ready(a)) return null;
+    const x = A.get(a), s = a._cfg.away_state || {}, every = lamps(a), lit = (s.lit || []).map((i) => name(a, i));
+    const date = (d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
+    const here = new Set(every.map((i) => area(a, i))), rooms = a._m.visible.filter((r) => here.has(r.area_id)), gone = x.lights.filter((i) => !every.includes(i));
+    return ["Anwesenheit simulieren", "Im Urlaub gehen abends abwechselnd Lampen an und aus, als wäre jemand zu Hause.",
+      grp("", toggle("Simulation eingeschaltet", x.lights.length ? "" : "Wähle zuerst unten die Lampen aus", x.on, 'data-act="raon"') +
+        `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(A.WHY[s.why] || "", lit.length ? `An: ${lit.join(", ")}` : "")}</div>`, "Ausgeschaltet werden nur Lampen, die die Simulation selbst eingeschaltet hat. Schaltet jemand eine davon aus, macht sie 30 bis 60 Minuten Pause.") +
+      grp("Zeitraum", `<label class="sr">${text("Letzter Tag", x.until ? date(x.until) : "Ohne Datum läuft sie, bis du sie ausschaltest")}<input type="date" id="ra-until" data-act="raset" data-k="until" value="${esc(x.until)}"></label>` +
+        toggle("Nur wenn niemand zu Hause ist", "Kommt jemand heim, geht keine weitere Lampe an", x.home, 'data-act="rabool" data-k="home"'), x.home ? "Geprüft werden alle Personen aus Home Assistant." : "") +
+      grp("Abends", pick("Beginn", "", "ra-start", [["", "Bei Sonnenuntergang"], ["zeit", "Feste Uhrzeit"]], x.start ? "zeit" : "", 'data-act="rafrom"') +
+        (x.start ? `<label class="sr">${text("Beginnt um")}<input type="time" id="ra-from" data-act="raset" data-k="start" value="${esc(x.start)}"></label>` : "") +
+        `<label class="sr">${text("Endet um", "Auch nach Mitternacht möglich")}<input type="time" id="ra-end" data-act="raset" data-k="end" value="${esc(x.end)}"></label>`, "Beginn und Ende verschieben sich jeden Tag zufällig um bis zu 12 Minuten.") +
+      grp("Ablauf", number("a||count", "Lampen gleichzeitig", "Höchstens", x.count, 1, 1, 6, "") + number("a||min", "Kürzeste Brenndauer", "", x.min, 5, 5, 240, "min") + number("a||max", "Längste Brenndauer", "", Math.max(x.min, x.max), 5, x.min, 240, "min")) +
+      rooms.map((r) => grp(r.name, every.filter((i) => area(a, i) === r.area_id).map((i) => toggle(name(a, i), "", x.lights.includes(i), `data-act="ralamp" data-e="${esc(i)}"`)).join(""))).join("") +
+      (gone.length ? grp("Nicht mehr verfügbar", gone.map((i) => toggle(name(a, i), "", true, `data-act="ralamp" data-e="${esc(i)}"`)).join("")) : "")];
+  }
+
   /* ---- Reinigungsplan ---- */
   const P = {
     plan: (a, p) => ({ ...a._cfg.plan_defaults, ...a._cfg.clean_plans[p] }),
@@ -169,10 +195,11 @@ export function makeRules(H, UI) {
     const v = Math.round(Math.max(Number(d.lo), Math.min(Number(d.hi), value))), [kind, id, k, i] = d.id.split("|");
     if (!Number.isFinite(v)) return a._queue();
     if (kind === "t") return a._save({ light_times: { ...a._cfg.light_times, [k]: v } });
+    if (kind === "a") return A.save(a, k === "min" ? { min: v, max: Math.max(v, A.get(a).max) } : { [k]: v });   // Anwesenheit: laengste nie unter der kuerzesten
     const x = L.rule(a, id);
     L.save(a, id, i === undefined ? { [k]: v } : { devices: x.devices.map((y, n) => (n === Number(i) ? { ...y, on: v } : y)) });
   }
-  const read = (a, set) => { const [kind, id, k, i] = set.split("|"); return kind === "t" ? a._cfg.light_times[k] : i === undefined ? L.rule(a, id)[k] : L.rule(a, id).devices[i].on; };
+  const read = (a, set) => { const [kind, id, k, i] = set.split("|"); return kind === "t" ? a._cfg.light_times[k] : kind === "a" ? A.get(a)[k] : i === undefined ? L.rule(a, id)[k] : L.rule(a, id).devices[i].on; };
   function set(a, act, d, value) {       // Auswahl aus Tasten, Listen und Uhrzeiten
     if (act === "rlset") { L.save(a, d.id, { [d.k]: d.k === "after" ? Number(value) : value }); return true; }
     if (act === "rpset") { if (d.k === "time" && !value) a._queue(); else P.save(a, d.id, { [d.k]: d.k === "passes" ? Number(value) : value }); return true; }
@@ -191,6 +218,9 @@ export function makeRules(H, UI) {
           await a._save({ light_rules: off(a._cfg.light_rules, rl), clean_plans: off(a._cfg.clean_plans, rp) }); service(a, r, true); });
         return true;
       }
+      case "raon": if (!A.get(a).on && !A.get(a).lights.length) a._say("Wähle zuerst mindestens eine Lampe aus"); else A.save(a, { on: !A.get(a).on }); return true;
+      case "rabool": A.save(a, { [d.k]: !A.get(a)[d.k] }); return true;
+      case "ralamp": A.save(a, { lights: toggled(A.get(a).lights, d.e) }); return true;
       case "rlnew": lightNew(a, r); return true;
       case "rlon": if (L.rule(a, r).on) L.save(a, r, { on: false }); else takeOver(a, L.others(a, r), () => L.save(a, r, { on: true })); return true;
       case "rlbool": L.save(a, r, { [d.k]: !L.rule(a, r)[d.k] }); return true;
@@ -211,6 +241,8 @@ export function makeRules(H, UI) {
     if (set(a, act, d, value)) return true;
     if (act === "rnum") put(a, d, value === "" ? NaN : Number(value));
     else if (act === "rtime") { if (value) a._save({ light_times: { ...a._cfg.light_times, [d.id]: value } }); else a._queue(); }
+    else if (act === "rafrom") A.save(a, { start: value ? "18:00" : "" });
+    else if (act === "raset") { if (value || d.k === "until") A.save(a, { [d.k]: value }); else a._queue(); }
     else if (act === "rladd") { if (value) L.save(a, d.id, { [d.k]: [...L.rule(a, d.id)[d.k], value] }); }
     else if (act === "rlbadd") { if (value) L.save(a, d.id, { buttons: [...L.rule(a, d.id).buttons, ...value.split(",")] }); }
     else if (act === "rldev") { if (value) L.save(a, d.id, { devices: [...L.rule(a, d.id).devices, { e: value, on: 50 }] }); }
@@ -223,5 +255,5 @@ export function makeRules(H, UI) {
     if (root === "licht" && a._cfg.light_rules[id]) { const x = L.rule(a, id); return [...L.others(a, id), ...x.motion, ...x.doors, ...x.lights, ...x.devices.map((d) => d.e), x.lux_e]; }
     return root === "putzplan" && a._cfg.clean_plans[id] ? P.others(a, P.plan(a, id).vacuum) : [];
   }
-  return { lightCount, lightStatus, lightList, lightPage, planCount: (a) => P.bots(a).length, planStatus, planList, planPage, click, change, watch };
+  return { awayStatus, awayPage, lightCount, lightStatus, lightList, lightPage, planCount: (a) => P.bots(a).length, planStatus, planList, planPage, click, change, watch };
 }

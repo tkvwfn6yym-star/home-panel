@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from typing import Any
 
 from aiohttp import web
@@ -12,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, OWN_PART, PARTS, VERSION
+from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, OWN_PART, PARTS, PHONE_KEYS, VERSION
 
 ALL_PARTS = [*PARTS, OWN_PART]
 
@@ -23,12 +24,21 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.pop("clean_tiles", True) is False and "tile_show" not in saved:
         saved["tile_show"] = [k for k in DEFAULT_CONFIG["tile_show"] if k != "b_clean"]
     # Neu in 0.8.0: Kameras einmalig in eigene Listen aufnehmen
-    if saved.get("level", 0) < LEVEL:
+    if saved.get("level", 0) < 1:
         lists = [saved.get("detail_show"), saved.get("cards")]
         lists += [room.get("detail") for room in saved.get("rooms", {}).values()]
         for keys in lists:
             if keys is not None and "camera" not in keys:
                 keys.append("camera")
+    if saved.get("level", 0) < 2:
+        # Neu in 0.43.0: Medien einmalig in die eigene Auswahl aufnehmen
+        for key, new in (("cards", "media_player"), ("tile_show", "media")):
+            if key in saved and new not in saved[key]:
+                saved[key] = [*saved[key], new]
+        # Neu in 0.43.0: Das iPhone bekommt eigene Werte, anfangs dieselben wie bisher
+        own = {k: deepcopy(saved[k]) for k in PHONE_KEYS if k in saved}
+        if own and "phone" not in saved:
+            saved["phone"] = own
 
 
 def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:

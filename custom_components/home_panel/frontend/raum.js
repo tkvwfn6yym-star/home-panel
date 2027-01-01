@@ -311,6 +311,12 @@ export const ITEMS = {
   tvpanel: ["Lamellenwand mit Fernseher", 1, 4.4, "white", tvPanel],
   cordsofa: ["Kordsofa", 3.15, 6.6, "grey", cordSofa],
   cornershelf: ["Eckborde mit Modellen", 1, 1, "white", cornerShelf],
+  soundbar: ["Soundbar", .4, 3.8, "dark", [[0, 0, 0, .4, 3.8, .29, "*"], [.4, .1, .05, .01, 3.6, .19, "grey"]]],
+  speaker: ["Regallautsprecher", .5, .36, "white", [[0, 0, 0, .5, .36, 1.03, "*"], [.5, .03, .05, .01, .3, .84, "soft"]]],
+  ballspk: ["Kleiner Lautsprecher", .34, .34, "white", [[.04, .04, 0, .26, .26, .05, "soft"], [0, 0, .05, .34, .34, .2, "*"], [.04, .04, .25, .26, .26, .04, "dark"]]],
+  framespk: ["Bild mit Lautsprecher", .2, 1.36, "white", [[0, 0, 2.3, .2, 1.36, 1.9, "*"], [.2, .1, 2.4, .01, 1.16, 1.7, "soft"], [.21, .3, 2.7, .01, .76, .76, "blue"], [.21, .5, 3.2, .01, .5, .7, "rust"]]],
+  floorspk: ["Standlautsprecher", .9, .8, "dark", [[0, 0, 0, .9, .8, .1, "dark"], [.06, .06, .1, .78, .68, 3.2, "*"], [.84, .14, .3, .01, .52, 2.8, "grey"]]],
+  subwoofer: ["Subwoofer", .52, 1.3, "dark", [[0, 0, 0, .52, 1.3, 1.3, "*"], [.52, .3, .3, .01, .7, .7, "grey"]]],
   towerfan: ["Turmventilator", .9, .9, "white", towerFan],
   loft: ["Hochbett mit Regal", 6.2, 3.12, "blue", loftBed],
   dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.15, 2, 1.4, 1.7, .05, .28, "dark"]]],
@@ -374,6 +380,11 @@ export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
 /* Moebel mit eingebauter Lampe (it.e). Bei der Pergola steht in it.v der Antrieb der Lamellen: 0 % = zu, 100 % = offen */
 export const LAMPED = [...AMBI, "pergola", "cabinbed", "tvpanel"];
 const LEDS = ["cabinbed", "tvpanel"], SCREENS = [...TVS, "tvpanel"];      // Moebel mit senkrechten LED-Streifen; alles mit Bildschirm
+/* Lautsprecher: it.v = Mediengeraet. Laeuft dort etwas, steht ein Notenzeichen darueber; Antippen oeffnet die Steuerung */
+export const SPEAKERS = ["soundbar", "speaker", "ballspk", "framespk", "floorspk", "subwoofer"];
+// Passendes Moebel zu einem echten Geraet, nach Modell und Name
+const SPK = [[/\b(arc|beam|ray|playbar|playbase)\b|soundbar/, "soundbar"], [/frame|bild/, "framespk"], [/\bsub\b|subwoofer/, "subwoofer"], [/homepod|nest|echo|\bdot\b|roam|mini/, "ballspk"], [/stand|floor|tower/, "floorspk"]];
+export const guessSpeaker = (name) => (SPK.find(([re]) => re.test(String(name).toLowerCase())) || [0, "speaker"])[1];
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas"];
 export const CEILING = ["pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "cfan"];                      // haengen von der Decke
@@ -384,8 +395,8 @@ export const GLOWS = { warm: ["Warmweiß", [255, 180, 90]], neutral: ["Neutralwe
 const GUESS = [[/ambi/, "tva"], [/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|led|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk-lamp/, "dlamp"], [/steh|floor-lamp/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|chandelier/, "pend"],
   [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
 export const guessLight = (name, icon) => (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, "lamp"])[1];
-export const HUNG = ["wlamp", "fairy", "strip", "curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids"];                      // haengen an der Wand
-export const ONTOP = ["tlamp", "dlamp", "candle", "pend", "pendbar"];                     // stehen auf Moebeln oder haengen darueber
+export const HUNG = ["wlamp", "fairy", "strip", "curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids", "framespk"];                      // haengen an der Wand
+export const ONTOP = ["tlamp", "dlamp", "candle", "pend", "pendbar", "soundbar", "speaker", "ballspk"];                     // stehen auf Moebeln oder haengen darueber
 const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
   "Wände und Treppen": ["part", "half", "pillar", "stairs"],
@@ -396,6 +407,7 @@ export const ITEM_GROUPS = {
   Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "bath2n", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer"],
   "Flur und Lager": ["coat", "shoes", "wpanel", "mirrorcase", "stickvac", "heavy", "crate", "fuse", "mat", "leaf"],
   Licht: LIGHTS,
+  Lautsprecher: SPEAKERS,
   Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "towerfan", "cfan"],
   Draußen: ["gtable", "glasstable", "gchair", "highchair", "grill", "gasgrill", "raisedbed", "slatfence", "zipscreen", "battery", "lantern", "pergola", "tree", "bike", "car", "panel"],
 };
@@ -593,7 +605,7 @@ function boards(P, r, low) {
   return fill + `<path d="${seams}" class="plank"/>`;
 }
 /* Moebel aus vielen Teilen brauchen die genaue Reihenfolge beim Zeichnen. Sie zu bestimmen dauert laenger, daher wird sie gemerkt */
-const SOLID = ["cabinbed", "cubesteps", "tvpanel", "cordsofa", "cornershelf", "towerfan", "books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
+const SOLID = [...SPEAKERS, "cabinbed", "cubesteps", "tvpanel", "cordsofa", "cornershelf", "towerfan", "books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen"], BOXES = new Map();
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const key = SOLID.includes(it.t) && JSON.stringify([it, cap, low]); if (key && BOXES.has(key)) return BOXES.get(key);
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = COLORS[it.c] ? it.c : std, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
@@ -903,6 +915,12 @@ function roomParts(l, info, o) {
     const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, SCREENS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
     // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
     if (o.tap && (LIGHTS.includes(c.t) || LAMPED.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
+    // Lautsprecher: Notenzeichen, solange dort etwas laeuft
+    if (SPEAKERS.includes(c.t) && c.v && !o.edit) {
+      const on = info.soundOn?.(c.v), top = P(c.x + iw / 2, c.y + id / 2, (c.z || 0) + Math.max(...itemBoxes({ ...c, z: 0 }, H, low).map((b) => b.z + b.h)) + .5), o0 = P(0, 0, 0), o1 = P(1, 0, 0), k = Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) * (low ? .09 : .06);      // Groesse nach dem Massstab des Bildes
+      const n2 = on ? `<g class="note" transform="translate(${top[0].toFixed(2)} ${top[1].toFixed(2)}) scale(${k})"><path d="M21,3V15.5A3.5,3.5 0 0,1 17.5,19A3.5,3.5 0 0,1 14,15.5A3.5,3.5 0 0,1 17.5,12C18.04,12 18.55,12.12 19,12.34V6.47L9,8.6V17.5A3.5,3.5 0 0,1 5.5,21A3.5,3.5 0 0,1 2,17.5A3.5,3.5 0 0,1 5.5,14C6.04,14 6.55,14.12 7,14.34V6L21,3Z" transform="translate(-12 -24)"/></g>` : "";
+      return o.tap && info.soundName?.(c.v) ? `<g class="hr tapl" data-act="mopen" data-e="${c.v.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.soundName(c.v)} bedienen">${g}${n2}</g>` : g + n2;
+    }
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
   };
   placed.forEach((c, n) => {

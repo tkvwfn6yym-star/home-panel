@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, merge, share_home, snapshot, upgrade
-from .const import BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
+from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -198,6 +198,18 @@ _PLAN = {                                      # Reinigungsplan, siehe PLAN_DEFA
     vol.Optional("away"): _ENTITIES,
 }
 
+_AWAY = {                                               # Anwesenheit simulieren (away.py)
+    vol.Optional("on"): bool,
+    vol.Optional("lights"): vol.All([vol.Match(r"^light\.[a-z0-9_]+$")], vol.Length(max=40)),
+    vol.Optional("start"): _CLOCK,
+    vol.Optional("end"): _TIME,
+    vol.Optional("count"): vol.All(int, vol.Range(min=1, max=6)),
+    vol.Optional("min"): vol.All(int, vol.Range(min=5, max=240)),
+    vol.Optional("max"): vol.All(int, vol.Range(min=5, max=240)),
+    vol.Optional("home"): bool,
+    vol.Optional("until"): vol.Any("", _DAY),
+}
+
 _SMOKE = {                                              # Rauchmelder (smoke.py)
     vol.Optional("phones"): vol.All([vol.Match(r"^mobile_app_[a-z0-9_]+$")], vol.Length(max=20)),
     vol.Optional("sirens"): bool,
@@ -257,7 +269,7 @@ _BATTERY = vol.All(                                     # Akku nach Prognose (ba
 )
 
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
-CONFIG_SCHEMA = vol.Schema(
+_FIELDS = vol.Schema(
     {
         vol.Optional("title"): vol.All(str, vol.Length(max=60)),
         vol.Optional("theme"): vol.In(["auto", "hell", "dunkel"]),
@@ -269,6 +281,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("hidden_areas"): _IDS,
         vol.Optional("hidden_kinds"): _KEYS,
         vol.Optional("hidden_entities"): _IDS,
+        vol.Optional("shown_entities"): _IDS,
         vol.Optional("locked_entities"): _IDS,
         vol.Optional("calendars"): _IDS,
         vol.Optional("todo_lists"): _IDS,
@@ -329,10 +342,14 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("shades"): {vol.Match(r"^cover\.[a-z0-9_]+$"): _SHADE},
         vol.Optional("light_rules"): {vol.All(str, vol.Length(max=255)): _LIGHT},
         vol.Optional("light_times"): _LIGHT_TIMES,
+        vol.Optional("away"): _AWAY,
         vol.Optional("clean_plans"): {_NAME: _PLAN},
         vol.Optional("machines"): bool,
         vol.Optional("badges"): bool,
         vol.Optional("side_picture"): bool,
+        vol.Optional("media"): bool,
+        vol.Optional("players"): {vol.Match(r"^media_player\.[a-z0-9_]+$"): vol.In(["an", "aktiv", "aus"])},
+        vol.Optional("house_order"): _IDS,
         vol.Optional("energy"): bool,
         vol.Optional("head_solar"): bool,
         vol.Optional("head_grid"): bool,
@@ -352,6 +369,15 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional("clean_scripts"): {str: str},
     }
 )
+
+def _phone(values: dict[str, Any]) -> dict[str, Any]:
+    """Werte des iPhone-Dashboards: dieselben Regeln, aber nur die Felder aus PHONE_KEYS."""
+    if wrong := set(values) - PHONE_KEYS:
+        raise vol.Invalid(f"Gilt nicht eigens fuer das iPhone: {', '.join(sorted(wrong))}")
+    return values
+
+
+CONFIG_SCHEMA = _FIELDS.extend({vol.Optional("phone"): vol.All(_FIELDS, _phone)})
 
 _DEVICE = vol.Match(r"^[a-z0-9-]{4,40}$")            # Kennung, die das Geraet selbst erzeugt
 
@@ -420,6 +446,8 @@ def ws_subscribe(
         config["light_state"] = hass.data[DOMAIN]["lights"].describe()    # nur Anzeige
         config["plan_defaults"] = PLAN_DEFAULTS
         config["plan_state"] = hass.data[DOMAIN]["plans"].describe()      # nur Anzeige
+        config["away"] = {**AWAY_DEFAULTS, **config["away"]}
+        config["away_state"] = hass.data[DOMAIN]["away"].describe()       # nur Anzeige
         config["smoke"] = {**SMOKE_DEFAULTS, **config["smoke"]}
         config["smoke_state"] = hass.data[DOMAIN]["smoke"].describe()      # nur Anzeige
         config["battery"] = {**BATTERY_DEFAULTS, **config["battery"]}

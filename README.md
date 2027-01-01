@@ -31,7 +31,7 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 ## Räume einrichten und Grundriss
 - Einstellungen > Grundriss und Einrichtung > Räume: Form, Größe, Boden und Wände wählen, Möbel, Fenster, Türen und Wände ziehen.
 - Einstellungen > Grundriss und Einrichtung > Grundriss: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
-- Einstellungen > Anzeige > Startbildschirm: Haus oder Etage.
+- Einstellungen > Dashboard > Start: Haus oder Etage. Unter „Haus“ stehen die Etagen und ihre Reihenfolge.
 
 Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
 
@@ -63,7 +63,7 @@ Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öf
 | Außentür | alle übrigen Türen, z. B. Balkontür | ja |
 | Zimmertür | Name enthält „Zimmertür“ oder „Innentür“ | nein, einschaltbar |
 
-Ändern unter Einstellungen > Räume und Geräte > Fenster und Türen.
+Ändern unter Einstellungen > Räume und Geräte > Kontakte.
 
 ## Was außerhalb des Panels geändert wird
 Zwei Einstellungen speichert Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:
@@ -111,7 +111,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Startseite von Home Assistant
 
-- Einstellungen > Anzeige > Startbildschirm > „Home-Panel als Startseite für alle“, nur für Administratoren.
+- Einstellungen > Allgemein > Titel und Wetter > „Home-Panel als Startseite für alle“, nur für Administratoren.
 - Gesetzt wird die Startseite des Systems (`default_panel` in `frontend.system_data`). Eine eigene Startseite im Benutzerprofil hätte Vorrang und wird deshalb entfernt.
 - Der Stand davor liegt in `.storage/home_panel.start` und kommt beim Ausschalten oder beim Löschen der Integration zurück. Wer danach selbst eine andere Startseite wählt, behält sie.
 - Eine feste Adresse in Fully Kiosk oder einem Lesezeichen ändert sich dadurch nicht.
@@ -147,6 +147,23 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Eigene Automationen, die ein Skript statt des Roboters aufrufen, erkennt das Panel nicht immer.
 - Der Stand liegt in `.storage/home_panel.plans`.
 
+## Automationen: Anwesenheit simulieren
+- Einstellungen > Automationen > Anwesenheit simulieren. Lampen wählen, einschalten, bei Bedarf den letzten Tag angeben. Vorgabe: Aus.
+- Abends brennen abwechselnd höchstens so viele Lampen wie eingestellt, jede für eine zufällige Dauer. Beginn bei Sonnenuntergang oder zu einer Uhrzeit, Beginn und Ende verschieben sich täglich um bis zu 12 Minuten.
+- Mit „Nur wenn niemand zu Hause ist“ ruht sie, sobald eine Person `home` ist. Ein unbekannter Ort zählt als abwesend. Eine brennende Lampe läuft bis zum Ende ihrer Zeit.
+- Ausgeschaltet wird nur, was die Simulation eingeschaltet hat, auch nach einem Neustart. Ist eine Lampe dann nicht erreichbar, wird sie später ausgeschaltet.
+- Der Stand liegt in `.storage/home_panel.away`.
+
+## Medien
+- Lautsprecher kommen aus Home Assistant (`media_player`). Ist Music Assistant eingerichtet, laufen Wiedergabe, Suche und Auswahl darüber.
+- Doppelte Einträge erkennt das Panel an der Kennung oder Netzwerkadresse des Geräts.
+- Einstellungen > Räume und Geräte > Medien: je Gerät immer, nur bei Wiedergabe oder nie zeigen. Ohne Angabe erscheinen Lautsprecher immer, Fernseher, Konsolen und Rechner nur bei Wiedergabe.
+- Einstellungen > Grundriss und Einrichtung > Räume > Raum > „Lautsprecher“ stellt das passende Möbel in den Raum.
+
+## Dashboards
+- Tablet und PC sowie iPhone haben getrennte Werte (`PHONE_KEYS` in `const.py`, gespeichert unter `phone`). Was dort fehlt, gilt wie am Tablet. Eigene Werte je Gerät stehen darüber.
+- Räume, Grundriss, Farben, Automationen und Energie gelten für alle.
+
 ## Energie
 - Quellen sind die Einstellungen des Energie-Dashboards von Home Assistant und dessen Langzeitstatistik. Ist dort nichts eingerichtet, erscheint die Ansicht nicht.
 - Aufteilung wie im Energie-Dashboard: Solarstrom lädt zuerst den Akku, dann geht er ins Netz, der Rest wird im Haus verbraucht.
@@ -176,7 +193,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Ausschalten der Regel oder Löschen der Integration stellt den Modus wieder auf Eigenverbrauch.
 
 ## Wandpanel
-- Einstellungen > Wandpanel, Vorgabe: Aus. Beim Einschalten werden Tablet und Melder übernommen, wenn sie eindeutig sind (Melder mit „Terminal“, „Tablet“, „Dashboard“ oder „Wandpanel“ im Namen).
+- Einstellungen > Dashboard Tablet und PC > Wandpanel, Vorgabe: Aus. Beim Einschalten werden Tablet und Melder übernommen, wenn sie eindeutig sind (Melder mit „Terminal“, „Tablet“, „Dashboard“ oder „Wandpanel“ im Namen).
 - Den Bildschirm schaltet Home Assistant (`tablet.py`) über die Integration Fully Kiosk Browser, Schalter „Bildschirm“. Den Bildschirmschoner beendet das Panel auf dem Tablet (`tablet.js`).
 - Das Tablet wird am Modell im Browsernamen erkannt. Klappt das nicht: am Tablet „Dieses Gerät ist das Wandpanel“ antippen.
 - Ausgeschaltet wird nur ohne Bewegung und ohne Berührung. Ist kein Melder erreichbar oder wird die Funktion ausgeschaltet, geht der Bildschirm wieder an. Von Hand ausgeschaltet bleibt er aus bis zur nächsten Bewegung.
@@ -191,7 +208,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Geschaltet wird nichts.
 
 ## Haus mit Balkon und Dach
-- Einstellungen > Grundriss und Einrichtung > Im Haus: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
+- Einstellungen > Grundriss und Einrichtung > Ebenen: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
 
 ## Bildschirmschoner, Termine und Listen
@@ -225,6 +242,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `startpage.py` | Home-Panel als Startseite von Home Assistant |
 | `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |
+| `away.py` | Anwesenheit im Urlaub simulieren |
+| `frontend/medien.js` | Medien: Karten, Fenster, Music Assistant |
 | `plan.py` | Geplante Reinigungen starten |
 | `frontend/energie.js` | Ansicht Energie |
 | `frontend/geraete.js` | Eigene Einstellungen je Gerät |

@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .away import AwayManager
 from .backup import ExportView, share_home, upgrade
 from .battery import BatteryManager
 from .cleaning import CleaningManager
@@ -63,6 +64,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "shades": ShadeManager(hass),
         "lights": LightManager(hass),
         "plans": PlanManager(hass),
+        "away": AwayManager(hass),
         "timers": TimerManager(hass),
         "battery": BatteryManager(hass),
         "smoke": SmokeManager(hass),
@@ -87,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.data[DOMAIN]["shades"].async_setup(entry)
     await hass.data[DOMAIN]["lights"].async_setup(entry)
     await hass.data[DOMAIN]["plans"].async_setup(entry)
+    await hass.data[DOMAIN]["away"].async_setup(entry)
     await hass.data[DOMAIN]["timers"].async_setup(entry)
     await hass.data[DOMAIN]["battery"].async_setup(entry)
     await hass.data[DOMAIN]["surplus"].async_setup(entry)
@@ -123,6 +126,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[DOMAIN]["shades"].async_remove()
     await hass.data[DOMAIN]["lights"].async_remove()
     await hass.data[DOMAIN]["plans"].async_remove()
+    await hass.data[DOMAIN]["away"].async_remove()
     await hass.data[DOMAIN]["timers"].async_remove()
     await hass.data[DOMAIN]["battery"].async_remove()
     await hass.data[DOMAIN]["surplus"].async_remove()

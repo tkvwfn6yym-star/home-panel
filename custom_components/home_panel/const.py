@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.42.0"
+VERSION = "0.43.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -26,7 +26,14 @@ SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 
 # Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
 # ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
-LEVEL = 1                             # 1 = Kamera
+LEVEL = 2                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone
+
+# Das iPhone-Dashboard hat hierfuer eigene Werte (Einstellung "phone"). Was dort fehlt, steht auf
+# der Vorgabe und nicht auf dem Wert von Tablet und PC. So aendert sich das eine nie mit dem anderen.
+PHONE_KEYS = frozenset({
+    "start", "start_floor", "floor_view", "tile_show", "detail_show", "cards", "machines", "badges",
+    "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "presence", "house_order",
+})
 
 # Diese Felder darf ein Geraet (Tablet, iPhone, PC) mit eigenen Werten ueberschreiben. Die
 # Gruppen dazu stehen in frontend/geraete.js. Grundriss, Raumbilder, Reinigung,
@@ -35,8 +42,8 @@ LEVEL = 1                             # 1 = Kamera
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
-    "area_order", "hidden_areas", "hidden_entities",
+    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
+    "house_order", "area_order", "hidden_areas", "hidden_entities", "shown_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
     "calendars", "todo_lists", "cam_refresh", "cam_battery",
@@ -46,19 +53,19 @@ DEVICE_KEYS = frozenset({
 # DEFAULT_CONFIG gehoert zu genau einem Teil (ein Test prueft das). Die Namen dazu stehen in
 # frontend/sicherung.js. Dazu kommt "geraete_eigen": die eigenen Werte einzelner Geraete.
 PARTS = {
-    "raeume": ["looks", "plan", "house_rooms", "house_floors", "signs", "sign_text", "presence", "floor_all",
+    "raeume": ["looks", "plan", "house_rooms", "house_floors", "signs", "floor_all",
                "wall_color", "op_std", "wall_room", "wall_house", "wall_fit"],
     "anzeige": ["title", "theme", "accent", "tone", "weather", "idle_minutes", "start", "start_floor",
                 "saver_minutes", "saver_color", "saver_show"],
-    "geraete": ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "locked_entities", "quiet_entities",
+    "geraete": ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "shown_entities", "locked_entities", "quiet_entities",
                 "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
-                "cam_refresh", "cam_battery"],
+                "cam_refresh", "cam_battery", "players"],
     "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges",
-                   "side_picture", "calendars", "todo_lists"],
+                   "side_picture", "media", "sign_text", "presence", "house_order", "phone", "calendars", "todo_lists"],
     "energie": ["energy", "energy_price", "head_solar", "head_grid", "head_batt", "battery", "surplus"],
     "rauch": ["smoke"],
     "beschattung": ["shades"],
-    "licht": ["light_rules", "light_times"],
+    "licht": ["light_rules", "light_times", "away"],
     "reinigung": ["clean_plans", "clean_motion", "clean_motion_min", "clean_motion_before", "quick_fan",
                   "quick_passes", "clean_scripts"],
     "wandpanel": ["tablet"],
@@ -77,6 +84,7 @@ DEFAULT_CONFIG = {
     "area_order": [],                 # Reihenfolge der Raeume (area_id)
     "hidden_areas": [],               # ausgeblendete Raeume (area_id)
     "hidden_kinds": [],               # ausgeblendete Geraetearten, z. B. "scene"
+    "shown_entities": [],             # Geraete, die das Panel sonst von allein ausblendet (entity_id)
     "hidden_entities": [],            # ausgeblendete Geraete (entity_id)
     "locked_entities": [],            # nur Anzeige, nicht schaltbar (entity_id)
     "calendars": [],                  # Kalender fuer Termine (calendar.*)
@@ -87,11 +95,11 @@ DEFAULT_CONFIG = {
     # Was auf Kacheln, in der Raumansicht und als Statuskarte erscheint. Bei detail_show
     # und cards zaehlt auch die Reihenfolge. Die Namen stehen in frontend/settings.js.
     "tile_show": ["picture", "temp", "motion", "lights", "covers", "openings", "climate",
-                  "sensors", "b_light", "b_clean"],
+                  "media", "sensors", "b_light", "b_clean"],
     "detail_show": ["picture", "camera", "light", "clean", "cover", "climate", "motion",
                     "binary_sensor", "sensor", "scene", "media_player", "lock", "vacuum",
                     "switch"],
-    "cards": ["light", "cover", "climate", "motion", "binary_sensor", "camera",
+    "cards": ["light", "cover", "climate", "motion", "binary_sensor", "media_player", "camera",
               "vacuum", "events",
               "todo"],
     "rooms": {},                      # eigene Auswahl je Raum: {area_id: {"tile": [...]}}
@@ -121,9 +129,14 @@ DEFAULT_CONFIG = {
     "shades": {},                     # Automationen: Regel je Rollladen, siehe SHADE_DEFAULTS
     "light_rules": {},                # Automationen: Licht bei Bewegung je Raum, siehe LIGHT_DEFAULTS
     "light_times": {},                # Helligkeit und Lichtfarbe je Tageszeit, siehe LIGHT_TIMES
+    "away": {},                       # Automationen: Anwesenheit im Urlaub simulieren, siehe AWAY_DEFAULTS
     "clean_plans": {},                # Automationen: Reinigungsplaene, siehe PLAN_DEFAULTS
     "machines": True,                 # Haushaltsgeraete mit Restzeit anzeigen
     "badges": True,                   # Restzeit als Schild im Raumbild
+    "media": True,                    # Ansicht "Medien" neben den Etagen
+    "players": {},                    # Lautsprecher und Fernseher: {entity_id: "an" | "aktiv" | "aus"}, sonst automatisch
+    "phone": {},                      # eigene Werte des iPhone-Dashboards, siehe PHONE_KEYS
+    "house_order": [],                # Etagen in der Haus-Ansicht, von oben nach unten, "__dach" = Dach, leer = alle
     "energy": True,                   # Ansicht "Energie" (Quellen aus dem Energie-Dashboard)
     "energy_price": 0,                # eigener Fixpreis in Euro je kWh, 0 = aus dem Energie-Dashboard
     "smoke": {},                      # Rauchmelder, siehe SMOKE_DEFAULTS
@@ -199,6 +212,19 @@ LIGHT_TIMES = {
     "day": "07:00", "day_bri": 90, "day_ct": 5500,
     "eve": "19:00", "eve_bri": 60, "eve_ct": 4000,
     "night": "23:00", "night_bri": 30, "night_ct": 2000,
+}
+
+# Vorgaben der Anwesenheits-Simulation (away.py). Gespeichert werden nur Abweichungen.
+AWAY_DEFAULTS = {
+    "on": False,                      # eingeschaltet
+    "lights": [],                     # Lampen, die abwechselnd brennen
+    "start": "",                      # Beginn, leer = Sonnenuntergang
+    "end": "23:00",                   # Ende, auch nach Mitternacht
+    "count": 2,                       # so viele Lampen brennen hoechstens gleichzeitig
+    "min": 20,                        # kuerzeste Brenndauer (Minuten)
+    "max": 75,                        # laengste Brenndauer
+    "home": True,                     # ruht, solange jemand zu Hause ist
+    "until": "",                      # letzter Tag (JJJJ-MM-TT), leer = unbegrenzt
 }
 
 # Vorgaben fuer Rauchmelder (smoke.py). Der Alarm im Panel kommt immer.

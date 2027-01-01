@@ -184,7 +184,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     // Speicher: Ladestand gross oben wie die Autarkie. Er gilt jetzt, bei vergangenen Zeitraeumen stehen deshalb nur Entladen und Geladen
     const soc = d.live ? now(a).soc : null, rows = [["Entladen", kwh(s.dis)], ["Geladen", kwh(s.chg)]];
     const store = soc != null ? box("Speicher", `${num(soc, 0)} %`, rows.map((r) => r.join(" "))) : `<div class="et" data-key="et-Speicher"><h3>Speicher</h3><dl>${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
-    const wide = ((a._w || 1280) - 414) / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
+    const wide = a._mainW / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
     return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
       ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [`Ø ${money(a, s.cost / s.imp)} je kWh`, `gerade ${money(a, price)} je kWh`] : price != null ? `${money(a, price)} je kWh` : "") : ""}
       ${src.sol.length ? box("Solarstrom", kwh(s.sol), [d.fc != null ? `Prognose ${kwh(d.fc)}` : "", fix > 0 ? `${money(a, saving(p, fix))} gespart` : d.fc != null ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}

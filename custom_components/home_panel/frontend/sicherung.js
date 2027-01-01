@@ -8,9 +8,9 @@ export const OWN = "geraete_eigen";
 // Teil: Symbol, Name, Erklaerung. Reihenfolge = Reihenfolge auf der Seite
 export const PART_INFO = {
   raeume: ["mdi:sofa-outline", "Grundriss und Einrichtung", "Räume, Möbel, Wände, Böden, Fenster und Türen"],
-  geraete: ["mdi:floor-plan", "Räume und Geräte", "Reihenfolge, Ausgeblendetes, Kontakte, Kameras, Personen"],
-  uebersicht: ["mdi:view-dashboard-outline", "Übersicht", "Kacheln, Raumansicht, Statuskarten, Kalender, Listen"],
-  anzeige: ["mdi:palette-outline", "Anzeige", "Titel, Farben, Startbildschirm, Bildschirmschoner"],
+  geraete: ["mdi:floor-plan", "Räume und Geräte", "Reihenfolge, Ausgeblendetes, Medien, Kontakte, Kameras, Personen"],
+  uebersicht: ["mdi:view-dashboard-outline", "Dashboards", "Haus, Etage, Raum und Statuskarten für Tablet und iPhone, Kalender, Listen"],
+  anzeige: ["mdi:palette-outline", "Anzeige", "Titel, Farben, Startansicht, Bildschirmschoner"],
   beschattung: ["mdi:window-shutter-auto", "Beschattung", "Regeln für Rollläden"],
   licht: ["mdi:lightbulb-auto-outline", "Licht", "Regeln für Licht bei Bewegung"],
   reinigung: ["mdi:robot-vacuum", "Reinigung", "Reinigungspläne und Raumreinigung"],
@@ -31,7 +31,7 @@ export function makeBackup(H, UI, dev) {
     const L = Object.values(c.looks || {}), on = (o) => Object.values(o || {}).filter((r) => r?.on).length;
     const rules = (o) => (len(o) ? `${n(len(o), "Regel", "Regeln")}, ${on(o)} eingeschaltet` : "Keine Regeln");
     return { raeume: () => (L.length ? `${n(L.length, "eingerichteter Raum", "eingerichtete Räume")}, ${n(L.reduce((k, l) => k + (l.items?.length || 0), 0), "Möbelstück", "Möbelstücke")}` : "Noch kein Raum eingerichtet"),
-      beschattung: () => rules(c.shades), licht: () => rules(c.light_rules), reinigung: () => (len(c.clean_plans) ? `${n(len(c.clean_plans), "Plan", "Pläne")}, ${on(c.clean_plans)} eingeschaltet` : "Keine Pläne"),
+      beschattung: () => rules(c.shades), licht: () => `${rules(c.light_rules)}${c.away?.on ? ", Anwesenheit eingeschaltet" : ""}`, reinigung: () => (len(c.clean_plans) ? `${n(len(c.clean_plans), "Plan", "Pläne")}, ${on(c.clean_plans)} eingeschaltet` : "Keine Pläne"),
       wandpanel: () => (c.tablet?.on ? "Eingeschaltet" : "Aus"), [OWN]: () => (len(devices) ? n(len(devices), "Gerät", "Geräte") : "Kein Gerät") }[p]?.() || PART_INFO[p][2];
   }
   const rows = (list, chosen, act, sub) => list.map((p) => `<div class="sr" data-key="${act}-${p}"><span class="ic">${ico(PART_INFO[p][0])}</span>${text(PART_INFO[p][1], sub(p))}<button class="sw${chosen.includes(p) ? " on" : ""}" role="switch" aria-checked="${chosen.includes(p)}" aria-label="${esc(PART_INFO[p][1])}" data-act="${act}" data-id="${p}"><i></i></button></div>`).join("");

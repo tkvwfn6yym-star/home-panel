@@ -65,6 +65,10 @@ export function makeEditor(H, UI) {
             swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) : "") +
           drop("Bild an, wenn läuft", "Bei einem Leistungssensor ab 30 W", "tv-" + id, [["", amb ? "Mit dem Ambilight" : "Nie"], ...src.map((i) => [i, tag(a._areaOf(i), i)])], it.v || "", put("v")) + extra;      // das Wichtigste zuerst, darunter Farbe und Masse
       }
+      if (R.SPEAKERS.includes(it.t)) {      // welches Geraet hier steht
+        const S = a._hass.states, sp = [...r.of("media_player"), ...a._m.rooms.filter((q) => q !== r).flatMap((q) => q.of("media_player")).filter((i) => !r.all.includes(i))];
+        extra = select("Lautsprecher", "Antippen im geöffneten Raum öffnet die Steuerung. Ein Notenzeichen zeigt, dass etwas läuft.", "sp-" + id, [["", "Keiner"], ...sp.map((i) => [i, r.all.includes(i) ? H.label(a._hass, i, r) : `${a._roomOf(i)?.name || "Ohne Raum"}: ${S[i].attributes.friendly_name || i}`])], it.v || "", `data-act="stair" data-id="${e}" data-k="v"`) + extra;
+      }
       if (["cabinbed", "tvpanel"].includes(it.t)) {      // LED-Streifen im Moebel, bei der Lamellenwand auch der Fernseher
         const S = a._hass.states, tv = Object.keys(S).filter((i) => (i.startsWith("media_player.") || (i.startsWith("sensor.") && S[i].attributes.device_class === "power")) && a._areaOf(i) === r.area_id);
         extra = select("LED-Streifen", "Antippen im geöffneten Raum schaltet ihn", "ll-" + id, [["", "Ohne"], ...r.of("light").map((i) => [i, H.label(a._hass, i, r)])], it.e || "", `data-act="ilight" data-id="${e}"`) +
@@ -127,6 +131,9 @@ export function makeEditor(H, UI) {
       grp("Leuchten", (lit.length ? pick("Bearbeiten", "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
         (free.length ? `<div class="sr col">${text("Lampen aus diesem Raum", "Einfügen und an die richtige Stelle ziehen. Sie leuchten im Bild mit der echten Lampe.")}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
         `${lit.length || free.length ? "" : "In diesem Raum gibt es in Home Assistant keine Lampe. "}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet Antippen einer Leuchte die zugeordnete Lampe.`) +
+      (() => { const box = l.items.map((n, i) => [i, n]).filter(([, n]) => R.SPEAKERS.includes(n.t)), open = r.of("media_player").filter((i) => !l.items.some((n) => n.v === i) && H.media().mode(a, i) === "an"), model = (i) => { const d = a._hass.devices?.[a._hass.entities[i]?.device_id]; return `${d?.model || ""} ${a._hass.states[i].attributes.friendly_name || ""}`; };
+        return !box.length && !open.length ? "" : grp("Lautsprecher", (box.length ? pick("Bearbeiten", "", "ls-" + id, box.map(([i, n]) => [i, a._hass.states[n.v] ? H.label(a._hass, n.v, r) : R.ITEMS[n.t][0]]), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
+          (open.length ? `<div class="sr col">${text("Lautsprecher aus diesem Raum", "Einfügen und an die richtige Stelle ziehen. Die Form richtet sich nach dem Modell.")}<div class="cats in wrap2">${open.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessSpeaker(model(i))}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))} (${esc(R.ITEMS[R.guessSpeaker(model(i))][0])})</button>`).join("")}</div></div>` : ""), "Andere Formen findest du bei den Möbeln unter „Lautsprecher“."); })() +
       grp("Möbel und Wände im Raum", `<div class="cats">${Object.keys(R.ITEM_GROUPS).map((k) => `<button class="opt${k === cat ? " on" : ""}" aria-pressed="${k === cat}" data-act="ecat" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
@@ -187,11 +194,16 @@ export function makeEditor(H, UI) {
   const level = (a, fid) => { if (fid === ROOF) return { floor_id: ROOF, name: "Dach", roof: true, rooms: floorRooms(a, ROOF) };
     const f = a._m.allFloors.find((x) => x.floor_id === fid); return f && { ...f, rooms: floorRooms(a, fid) }; };
   // Alle Ebenen der Hausansicht, oben zuerst
-  const houseLevels = (a) => { const F = houseFloors(a).map((f) => level(a, f.floor_id)).filter((f) => f.rooms.length).sort((x, y) => (y.level ?? 0) - (x.level ?? 0)), top = level(a, ROOF);
+  /* Haus-Ansicht: welche Etagen erscheinen und in welcher Reihenfolge (house_order, je Dashboard, von oben nach
+     unten, ROOF = Dach). Leer = alle wie im echten Haus, die oberste zuerst. */
+  const houseAll = (a) => [...(level(a, ROOF).rooms.length ? [ROOF] : []), ...[...a._m.floors].sort((x, y) => (y.level ?? 0) - (x.level ?? 0)).map((f) => f.floor_id)].filter((i) => level(a, i).rooms.length);
+  const houseShown = (a) => { const all = houseAll(a), own = a._cfg.house_order.filter((i) => all.includes(i)); return own.length ? own : houseNatural(a).map((l) => l.floor_id); };
+  const houseLevels = (a) => houseShown(a).map((i) => level(a, i));
+  const houseNatural = (a) => { const F = houseFloors(a).map((f) => level(a, f.floor_id)).filter((f) => f.rooms.length).sort((x, y) => (y.level ?? 0) - (x.level ?? 0)), top = level(a, ROOF);
     return top.rooms.length ? [top, ...F] : F; };
   // Dachflaeche = alle geschlossenen Raeume der obersten Etage
   const roofOf = (a) => {
-    const closed = (r) => look(a, r.area_id).wall !== "keine", f = houseLevels(a).find((x) => !x.roof && x.rooms.some(closed)); if (!f) return [{ x: 0, y: 0, w: 20, d: 14 }];
+    const closed = (r) => look(a, r.area_id).wall !== "keine", f = houseNatural(a).find((x) => !x.roof && x.rooms.some(closed)); if (!f) return [{ x: 0, y: 0, w: 20, d: 14 }];
     const pos = layout(a, f.floor_id); return f.rooms.filter(closed).flatMap((r) => { const p = pos[r.area_id]; return p.rects.map((q) => ({ x: p.x + q.x, y: p.y + q.y, w: q.w, d: q.d })); });
   };
 
@@ -200,9 +212,11 @@ export function makeEditor(H, UI) {
     const { id, k, v } = d;
     if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
     if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|hmove|hauto|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
-    if (act === "hfloor") { const x = houseFloors(a).map((f) => f.floor_id), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_floors: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
+    if (act === "hfloor") { const x = houseShown(a), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_order: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
+    if (act === "hmove") { const x = [...houseShown(a)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; a._save({ house_order: x }); } return true; }
+    if (act === "hauto") { a._save({ house_order: [] }); return true; }
     if (act === "wallh") { const n = Math.round((d.set ? Number(v) : a._cfg[k] + Number(v)) * 10) / 10; a._save({ [k]: Math.max(.5, Math.min(3, n)) }); return true; }
     if (act === "mreset") { const { man, ...rest } = a._cfg.looks[id] || {}; a._save({ looks: { ...a._cfg.looks, [id]: rest } }); return true; }
     if (act === "std") { const s = R.stdOf(id), n = Math.round((d.set ? Number(v) : s[k] + Number(v)) * 10) / 10, lim = { w: [.3, 5], h: [.3, 2.5 - s.u], u: [0, 2.2] }[k], x = Math.round(Math.max(lim[0], Math.min(lim[1], n)) * 10) / 10;
@@ -263,13 +277,13 @@ export function makeEditor(H, UI) {
       case "edel": a._sel = null; put({ items: l.items.filter((_, i) => i !== s) }); break;
       case "eadd": {
         if (l.items.length >= 60) { a._say("Mehr als 60 Möbel passen nicht in einen Raum"); break; }
-        const it = { t: v, x: 0, y: 0, r: v === "pergola" && l.w > l.d ? 1 : 0, ...(d.e ? { e: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
+        const it = { t: v, x: 0, y: 0, r: v === "pergola" && l.w > l.d ? 1 : 0, ...(d.e ? { [R.SPEAKERS.includes(v) ? "v" : "e"]: d.e } : {}) }, [w, h] = R.sizeOf(it), busy = l.items.map((i) => { const [p, q] = R.sizeOf(i); return { ...i, w: p, d: q }; });
         if (v === "pergola") {           // Lamellen und Licht dieses Raums gleich zuordnen, wenn sie eindeutig sind
           const rm = roomBy(a, id), S = a._hass.states, one = (dom, re) => { const l2 = rm.of(dom), hit = l2.filter((i) => re.test(`${i} ${S[i]?.attributes.friendly_name || ""}`)); return hit.length === 1 ? hit[0] : l2.length === 1 ? l2[0] : ""; };
           const cv = one("cover", /pergola|lamell/i), li = one("light", /pergola/i); if (cv) it.v = cv; if (li && !l.items.some((i) => i.e === li)) it.e = li;
         }
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : ["dtable", "ttable", "glasstable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
+        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : v === "soundbar" ? ["low", "tv", "tva", "lowbooks"] : ["dtable", "ttable", "glasstable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
         else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v) && v !== "pergola") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
@@ -407,14 +421,19 @@ export function makeEditor(H, UI) {
     a._queue();
   }
   /* ---- Seite "Im Haus": was die Hausansicht zeigt ---- */
+  // Teil der Seite "Haus-Ansicht": Etagen mit Schalter und Reihenfolge
+  function housePart(a) {
+    const shown = houseShown(a), rest = houseAll(a).filter((i) => !shown.includes(i)), name = (i) => (i === ROOF ? "Dach" : level(a, i).name);
+    return grp("Etagen", [...shown, ...rest].map((i) => { const n = shown.indexOf(i), on = n >= 0, e = esc(i), t = esc(name(i)), k = level(a, i).rooms.length;
+      return `<div class="sr" data-key="hf-${e}">${text(name(i), on ? `Position ${n + 1}, ${k} ${k === 1 ? "Raum" : "Räume"}` : "Ausgeblendet")}${on ? `<button class="rb" data-act="hmove" data-id="${e}" data-v="-1" aria-label="${t} nach oben"${n ? "" : " disabled"}>${ico("mdi:arrow-up")}</button><button class="rb" data-act="hmove" data-id="${e}" data-v="1" aria-label="${t} nach unten"${n < shown.length - 1 ? "" : " disabled"}>${ico("mdi:arrow-down")}</button>` : ""}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${t} anzeigen" data-act="hfloor" data-id="${e}"><i></i></button></div>`; }).join("") +
+      (a._cfg.house_order.length ? `<button class="sr go2" data-act="hauto">${text("Wie im echten Haus", "Alle Etagen, die oberste zuerst")}${ico("mdi:restore")}</button>` : ""), "Die erste Etage steht oben. Auf breiten Bildschirmen stehen die Etagen nebeneinander, dann steht sie links. Ausgeblendete Etagen bleiben über die Reiter erreichbar.");
+  }
+  // Seite "Ebenen": welcher Raum wird auf welcher Etage gezeichnet
   function housePage(a) {
-    const on = houseFloors(a).map((f) => f.floor_id), F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
-    return ["Im Haus", "Lege fest, was in der Hausansicht erscheint und auf welcher Ebene. Verschieben kannst du es danach unter „Grundriss“.",
-      grp("", pick("Beschriftung", a._cfg.sign_text === "keine" ? "Ohne Raumnamen, Etagenknöpfe und Meldungen" : "Offene Fenster und laufende Reinigung stehen immer dabei", "f-sign2", [["wert", "Name und Temperatur"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"') +
-        pick("Anwesenheit", a._cfg.presence === "figur" ? "Eine Figur steht im Raum" : a._cfg.sign_text === "keine" ? "Ein kleines rundes Schild mit Person" : "Eine Person im Namensschild, neben der Lampe", "f-pres", [["schild", "Im Schild"], ["figur", "Als Figur"]], a._cfg.presence, 'data-act="cfg" data-id="presence"')) +
-      grp("Etagen zeigen", a._m.floors.map((f) => `<div class="sr" data-key="hf-${esc(f.floor_id)}">${text(f.name)}<button class="sw${on.includes(f.floor_id) ? " on" : ""}" role="switch" aria-checked="${on.includes(f.floor_id)}" aria-label="${esc(f.name)}" data-act="hfloor" data-id="${esc(f.floor_id)}"><i></i></button></div>`).join("")) +
-      F.map((f) => grp(f.name, a._m.rooms.filter((r) => r.floor_id === f.floor_id && !a._cfg.hidden_areas.includes(r.area_id)).map((r) => UI.drop(r.name, "", "hr-" + r.area_id, [["", `Bei ${f.name}${on.includes(f.floor_id) ? "" : " (Etage ausgeblendet)"}`], ...F.filter((q) => q !== f).map((q) => [q.floor_id, `Bei ${q.name}`]), [ROOF, "Auf dem Flachdach"], ["-", "Nicht zeigen"]], a._cfg.house_rooms[r.area_id] || "", `data-act="hroom" data-id="${esc(r.area_id)}"`)).join(""))).join("") +
-      grp("", "", "Ein Balkon passt zum Beispiel an die Etage, an der er liegt, eine Solaranlage auf das Flachdach. Unter ihrem Namen steht dann die aktuelle Leistung.")];
+    const F = a._m.allFloors.filter((f) => a._m.rooms.some((r) => r.floor_id === f.floor_id));
+    return ["Ebenen", "Auf welcher Etage ein Raum gezeichnet wird. Ein Balkon passt zum Beispiel zur Etage, an der er liegt, eine Solaranlage auf das Dach. In Home Assistant bleibt der Raum, wo er ist.",
+      F.map((f) => grp(f.name, a._m.rooms.filter((r) => r.floor_id === f.floor_id && !a._cfg.hidden_areas.includes(r.area_id)).map((r) => UI.drop(r.name, "", "hr-" + r.area_id, [["", `Bei ${f.name}`], ...F.filter((q) => q !== f).map((q) => [q.floor_id, `Bei ${q.name}`]), [ROOF, "Auf dem Dach"], ["-", "Nicht zeichnen"]], a._cfg.house_rooms[r.area_id] || "", `data-act="hroom" data-id="${esc(r.area_id)}"`)).join(""))).join("") +
+      grp("", "", "Verschieben kannst du den Raum danach unter „Grundriss“.")];
   }
   /* ---- Seite "Fenster und Türen": Standardmasse fuer das ganze Haus ---- */
   function stdPage(a) {
@@ -452,10 +471,11 @@ export function makeEditor(H, UI) {
     return `<div class="wdemo">${demo(a)}</div>` +
       row("wall_room", "Raumbilder", "Kacheln und geöffneter Raum") + row("wall_house", "Haus und Grundriss", "Niedrige Wände zeigen mehr vom Raum dahinter");
   }
-  return { ROOF, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
+  return { ROOF, housePart, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
 }
 
 export const EDITOR_CSS = `
+.note path{fill:var(--acc);stroke:var(--card);stroke-width:5;paint-order:stroke}
 .ed{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden;margin-bottom:22px}.stage{padding:14px;background:var(--bg2);user-select:none;-webkit-user-select:none}.stage svg{height:min(46vh,420px);touch-action:none}.stage.big svg{height:min(58vh,560px)}
 .mv{cursor:grab;touch-action:none}.tap{cursor:move}.edge{stroke:var(--mut);stroke-width:1.6;stroke-dasharray:4 4;fill:none}.edge.has{stroke:transparent}.edge.pick2{stroke:var(--acc);stroke-width:3.4;stroke-dasharray:none}.hit{stroke:transparent;stroke-width:16;fill:none;stroke-linecap:round}.grip{fill:var(--acc);stroke:#fff;stroke-width:1.5}polyline.picked{fill:none}
 .more{border-top:1px solid var(--line)}.cats.in{padding:0}.cats.wrap2{flex-wrap:wrap;overflow:visible}.cats .opt{display:inline-flex;align-items:center;gap:6px}.chip.soft{background:var(--bg2);box-shadow:none}.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;padding:14px}.forms button{display:grid;justify-items:center;gap:6px;padding:10px 6px;border-radius:16px;font-size:14px;font-weight:600;color:var(--ink)}.forms svg{height:40px;color:var(--mut)}.forms .on{background:var(--on);color:var(--on-ink);box-shadow:inset 0 0 0 2px var(--acc)}.forms .on svg{color:var(--acc)}
@@ -463,6 +483,6 @@ export const EDITOR_CSS = `
 .cats{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;scrollbar-width:none}.cats .opt{flex:none}.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:8px 16px 16px}.picks button{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:16px;background:var(--bg);text-align:center;font-size:14px;font-weight:600;line-height:1.2;grid-template-rows:56px auto;hyphens:auto;overflow-wrap:break-word}.picks span{max-width:100%}.spage>.warn{margin:-8px 6px 18px}.picks svg{height:56px}
 .wdemo{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg2)}.wdemo figure{margin:0;display:grid;grid-template-rows:200px auto;justify-items:center;gap:6px;min-width:0}.wdemo svg{width:100%;height:200px;pointer-events:none}.wdemo figcaption{font-size:14px;color:var(--mut)}.phone .wdemo figure{grid-template-rows:130px auto}.phone .wdemo svg{height:130px}
 .house{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}.house.flat{flex-direction:row}.hf{flex:1 1 0;min-height:0;min-width:0;position:relative;display:flex}.hf>.lvl2{position:absolute;left:4px;top:4px;z-index:1;min-height:36px;padding:0 14px}.hf>button{position:absolute;left:4px;top:4px;z-index:1}.hf svg{height:100%;width:100%}.hr{cursor:pointer;outline:none}.hr:focus-visible .plank{stroke:var(--acc);stroke-width:2}
-.lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.pmode{display:flex;gap:8px;margin:0 0 12px}.sgn{pointer-events:none}.sgn.mv{pointer-events:auto}.sgn.pickd rect{stroke:var(--acc);stroke-width:1.6px}.sgn.act rect{stroke:var(--acc);stroke-width:calc(var(--ls,11px)*.2);opacity:1}.sgn rect{fill:var(--card);opacity:.93;filter:drop-shadow(0 1px 1.5px #0003)}.sgn text{font-family:Roboto,system-ui,sans-serif;font-size:var(--ls,11px);font-weight:700;fill:var(--ink)}.sgn.lit rect{fill:var(--sign);opacity:1}.sgn path{fill:var(--bulb)}.sgn .who{fill:var(--acc)}.sgn circle{fill:var(--card);filter:drop-shadow(0 1px 1.5px #0003)}.sgn.lit circle{fill:var(--sign)}#app{--sign:#ffdf9e;--bulb:#a35c00}#app.dark{--sign:#6a5222;--bulb:#ffd166}.sgn .nt{font-weight:600;font-size:calc(var(--ls,11px)*.92);fill:var(--mut)}.sgn .nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{left:0;top:0;min-height:40px;padding:0 10px 0 14px}.phone .hf+.hf{margin-top:4px}.phone .stage svg{height:auto;max-height:46vh}
+.lbl{font-size:var(--ls,11px);font-weight:700;text-anchor:middle;fill:var(--ink);stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}.pmode{display:flex;gap:8px;margin:0 0 12px}.sgn{pointer-events:none}.sgn.mv{pointer-events:auto}.sgn.pickd rect{stroke:var(--acc);stroke-width:1.6px}.sgn.act rect{stroke:var(--acc);stroke-width:calc(var(--ls,11px)*.2);opacity:1}.sgn rect{stroke:transparent;stroke-width:calc(var(--ls,11px)*.2);fill:var(--card);opacity:.93;filter:drop-shadow(0 1px 1.5px #0003)}.sgn text{font-family:Roboto,system-ui,sans-serif;font-size:var(--ls,11px);font-weight:700;fill:var(--ink)}.sgn.lit rect{fill:var(--sign);opacity:1}.sgn path{fill:var(--bulb)}.sgn .who{fill:var(--acc)}.sgn circle{fill:var(--card);filter:drop-shadow(0 1px 1.5px #0003)}.sgn.lit circle{fill:var(--sign)}#app{--sign:#ffdf9e;--bulb:#a35c00}#app.dark{--sign:#6a5222;--bulb:#ffd166}.sgn .nt{font-weight:600;font-size:calc(var(--ls,11px)*.92);fill:var(--mut)}.sgn .nt.wn{fill:var(--warnc)}.phone .house{gap:18px;overflow:visible}.phone .hf{flex:none;display:block}.phone .hf>button{left:0;top:0;min-height:40px;padding:0 10px 0 14px}.phone .hf+.hf{margin-top:4px}.phone .stage svg{height:auto;max-height:46vh}
 .tiny{gap:10px!important}.phone .tiny .btns{gap:4px;padding:0 6px 8px}.phone .tiny .open{padding:8px 9px 8px}.phone .tiny .cap{display:block}.phone .tiny .cap b{display:block;font-size:14px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .temp{position:static}.phone .tiny .tile svg{height:84px;min-height:0;margin-top:4px}.tablet .tiny .cap{display:block}.tablet .tiny .cap b{display:block;font-size:15px;white-space:normal;hyphens:auto;line-height:1.2}.phone .tiny .sub{font-size:13px}.phone .hf svg{height:auto}
 `;
