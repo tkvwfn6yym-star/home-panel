@@ -43,6 +43,8 @@ Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person 
 ## Mitwirkende
 Idee, Konzept und Entwicklung: Thomas Lang, mit Unterstützung von Claude (Anthropic).
 
+Dir gefällt Home-Panel? Dann freut sich Thomas über einen Kaffee: [Buy me a coffee](https://buymeacoffee.com/25yytt5yzri). Das ist freiwillig, alle Funktionen bleiben kostenlos.
+
 ## Lizenz und Haftung
 - MIT-Lizenz, © 2026 Thomas Lang. Der Text steht in der Datei `LICENSE` und im Panel unter Einstellungen > System > Über Home-Panel.
 - Privates Projekt ohne Gewähr. Es schaltet echte Geräte: Regeln selbst prüfen und sich bei Sicherheit, Alarm oder Heizung nicht allein darauf verlassen.

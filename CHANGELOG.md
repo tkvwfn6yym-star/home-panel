@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.53.2 (01.01.2027)
+
+- Neu: Link „Buy me a coffee“ unter System > Über Home-Panel und in der Anleitung. Freiwillig, alle Funktionen bleiben kostenlos.
+
 ## 0.53.1 (01.01.2027)
 
 - Geändert: Die Lampenliste hat keine eigene Auswahl des Bereichs mehr. Es gilt, was oben gewählt ist: Haus, Etage oder Raum. Der Bereich steht rechts neben „Beleuchtung“, beim Wechsel der Etage bleibt die Liste offen. Nur im Status am iPhone bleibt die Auswahl, weil es dort keine Etagen darüber gibt.
