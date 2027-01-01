@@ -19,7 +19,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .backup import async_store, merge, share_home, snapshot, upgrade
+from .backup import async_store, merge, share_home, snapshot, upgrade, upgrade_signs
 from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 from .media import async_queue, async_queue_do
 
@@ -333,6 +333,9 @@ _FIELDS = vol.Schema(
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
         vol.Optional("presence"): vol.In(["schild", "figur"]),
         vol.Optional("sign_text"): vol.In(["wert", "name", "keine"]),
+        vol.Optional("sign_show"): vol.All([vol.In(["robot", "openings", "media", "machine", "cover", "heat", "temp", "humidity", "value"])], vol.Length(max=9)),
+        vol.Optional("sign_icons"): vol.All([vol.In(["light", "motion", "media"])], vol.Length(max=3)),
+        vol.Optional("sign_count"): vol.All(int, vol.Range(min=1, max=3)),
         vol.Optional("op_std"): {
             vol.In(["win", "french", "door", "exit"]): {
                 vol.Optional("w"): _SIZE,
@@ -616,6 +619,9 @@ async def ws_replace(
         data["config"] = {**config, "level": LEVEL}
     if "devices" in source and (not parts or OWN_PART in parts):
         data["devices"] = deepcopy(source["devices"])
+        if source.get("level", 0) < 3:
+            for device in data["devices"].values():
+                upgrade_signs(device.get("config", {}))
         share_home(data["config"], data["devices"])          # Dateien und Staende aus 0.11.0
     await async_store(hass)
     async_dispatcher_send(hass, SIGNAL_CONFIG)

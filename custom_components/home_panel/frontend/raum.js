@@ -1155,6 +1155,7 @@ export const baseOf = (l) => liftOf(l) > 0 && (l.base ?? (l.wall !== "keine" || 
  * (o.man = stattdessen die Figur im Raum). Ohne Beschriftung (o.plain) bleibt davon nur ein kleiner runder Knopf. */
 const WHO = "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4z";
 const BULB = "M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9z";
+const TUNE = "M21 3v12.5a3.5 3.5 0 1 1-2-3.16V6.47L9 8.6v8.9a3.5 3.5 0 1 1-2-3.16V6L21 3z";
 const SIGNS = new Map(); let pen;
 function textWidth(t, px, weight) {
   pen ??= globalThis.document?.createElement("canvas").getContext("2d") || {};
@@ -1163,11 +1164,11 @@ function textWidth(t, px, weight) {
 }
 function signs(at, px, o, P, esc) {
   const L = at.map((r) => {
-    const note = String(r.note || ""), lit = !!r.info.lit && !o.edit, who = !!r.info.motion && !o.edit && !o.man, icon = (lit ? px * 1.25 : 0) + (who ? px * 1.3 : 0), most = o.edit ? 0 : (r.info.lamp || lit ? px * 1.25 : 0) + (r.info.motion != null && !o.man ? px * 1.3 : 0), wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0;
+    const note = String(r.note || ""), K = r.icons || { light: true, motion: true, media: null }, lit = !!r.info.lit && !o.edit && K.light, who = !!r.info.motion && !o.edit && !o.man && K.motion, tune = !!K.media && !o.edit, icon = (lit ? px * 1.25 : 0) + (who ? px * 1.3 : 0) + (tune ? px * 1.3 : 0), most = o.edit ? 0 : (K.light && (r.info.lamp || lit) ? px * 1.25 : 0) + (K.motion && r.info.motion != null && !o.man ? px * 1.3 : 0) + (tune ? px * 1.3 : 0), wn = textWidth(r.name, px, 700), wt = note ? textWidth(note, px * .92, 600) : 0;
     // Der Wert steht hinter dem Namen oder darunter. In schmalen Raeumen gewinnt die schmalere Form
     const shape = (below, pic = icon) => { const top = pic + wn + (note && !below ? px * .4 + wt : 0); return { below, top, w: Math.max(top, below ? wt : 0) + px * 1.1, h: px * (below ? 2.65 : 1.65) }; };
     const kinds = !note ? [false] : note.length > 6 ? [true] : [false, true];
-    return { r, note, lit, who, icon, wn, wt, forms: kinds.map((k) => shape(k)), room: kinds.map((k) => shape(k, most)) };      // room: Platzbedarf mit allen Symbolen
+    return { r, note, lit, who, tune, icon, wn, wt, forms: kinds.map((k) => shape(k)), room: kinds.map((k) => shape(k, most)) };      // room: Platzbedarf mit allen Symbolen
   });
   // Lage merken: sie haengt von Einrichtung, Grundriss und Schildgroesse ab, nicht von Licht oder Bewegung
   const key = JSON.stringify([px, !!o.edit, !!o.man, at.map((r) => [r.id, r.x, r.y, r.look, r.info.wallHouse, r.sign]), L.map((q) => q.forms.map((f) => [f.below, Math.round(q.room[0].w / px * 2)]))]);
@@ -1178,7 +1179,7 @@ function signs(at, px, o, P, esc) {
     return `<g class="sgn${q.lit ? " lit" : ""}${q.r.hot ? " hot" : ""}"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(d)}"/><path class="who" transform="translate(${f(cx - px * .68)} ${f(cy - px * .7)}) scale(${(px * 1.36 / 24).toFixed(3)})" d="${WHO}"/></g>`; }).join("") : "";
   return dots + L.filter((q) => !o.plain || act(q)).sort((a, b) => act(a) - act(b)).map((q0) => {
     const spot = spots.get(q0.r.id), q = { ...q0, ...(q0.forms[spot.n] || q0.forms[0]) }, [cx, cy] = spot.at, [fx, fy] = unproject(cx, cy + liftOf(q0.r.look) * S), x0 = cx - q.top / 2, y1 = cy + (q.below ? -px * .18 : px * .35), f = (n) => n.toFixed(1);
-    return `<g class="sgn${q.lit ? " lit" : ""}${q.r.hot ? " hot" : ""}${act(q) ? " act" : ""}${o.names ? ` mv${o.sel === "sign:" + q.r.id ? " pickd" : ""}" data-drag="sign" data-id="${esc(q.r.id)}" data-x="${(fx - q.r.x).toFixed(3)}" data-y="${(fy - q.r.y).toFixed(3)}` : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}${q.who ? `<path class="who" transform="translate(${f(x0 + (q.lit ? px * 1.13 : -px * .12))} ${f(y1 - px * .97)}) scale(${(px * 1.22 / 24).toFixed(3)})" d="${WHO}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
+    return `<g class="sgn${q.lit ? " lit" : ""}${q.r.hot ? " hot" : ""}${act(q) ? " act" : ""}${o.names ? ` mv${o.sel === "sign:" + q.r.id ? " pickd" : ""}" data-drag="sign" data-id="${esc(q.r.id)}" data-x="${(fx - q.r.x).toFixed(3)}" data-y="${(fy - q.r.y).toFixed(3)}` : ""}"><rect x="${f(cx - q.w / 2)}" y="${f(cy - q.h / 2)}" width="${f(q.w)}" height="${f(q.h)}" rx="${f(Math.min(q.h / 2, px * .95))}"/>${q.lit ? `<path transform="translate(${f(x0 - px * .12)} ${f(y1 - px * .92)}) scale(${(px * 1.12 / 24).toFixed(3)})" d="${BULB}"/>` : ""}${q.who ? `<path class="who" transform="translate(${f(x0 + (q.lit ? px * 1.13 : -px * .12))} ${f(y1 - px * .97)}) scale(${(px * 1.22 / 24).toFixed(3)})" d="${WHO}"/>` : ""}${q.tune ? `<path class="who" transform="translate(${f(x0 + q.icon - px * 1.3)} ${f(y1 - px * .95)}) scale(${(px * 1.14 / 24).toFixed(3)})" d="${TUNE}"/>` : ""}<text x="${f(x0 + q.icon)}" y="${f(y1)}">${esc(q.r.name)}${q.note && !q.below ? `<tspan class="nt${q.r.warn ? " wn" : ""}" dx="${f(px * .4)}">${esc(q.note)}</tspan>` : ""}</text>${q.below ? `<text class="nt${q.r.warn ? " wn" : ""}" x="${f(cx - q.wt / 2)}" y="${f(y1 + px * 1.12)}">${esc(q.note)}</text>` : ""}</g>`;
   }).join("");
 }
 function placeSigns(L, px, P, figure) {

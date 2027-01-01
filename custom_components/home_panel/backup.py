@@ -18,6 +18,12 @@ from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, OWN_PART, PARTS, PHONE_KEYS, V
 ALL_PARTS = [*PARTS, OWN_PART]
 
 
+def upgrade_signs(config: dict[str, Any]) -> None:
+    """Neu in 0.47.0: "Nur Name" zeigte bisher trotzdem Meldungen wie "Fenster offen". Das bleibt so."""
+    if config.get("sign_text") == "name" and "sign_show" not in config:
+        config.update(sign_text="wert", sign_show=["robot", "openings"])
+
+
 def upgrade(saved: dict[str, Any]) -> None:
     """Einstellungen aus aelteren Versionen an die aktuelle anpassen (auch beim Import)."""
     # Bis 0.3.0 gab es fuer die Saug-Taste einen eigenen Schalter
@@ -39,6 +45,9 @@ def upgrade(saved: dict[str, Any]) -> None:
         own = {k: deepcopy(saved[k]) for k in PHONE_KEYS if k in saved}
         if own and "phone" not in saved:
             saved["phone"] = own
+    if saved.get("level", 0) < 3:
+        for config in (saved, saved.get("phone", {})):
+            upgrade_signs(config)
 
 
 def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:

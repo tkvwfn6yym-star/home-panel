@@ -472,3 +472,23 @@ async def test_backup_in_parts(hass, hass_client, hass_client_no_auth, hass_ws_c
     assert now() == new and data["devices"] == {}
     for bad in ({"parts": []}, {"parts": ["x"]}):
         assert not (await send(**replace, **body, **bad))["success"]
+
+
+async def test_signs_upgrade(hass, hass_ws_client, hass_storage):
+    """"Nur Name" zeigte bis 0.46.0 auch Meldungen. Das bleibt nach dem Update so, auf iPhone und Geraeten auch."""
+    from custom_components.home_panel.const import STORAGE_KEY
+    hass_storage[STORAGE_KEY] = {"version": 1, "data": {"level": 2, "sign_text": "name", "phone": {"sign_text": "keine"},
+        "devices": {"tablet_0001": {"name": "Tablet", "config": {"sign_text": "name"}}}}}
+    await _setup(hass)
+    data, ws = hass.data[DOMAIN], await hass_ws_client(hass)
+    for config in (data["config"], data["devices"]["tablet_0001"]["config"]):
+        assert config["sign_text"] == "wert" and config["sign_show"] == ["robot", "openings"]
+    assert data["config"]["phone"] == {"sign_text": "keine"}
+
+    async def send(config):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": config})
+        return (await ws.receive_json())["success"]
+
+    assert await send({"sign_show": ["media", "temp"], "sign_icons": [], "sign_count": 2, "phone": {"sign_count": 3}})
+    for bad in ({"sign_show": ["x"]}, {"sign_count": 4}, {"sign_icons": ["robot"]}):
+        assert not await send(bad)

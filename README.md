@@ -213,6 +213,9 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Gerechnet wird mit der Prognose, weil eine Anlage ohne Einspeisung bei vollem Speicher abregelt.
 - Geschaltet wird nichts.
 
+## Namensschilder
+- Einstellungen > Dashboard > Haus > „Beschriftung“, getrennt für Tablet und iPhone. Die oberste zutreffende Angabe erscheint zuerst (`sign_show`, höchstens `sign_count` zugleich), dazu Symbole (`sign_icons`). Gilt für „Haus“ und den Grundriss einer Etage.
+
 ## Haus mit Balkon und Dach
 - Höhe eines Raums: Einstellungen > Grundriss und Einrichtung > Grundriss > Etage > Raum antippen > „Höhe“ (`looks[].lift` in Metern, `base` = Hauswand darunter). Ein hoher Raum verdeckt, was im Bild hinter ihm steht.
 - Ein Bereich „Dach“ mit Etage (z. B. „Außen“) lässt sich wie ein Raum zeichnen: Einstellungen > Grundriss und Einrichtung > Räume > Dach > Vorlage „Flachdach mit PV“. Die Größe bleibt, danach Module antippen, verschieben, drehen oder ihre Zahl ändern.

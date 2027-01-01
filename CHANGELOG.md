@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.47.0 (01.01.2027)
+
+- Neu: Angaben auf den Namensschildern im Haus und im Grundriss auswählen und ordnen: Reinigung, offene Fenster und Türen, laufende Musik, Haushaltsgeräte, Beschattung, Heizung, Temperatur, Luftfeuchte, zusätzlicher Wert. Wahlweise bis zu drei zugleich.
+- Neu: Symbole im Schild einzeln wählbar: Licht, Anwesenheit, Musik.
+- Geändert: „Nur Name“ zeigt wirklich nur den Namen. Wer das bisher eingestellt hatte, behält die Meldungen zu Reinigung und offenen Fenstern. Ein Rauchalarm erscheint immer.
+
 ## 0.46.0 (01.01.2027)
 
 - Neu: Höhe je Raum im Grundriss einer Etage, in Etagen oder in Schritten von 0,1 m bis 9 m. So liegt das Dach über dem Balkon. Darunter steht wahlweise eine Hauswand oder nichts. Räume auf verschiedenen Höhen dürfen übereinander liegen.

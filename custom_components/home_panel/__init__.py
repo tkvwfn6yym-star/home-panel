@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .away import AwayManager
-from .backup import ExportView, share_home, upgrade
+from .backup import ExportView, share_home, upgrade, upgrade_signs
 from .battery import BatteryManager
 from .cleaning import CleaningManager
 from .const import (
@@ -53,6 +53,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if share_home(saved, devices):           # vorher den alten Stand als eigene Datei sichern
         await Store(hass, STORAGE_VERSION, STORAGE_KEY_OLD).async_save(before)
         await store.async_save({**saved, "devices": devices})
+    if saved.get("level", 0) < 3:            # auch eigene Werte einzelner Geraete
+        for device in devices.values():
+            upgrade_signs(device.get("config", {}))
     upgrade(saved)
     hass.data[DOMAIN] = {
         "store": store,

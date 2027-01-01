@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.46.0";
-import * as R from "./raum.js?v=0.46.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.46.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.46.0";
-import { makeAutomations } from "./automationen.js?v=0.46.0";
-import { makeBattery } from "./akku.js?v=0.46.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.46.0";
-import { makeRules } from "./regeln.js?v=0.46.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.46.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.46.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.46.0";
-import { makeTablet } from "./tablet.js?v=0.46.0";
-import { makeBackup } from "./sicherung.js?v=0.46.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.46.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.46.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.46.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.46.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.46.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.46.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.47.0";
+import * as R from "./raum.js?v=0.47.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.47.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.47.0";
+import { makeAutomations } from "./automationen.js?v=0.47.0";
+import { makeBattery } from "./akku.js?v=0.47.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.47.0";
+import { makeRules } from "./regeln.js?v=0.47.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.47.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.47.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.47.0";
+import { makeTablet } from "./tablet.js?v=0.47.0";
+import { makeBackup } from "./sicherung.js?v=0.47.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.47.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.47.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.47.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.47.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.47.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.47.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -55,6 +55,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   floor_all: "",                         // Boden fuer alle Raeume ohne eigenen, leer = je nach Raumart
   wall_color: "",                        // Wandfarbe fuer alle Raeume ohne eigene, leer = je nach Raumart
   signs: {}, sign_text: "wert", // Namensschilder im Haus: Platz von Hand (im Raum, Einheiten), wert | name | keine
+  sign_show: ["robot", "openings", "temp", "value"], sign_icons: ["light", "motion"], sign_count: 1,      // Angaben und Symbole darauf
   presence: "schild",                     // Anwesenheit im Haus: schild (Symbol im Schild) | figur (steht im Raum)
   op_std: {},                             // Standardmasse fuer Fenster und Tueren
   hidden_kinds: [],                       // ganze Geraetearten, die nirgends erscheinen
@@ -651,10 +652,26 @@ class HomePanelApp extends HTMLElement {
     }).join("")}</div>`;
   }
 
-  // Raum fuer das Hausbild mit seinem Namensschild; "name" = ohne Wert, Meldungen bleiben
+  /* Was auf einem Namensschild stehen kann. Leer = trifft gerade nicht zu, dann rueckt das Naechste nach */
+  _signNote(k, r, info, open) {
+    switch (k) {
+      case "robot": return info.robot ? "Wird gereinigt" : "";
+      case "openings": return open.length ? this._openText(open) : "";
+      case "media": { const t = MP.brief(this, r); return t.length > 22 ? t.slice(0, 20).trimEnd() + "…" : t; }
+      case "machine": return this._machines(r.area_id).filter((m) => m.run || m.bad || m.done).map((m) => `${m.name} ${m.short}`).slice(0, 1).join("");
+      case "cover": return info.cover == null || info.cover > 99 ? "" : info.cover < 1 ? "Beschattung zu" : `Beschattung ${num(info.cover, 0)} %`;
+      case "heat": return info.heat ? "Heizt" : "";
+      case "temp": return r.temp != null ? `${num(r.temp)}°` : "";
+      case "humidity": return r.hum != null ? `${num(r.hum, 0)} %` : "";
+      case "value": return this._roomValue(r);
+    }
+    return "";
+  }
+  // Raum fuer das Hausbild mit seinem Namensschild. Ein Rauchalarm steht immer dort, auch bei "name"
   _sign(r, info = this._info(r), open = r.loud("binary_sensor").filter((i) => this._isOn(i))) {
-    const hot = SM.hot(this, r), news = hot || (info.robot ? "Wird gereinigt" : open.length ? this._openText(open) : "");
-    return { hot: !!hot, id: r.area_id, name: r.name, look: this._look(r), info, warn: !info.robot && open.length > 0, sign: this._cfg.signs[r.area_id], note: news || (this._cfg.sign_text === "name" ? "" : r.temp != null ? `${num(r.temp)}°` : this._roomValue(r)) };
+    const hot = SM.hot(this, r), c = this._cfg, notes = hot ? [hot] : c.sign_text !== "wert" ? [] : c.sign_show.map((k) => [k, this._signNote(k, r, info, open)]).filter(([, t]) => t).slice(0, c.sign_count);
+    return { hot: !!hot, id: r.area_id, name: r.name, look: this._look(r), info, warn: !hot && notes.some(([k]) => k === "openings"), sign: c.signs[r.area_id], note: hot || notes.map(([, t]) => t).join(", "),
+      icons: { light: c.sign_icons.includes("light"), motion: c.sign_icons.includes("motion"), media: c.sign_icons.includes("media") ? !!MP.brief(this, r) : null } };
   }
 
   /* Wert unter dem Raumnamen, wenn es keine Temperatur gibt: ein fuer die Kachel gewaehlter Wert,
@@ -1222,7 +1239,7 @@ class HomePanelApp extends HTMLElement {
   _set(d, value) {
     const { act, id, e } = d, t = { value: String(value) }, v = Number(value);
     if (SETTINGS.change(this, act, d, t.value) || MP.change(this, act, d, t.value)) return;
-    if (act === "cfg") return SETTINGS.inBoard(this, () => this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min", "cam_refresh"].includes(id) ? v : t.value.trim() }));
+    if (act === "cfg") return SETTINGS.inBoard(this, () => this._save({ [id]: ["idle_minutes", "quick_passes", "saver_minutes", "columns", "columns_phone", "clean_motion_min", "cam_refresh", "sign_count"].includes(id) ? v : t.value.trim() }));
     if (act === "cscript") {
       const m = { ...this._cfg.clean_scripts }; if (t.value) m[e] = t.value; else delete m[e];
       return this._save({ clean_scripts: m });

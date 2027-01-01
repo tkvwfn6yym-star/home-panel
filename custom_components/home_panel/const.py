@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.46.0"
+VERSION = "0.47.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -26,13 +26,13 @@ SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 
 # Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
 # ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
-LEVEL = 2                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone
+LEVEL = 3                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone, 3 = Angaben auf Namensschildern
 
 # Das iPhone-Dashboard hat hierfuer eigene Werte (Einstellung "phone"). Was dort fehlt, steht auf
 # der Vorgabe und nicht auf dem Wert von Tablet und PC. So aendert sich das eine nie mit dem anderen.
 PHONE_KEYS = frozenset({
     "start", "start_floor", "floor_view", "tile_show", "detail_show", "cards", "machines", "badges",
-    "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "presence", "house_order",
+    "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order",
 })
 
 # Diese Felder darf ein Geraet (Tablet, iPhone, PC) mit eigenen Werten ueberschreiben. Die
@@ -42,7 +42,7 @@ PHONE_KEYS = frozenset({
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "presence",
+    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence",
     "house_order", "area_order", "hidden_areas", "hidden_entities", "shown_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
@@ -61,7 +61,7 @@ PARTS = {
                 "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
                 "cam_refresh", "cam_battery", "players"],
     "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges",
-                   "side_picture", "media", "sign_text", "presence", "house_order", "phone", "calendars", "todo_lists"],
+                   "side_picture", "media", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order", "phone", "calendars", "todo_lists"],
     "energie": ["energy", "energy_price", "head_solar", "head_grid", "head_batt", "battery", "surplus"],
     "rauch": ["smoke"],
     "beschattung": ["shades"],
@@ -120,7 +120,11 @@ DEFAULT_CONFIG = {
     "start_floor": "",                # Etage beim Start, leer = erste
     "house_rooms": {},                # Raum -> Etage in der Hausansicht, "__dach" oder "-"
     "signs": {},                      # Namensschilder im Haus, von Hand gesetzt: {area_id: [x, y]}
-    "sign_text": "wert",              # Text darauf: wert (mit Temperatur) | name | keine (Haus ganz ohne Beschriftung)
+    "sign_text": "wert",              # Namensschilder: wert (Name und Angaben) | name | keine (Haus ganz ohne Beschriftung)
+    # Angaben unter dem Namen, die oberste zutreffende zuerst. Rauchalarm steht immer dort.
+    "sign_show": ["robot", "openings", "temp", "value"],
+    "sign_icons": ["light", "motion"],  # Symbole im Schild: light | motion | media
+    "sign_count": 1,                  # so viele Angaben stehen hoechstens zugleich (1 bis 3)
     "presence": "schild",             # Anwesenheit im Haus: schild (Symbol im Namensschild) | figur (steht im Raum)
     "guests": {},                     # Geraete zusaetzlich in anderen Raeumen: {area_id: [entity_id]}
     "floor_all": "",                  # Boden fuer alle Raeume ohne eigenen, leer = je nach Raumart
