@@ -26,6 +26,11 @@ from .media import async_queue, async_queue_do
 _IDS = vol.All([str], vol.Length(max=2000))
 
 _KEYS = vol.All([vol.All(str, vol.Length(max=30))], vol.Length(max=40))
+# Angaben auf den Namensschildern, fuer alle (sign_show) oder je Raum (rooms.<Raum>.sign)
+_SIGN = vol.All(
+    [vol.In(["robot", "openings", "media", "machine", "cover", "heat", "temp", "humidity", "value"])],
+    vol.Length(max=9),
+)
 _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
 
 _NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
@@ -297,7 +302,7 @@ _FIELDS = vol.Schema(
         vol.Optional("detail_show"): _KEYS,
         vol.Optional("cards"): _KEYS,
         vol.Optional("rooms"): {
-            str: {vol.Optional("tile"): _KEYS, vol.Optional("detail"): _KEYS}
+            str: {vol.Optional("tile"): _KEYS, vol.Optional("detail"): _KEYS, vol.Optional("sign"): _SIGN}
         },
         vol.Optional("sensors"): {str: vol.In(["raum", "kachel"])},
         vol.Optional("quiet_entities"): _IDS,
@@ -333,7 +338,7 @@ _FIELDS = vol.Schema(
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},
         vol.Optional("presence"): vol.In(["schild", "figur"]),
         vol.Optional("sign_text"): vol.In(["wert", "name", "keine"]),
-        vol.Optional("sign_show"): vol.All([vol.In(["robot", "openings", "media", "machine", "cover", "heat", "temp", "humidity", "value"])], vol.Length(max=9)),
+        vol.Optional("sign_show"): _SIGN,
         vol.Optional("sign_icons"): vol.All([vol.In(["light", "motion", "media"])], vol.Length(max=3)),
         vol.Optional("sign_count"): vol.All(int, vol.Range(min=1, max=3)),
         vol.Optional("op_std"): {

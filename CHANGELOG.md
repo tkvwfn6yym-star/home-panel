@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.50.0 (01.01.2027)
+
+- Neu: Angaben auf den Namensschildern direkt unter Grundriss > Etage > „Namen“ wählen und dort gleich im Bild sehen.
+- Neu: Eigene Angaben je Raum. Namen im Bild antippen und „Eigene Auswahl für diesen Raum“ einschalten, samt den Messwerten des Raums, zum Beispiel Solarleistung und Ertrag heute beim Dach.
+- Geändert: Ein Schild zeigt bis zu drei zusätzliche Werte eines Raums statt nur des ersten.
+
 ## 0.49.0 (01.01.2027)
 
 - Neu: Inhalt der rechten Spalte je Etage wählbar (Tablet und PC): Statuskarten des Hauses oder nur die Geräte dieser Etage, direkt bedienbar. Welche Gerätearten erscheinen, legst du unter Einstellungen > Dashboard Tablet und PC > Etage fest.

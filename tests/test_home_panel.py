@@ -539,3 +539,17 @@ def test_side_kinds_match_frontend():
     code = (Path(__file__).parents[1] / "custom_components/home_panel/frontend/settings.js").read_text("utf-8")
     line = re.search(r"export const SIDE = \{(.*?)\};", code)[1]
     assert re.findall(r"(\w+): \"", line) == SIDE_KINDS
+
+
+async def test_sign_per_room(hass, hass_ws_client):
+    """Eigene Angaben eines Raums auf dem Namensschild."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+
+    async def send(rooms):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"rooms": rooms}})
+        return (await ws.receive_json())["success"]
+
+    assert await send({"dach": {"sign": ["value"]}, "bad": {"sign": [], "tile": ["temp"]}})
+    assert hass.data[DOMAIN]["config"]["rooms"]["dach"] == {"sign": ["value"]}
+    assert not await send({"dach": {"sign": ["x"]}})

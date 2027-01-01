@@ -74,8 +74,25 @@ export function makeSettings(H) {
   // Alle Fenster- und Tuerkontakte in sichtbaren Raeumen
   const contacts = (a) => a._m.visible.flatMap((r) => r.of("binary_sensor"));
 
+  /* Angaben auf den Namensschildern. Dieselben Bausteine stehen beim Dashboard unter "Haus" und im
+     Grundriss unter "Namen". signAll = alle Schilder, signRoom = eigene Wahl fuer einen Raum (rooms.<Raum>.sign). */
+  const signAll = (a, k, where) => (a._cfg.sign_text === "wert" ? grp("Angaben unter dem Namen" + where, pick("Gleichzeitig", "So viele Angaben stehen höchstens auf einem Schild", k + "-scount", [[1, "1"], [2, "2"], [3, "3"]], a._cfg.sign_count, cfg("sign_count")) + ordered(SIGN_INFO, a._cfg.sign_show, "sign_show", HINT.sign), "Von oben nach unten: Es erscheint, was gerade zutrifft. Was weiter oben steht, hat Vorrang.") : "") +
+    (a._cfg.sign_text !== "keine" ? grp("Symbole im Schild" + where, flags(SIGN_ICONS, a._cfg.sign_icons, "sign_icons", HINT.signicon)) : "");
+  // Messwerte eines Raums: die der Solaranlage aus dem Energie-Dashboard, dann nach Namen. first = gewaehlte ganz oben
+  function valuesOf(a, r, first) {
+    const c = a._cfg, src = H.energy(a), sun = src ? [...src.power.solar.flat(2), ...src.sol] : [], rank = (i) => (first && c.sensors[i] ? 0 : sun.includes(i) ? 1 : 2);
+    return Object.keys(a._hass.states).filter((i) => /^(sensor|binary_sensor)\./.test(i) && a._areaOf(i) === r.area_id && !a._hass.entities[i]?.hidden && !kindOf(a._hass, i) && (!a._hass.entities[i]?.entity_category || c.sensors[i]))
+      .sort((x, y) => rank(x) - rank(y) || label(a._hass, x, r).localeCompare(label(a._hass, y, r), "de"));
+  }
+  function signRoom(a, r) {
+    const own = a._cfg.rooms[r.area_id]?.sign, e = esc(r.area_id), c = a._cfg, l = own?.includes("value") ? valuesOf(a, r) : [];
+    return grp("Angaben für " + r.name, toggle("Eigene Auswahl für diesen Raum", own ? "" : "Aus: Es gilt die Auswahl für alle Schilder", !!own, `data-act="sown" data-k="sign" data-id="${e}"`) + (own ? ordered(SIGN_INFO, own, `rooms/${r.area_id}/sign`, { ...HINT.sign, value: "Welche Werte das sind, wählst du weiter unten" }) : ""),
+      own ? "Alles Zutreffende erscheint zugleich, höchstens drei Angaben. Gilt für alle Geräte." : "") +
+      (l.length ? grp("Zusätzliche Werte für " + r.name, l.map((i) => toggle(label(a._hass, i, r), a._value(i), c.sensors[i] === "kachel", `data-act="svalue" data-e="${esc(i)}"`)).join(""), "Diese Werte stehen auch auf der Kachel und im geöffneten Raum." + (a._hasPv(r) || H.solarIn(a, r) ? " Ohne Auswahl erscheint die aktuelle Solarleistung." : "")) : "");
+  }
+
   // Raum-Editor und Grundriss (editor.js) nutzen dieselben Bausteine
-  const editor = H.makeEditor(H, { grp, text, select, pick, swatch, drop });
+  const editor = H.makeEditor(H, { grp, text, select, pick, swatch, drop, signAll: (...x) => signAll(...x), signRoom: (...x) => signRoom(...x) });
   const dev = H.makeDevices(H, { grp, text, toggle, link });      // eigene Einstellungen je Geraet (geraete.js)
   const bk = H.makeBackup(H, { grp, text, toggle }, dev);         // Export und Import (sicherung.js)
 
@@ -150,8 +167,7 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
       put("haus", (a) => ["Haus", "Alle Etagen auf einen Blick. Ein Tipp auf die Etage öffnet sie, ein Tipp auf einen Raum seine Bedienung.", editor.housePart(a) +
         grp("Beschriftung", pick("Namensschilder", { wert: "Darunter stehen die Angaben, die du unten auswählst", name: "Nur der Name, das Bild wirkt ruhiger", keine: "Keine Schilder" }[a._cfg.sign_text], k + "-sign", [["wert", "Name und Angaben"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, cfg("sign_text")) +
           pick("Anwesenheit", a._cfg.presence === "figur" ? "Eine Figur steht im Raum" : "Ein Personensymbol im Namensschild", k + "-pres", [["schild", "Im Schild"], ["figur", "Als Figur"]], a._cfg.presence, cfg("presence")), "Gilt auch für den Grundriss in der Etagen-Ansicht. Schilder verschieben: Grundriss und Einrichtung > Grundriss > Etage > „Namen“. Ein Rauchalarm erscheint immer.") +
-        (a._cfg.sign_text === "wert" ? grp("Angaben unter dem Namen", pick("Gleichzeitig", "So viele Angaben stehen höchstens auf einem Schild", k + "-scount", [[1, "1"], [2, "2"], [3, "3"]], a._cfg.sign_count, cfg("sign_count")) + ordered(SIGN_INFO, a._cfg.sign_show, "sign_show", HINT.sign), "Von oben nach unten: Es erscheint, was gerade zutrifft. Was weiter oben steht, hat Vorrang.") : "") +
-        (a._cfg.sign_text !== "keine" ? grp("Symbole im Schild", flags(SIGN_ICONS, a._cfg.sign_icons, "sign_icons", HINT.signicon)) : "")]),
+        signAll(a, k, "")]),
       put("etage", (a) => { const c = a._cfg, tiles = c.floor_view === "kacheln";
         return ["Etage", phone ? "Erscheint beim Antippen von EG, OG usw. Unter dem Grundriss stehen die Räume als Liste." : "Erscheint beim Antippen von EG, OG usw. Ein Doppeltipp auf einen Raum zeigt ihn groß.",
           grp("Darstellung", select("Etage zeigen als", tiles ? "Jeder Raum als eigene Kachel" : phone ? "Ein Bild der ganzen Etage, darunter die Raumliste" : "Ein Bild der ganzen Etage", k + "-fview", [["plan", "Grundriss"], ["kacheln", "Kacheln"]], c.floor_view, cfg("floor_view")) +
@@ -265,9 +281,8 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
   function roomPage(a, id, part) {
     const r = a._m.rooms.find((x) => x.area_id === id); if (!r) return null;
     const c = a._cfg, S = a._hass.states, own = c.rooms[id] || {}, admin = `data-act="aset" data-id="${esc(id)}"`;
-    const inRoom = Object.keys(S).filter((i) => /^(sensor|binary_sensor)\./.test(i) && a._areaOf(i) === id && !a._hass.entities[i]?.hidden && !kindOf(a._hass, i));
     const by = (cls) => [["", "Automatisch"], ...Object.keys(S).filter((i) => i.startsWith("sensor.") && S[i].attributes.device_class === cls && a._areaOf(i) === id).map((i) => [i, label(a._hass, i, r)])];
-    const extra = inRoom.filter((i) => !a._hass.entities[i]?.entity_category || c.sensors[i]).sort((x, y) => !!c.sensors[y] - !!c.sensors[x] || label(a._hass, x, r).localeCompare(label(a._hass, y, r), "de"));
+    const extra = valuesOf(a, r, true);
     const modeOf = (i) => c.hidden_entities.includes(i) || a._m.extra.has(i) ? "aus" : c.locked_entities.includes(i) ? "sperre" : c.quiet_entities.includes(i) ? "raum" : "an";
     const view = (key, title, all, std) => grp(title, `<div class="sr">${text("Eigene Auswahl für diesen Raum", own[key] ? "" : "Aus: Es gilt, was beim jeweiligen Dashboard eingestellt ist")}<button class="sw${own[key] ? " on" : ""}" role="switch" aria-checked="${!!own[key]}" aria-label="${title}: eigene Auswahl" data-act="sown" data-k="${key}" data-id="${esc(id)}"><i></i></button></div>` +
       (own[key] ? (key === "tile" ? flags(all, own[key], `rooms/${id}/${key}`, HINT.tile) : ordered(all, own[key], `rooms/${id}/${key}`, HINT.detail)) : ""));
@@ -335,6 +350,7 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
       case "spage": a._from = null; a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; if (a._from) { a._back(); return true; } { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
         a._show("settings", root === "b" ? "" : sub ? root : a._phone ? "b/" + (areaOf(root)?.[0] || "") : ""); return true; }
+      case "svalue": { const s = { ...a._cfg.sensors }; if (s[e] === "kachel") delete s[e]; else s[e] = "kachel"; a._save({ sensors: s }); return true; }
       case "fskind": { const f = a._m.floors.find((x) => x.floor_id === id), o = a._sideKinds(f), n = o.includes(k) ? o.filter((x) => x !== k) : [...o, k]; if (!n.length) a._say("Mindestens ein Eintrag bleibt, sonst wähle die Statuskarten"); else a._save({ floor_side: { ...a._cfg.floor_side, [id]: n } }); return true; }
       case "sval": a._save({ [k]: v }); return true;
       case "sset": { const x = getScope(a, k); setScope(a, k, x.includes(id) ? x.filter((i) => i !== id) : [...x, id]); return true; }

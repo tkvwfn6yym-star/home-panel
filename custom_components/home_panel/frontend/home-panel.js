@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.49.0";
-import * as R from "./raum.js?v=0.49.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.49.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.49.0";
-import { makeAutomations } from "./automationen.js?v=0.49.0";
-import { makeBattery } from "./akku.js?v=0.49.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.49.0";
-import { makeRules } from "./regeln.js?v=0.49.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.49.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.49.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.49.0";
-import { makeTablet } from "./tablet.js?v=0.49.0";
-import { makeBackup } from "./sicherung.js?v=0.49.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.49.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.49.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.49.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.49.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.49.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.49.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.50.0";
+import * as R from "./raum.js?v=0.50.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.50.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.50.0";
+import { makeAutomations } from "./automationen.js?v=0.50.0";
+import { makeBattery } from "./akku.js?v=0.50.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.50.0";
+import { makeRules } from "./regeln.js?v=0.50.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.50.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.50.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.50.0";
+import { makeTablet } from "./tablet.js?v=0.50.0";
+import { makeBackup } from "./sicherung.js?v=0.50.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.50.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.50.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.50.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.50.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.50.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.50.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -235,7 +235,7 @@ const WP = makeTablet({ esc, ico, ensureDevice });      // Wandpanel mit Bewegun
 const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SM = makeSmoke({ esc, ico, DEAD });
-const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), solarIn: (a, r) => EN.areas(a).includes(r.area_id), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -664,13 +664,13 @@ class HomePanelApp extends HTMLElement {
       case "heat": return info.heat ? "Heizt" : "";
       case "temp": return r.temp != null ? `${num(r.temp)}°` : "";
       case "humidity": return r.hum != null ? `${num(r.hum, 0)} %` : "";
-      case "value": return this._roomValue(r);
+      case "value": return this._signValues(r).slice(0, 3).join(", ");
     }
     return "";
   }
   // Raum fuer das Hausbild mit seinem Namensschild. Ein Rauchalarm steht immer dort, auch bei "name"
   _sign(r, info = this._info(r), open = r.loud("binary_sensor").filter((i) => this._isOn(i))) {
-    const hot = SM.hot(this, r), c = this._cfg, notes = hot ? [hot] : c.sign_text !== "wert" ? [] : c.sign_show.map((k) => [k, this._signNote(k, r, info, open)]).filter(([, t]) => t).slice(0, c.sign_count);
+    const hot = SM.hot(this, r), c = this._cfg, own = c.rooms[r.area_id]?.sign, notes = hot ? [hot] : c.sign_text !== "wert" ? [] : (own || c.sign_show).map((k) => [k, this._signNote(k, r, info, open)]).filter(([, t]) => t).slice(0, own ? 3 : c.sign_count);      // eigene Wahl des Raums geht vor
     return { hot: !!hot, id: r.area_id, name: r.name, look: this._look(r), info, warn: !hot && notes.some(([k]) => k === "openings"), sign: c.signs[r.area_id], note: hot || notes.map(([, t]) => t).join(", "),
       icons: { light: c.sign_icons.includes("light"), motion: c.sign_icons.includes("motion"), media: c.sign_icons.includes("media") ? !!MP.brief(this, r) : null } };
   }
@@ -680,6 +680,11 @@ class HomePanelApp extends HTMLElement {
   _hasPv(r) { return this._look(r).items.some((i) => i.t === "pvrow" || i.t === "panel"); }      // PV-Module im Raumbild
   _roomValue(r) { if (!this._valueId(r) && (this._hasPv(r) || EN.areas(this).includes(r.area_id))) return EN.sun(this);      // Dach mit PV: aktuelle Solarleistung
     const id = this._valueId(r); return id && !DEAD.includes(this._hass.states[id].state) ? this._value(id) : ""; }
+  // Alle fuer die Kachel gewaehlten Werte des Raums, ohne Wahl der eine von allein gefundene
+  _signValues(r) {
+    const S = this._hass.states, l = Object.keys(this._cfg.sensors).filter((i) => this._cfg.sensors[i] === "kachel" && S[i] && !DEAD.includes(S[i].state) && this._areaOf(i) === r.area_id);
+    return l.length ? l.map((i) => this._value(i)) : [this._roomValue(r)].filter(Boolean);
+  }
   _valueId(r) {
     const S = this._hass.states, own = Object.keys(this._cfg.sensors).find((i) => this._cfg.sensors[i] === "kachel" && S[i] && this._areaOf(i) === r.area_id);
     if (own || !/solar|pv/i.test(`${r.name} ${r.icon || ""}`)) return own;

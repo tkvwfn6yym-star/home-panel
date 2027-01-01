@@ -175,7 +175,8 @@ export function makeEditor(H, UI) {
     const pic = R.floorPicture(f.rooms.map((x) => a._sign(x)), layout(a, fid), { names: true, man: a._cfg.presence === "figur", sel: a._sel, fit, ...(f.roof ? { roof: roofOf(a) } : {}) }, esc), own = f.rooms.some((x) => a._cfg.signs[x.area_id]);
     return [`Grundriss ${f.name}`, "Namen dorthin ziehen, wo sie gut lesbar sind.",
       `${modeRow(a)}<div class="ed" data-key="nm-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${r ? `<b>${esc(r.name)}</b>${a._cfg.signs[sel] ? btn("signauto", "mdi:auto-fix", "Automatisch", `data-id="${esc(sel)}"`) : ""}` : `<p class="hint">Jeder Name steht automatisch auf freiem Boden, bis du ihn verschiebst.</p>`}</div></div>` +
-      grp("", pick("Auf den Schildern", "Welche Angaben das sind, wählst du beim jeweiligen Dashboard unter „Haus“", "f-sign", [["wert", "Name und Angaben"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"')) +
+      grp("", pick("Auf den Schildern", "", "f-sign", [["wert", "Name und Angaben"], ["name", "Nur Name"], ["keine", "Nichts"]], a._cfg.sign_text, 'data-act="cfg" data-id="sign_text"'), a._cfg.sign_text === "wert" && !r ? "Tippe im Bild auf einen Namen, um für diesen Raum eigene Angaben zu wählen." : "") +
+      (r && a._cfg.sign_text === "wert" ? UI.signRoom(a, r) : "") + UI.signAll(a, "nm", `, alle Räume (${a._phone ? "iPhone" : "Tablet und PC"})`) +
       (own ? `<button class="wide" data-act="signauto" data-id="*${esc(fid)}">Alle Namen automatisch platzieren</button>` : "")];
   }
   function planPage(a, fid) {
