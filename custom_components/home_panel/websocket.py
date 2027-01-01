@@ -81,6 +81,8 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
     vol.Optional("rad"): vol.In([0, 1]),
     vol.Optional("rail"): vol.In([0, 1, 2, 3]),    # Rand im Freien: 1 = Glas, 2 = gemauerte Bruestung, 3 = Attika (Blechkante am Flachdach)
+    vol.Optional("lift"): vol.All(vol.Any(int, float), vol.Range(min=0, max=9)),   # Hoehe ueber dem Boden im Grundriss (m)
+    vol.Optional("base"): vol.In([0, 1]),       # darunter: 1 = Hauswand, 0 = nichts
     vol.Optional("man"): vol.All([_NUM], vol.Length(min=2, max=2)),   # Platz der Person
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(

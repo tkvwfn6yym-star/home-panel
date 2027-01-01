@@ -43,3 +43,12 @@ test("Flachdach: acht Module, alles liegt auf dem Dach, Zahl der Module folgt de
   for (const i of items) { const [w, h] = sizeOf(i); assert.ok(i.x >= 0 && i.y >= 0 && i.x + w <= big.w && i.y + h <= big.d, i.t); }
   assert.equal(templateLook("roof2").rail, 3); assert.ok(FLOORS[big.floor]);
 });
+
+test("Angehobener Raum: liegt ueber dem Nachbarn, Hauswand und Ueberlappung stimmen", () => {
+  const info = { contacts: [], wallHouse: 1.4 }, look = (x) => ({ w: 10, d: 10, floor: "gruendach", wall: "keine", items: [], ...x }), esc = String;
+  const pic = (x) => R.floorPicture([{ id: "b", name: "Balkon", look: look({ rail: 2, floor: "deck" }), info }, { id: "d", name: "Dach", look: look({ rail: 3, ...x }), info }], { b: { x: 0, y: 5, w: 10, d: 10 }, d: { x: 0, y: 0, w: 10, d: 10 } }, { edit: true }, esc).svg;
+  const flat = pic({}), high = pic({ lift: 3 }); assert.ok(!/NaN|undefined/.test(flat + high));
+  assert.ok(flat.includes("picked bad") && !high.includes("picked bad"));                 // auf gleicher Hoehe ueberlappen sie, sonst nicht
+  assert.ok(Number(high.match(/viewBox="\S+ (\S+)/)[1]) < Number(flat.match(/viewBox="\S+ (\S+)/)[1]));      // oben ist Platz fuer das Dach
+  assert.equal(R.baseOf(look({ lift: 3, rail: 3 })), true); assert.equal(R.baseOf(look({ lift: 3, rail: 2 })), false); assert.equal(R.baseOf(look({ lift: 3, rail: 3, base: 0 })), false); assert.equal(R.baseOf(look({})), false);
+});

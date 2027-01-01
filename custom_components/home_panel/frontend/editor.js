@@ -26,6 +26,9 @@ export function makeEditor(H, UI) {
     return `<div class="sr">${text(name, sub)}${t(-.1, "mdi:minus", "kleiner")}<label class="mtr"><input type="number" inputmode="decimal" step="0.1" min="${lo.toFixed(1)}" max="${hi.toFixed(1)}" value="${n}" data-act="${set}" data-id="${id}" data-k="${k}" aria-label="${name} in Metern"/>m</label>${t(.1, "mdi:plus", "größer")}</div>`; };
   const toM = (n) => Math.round(n * R.UNIT * 10) / 10, toU = (m) => R.dm(m / R.UNIT);
   const wallSizes = (id, l) => measure(esc(id), "w", "Länge der rechten Wand", "", toM(l.w), toM(R.MIN), toM(R.MAX), "esize", "esm") + measure(esc(id), "d", "Länge der linken Wand", "", toM(l.d), toM(R.MIN), toM(R.MAX), "esize", "esm");
+  // Hoehe eines Raums im Grundriss: schnell in Etagen oder genau in Metern
+  const liftBox = (id, l) => { const v = l.lift || 0, e = esc(id); return pick("Lage", "Hebt den Raum im Bild der Etage an, zum Beispiel das Dach über den Balkon", "li-" + id, [[0, "Auf dem Boden"], [3, "Eine Etage höher"], [6, "Zwei Etagen höher"]], [0, 3, 6].includes(v) ? v : null, `data-act="eliftp" data-id="${e}"`) +
+    measure(e, "lift", "Höhe über dem Boden", "", v, 0, R.LIFT_MAX, "elift", "eliftm") + (v ? pick("Darunter", "", "lb-" + id, [[1, "Hauswand"], [0, "Nichts"]], R.baseOf(l) ? 1 : 0, `data-act="ebase" data-id="${e}"`) : ""); };
   // Aktuelle Masse eines Fensters oder einer Tuer in Metern, p = Abstand zur hinteren Ecke
   const opMeters = (o, l) => { const p = R.placeOp(o, l), { u, h } = R.opHeight(o), W = p.q.b - p.q.a, r = (n) => Math.round(n * R.UNIT * 10) / 10; return { w: r(p.w), p: r(p.a - p.q.a), h, u, maxW: Math.min(6, Math.floor(W * R.UNIT * 10) / 10), maxP: Math.max(0, r(W - p.w)) }; };
   function sizeOp(a, id, k, value) {     // k = w Breite, p Abstand, h Hoehe, u Unterkante
@@ -55,7 +58,7 @@ export function makeEditor(H, UI) {
       if (lamp) extra += select("Art", "", "ia-" + id, R.LIGHTS.map((k) => [k, R.ITEMS[k][0]]), it.t, `data-act="eart" data-id="${e}"`);
       if (it.t !== "pvrow") extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.canSize(it.t)) { const m = R.itemMeters(it), own = ["iw", "id", "ih", "iz"].some((k) => it[k] != null);
-        extra += measure(e, "iw", "Breite", "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", "Tiefe", "", m.id, .1, 6, "eown", "eownm")) + measure(e, "ih", "Höhe", "2,5 m entspricht der Raumhöhe", m.ih, .1, 2.5, "eown", "eownm") +
+        extra += measure(e, "iw", "Breite", "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", "Tiefe", "", m.id, .1, 6, "eown", "eownm")) + (it.t === "pvrow" ? "" : measure(e, "ih", "Höhe", "2,5 m entspricht der Raumhöhe", m.ih, .1, 2.5, "eown", "eownm")) +
           measure(e, "iz", "Abstand zum Boden", "0 = steht auf dem Boden", m.iz, 0, 2.3, "eown", "eownm") + (own ? `<button class="sr go2" data-act="eown0" data-id="${e}">${text("Normale Größe", "Eigene Maße entfernen")}${ico("mdi:restore")}</button>` : ""); }
       if (R.TVS.includes(it.t)) {      // Fernseher und Ambilight als ein Moebel
         const amb = R.AMBI.includes(it.t), S = a._hass.states, put = (k) => `data-act="tvset" data-id="${e}" data-k="${k}"`, tag = (q, i) => (q === r.area_id ? "" : `${a._hass.areas[q]?.name || "Ohne Raum"}: `) + (S[i].attributes.friendly_name || i);
@@ -181,11 +184,11 @@ export function makeEditor(H, UI) {
     const pos = layout(a, fid), s = f.rooms.some((r) => r.area_id === a._sel) ? a._sel : null, l = s && look(a, s);
     const pic = R.floorPicture(f.rooms.map((r) => ({ id: r.area_id, name: r.name, note: "", look: look(a, r.area_id), info: { contacts: a._info(r).contacts, cover: a._info(r).cover, wallHouse: a._cfg.wall_house } })), pos, { edit: true, sel: s, box: a._drag?.box, fit: [a._phone ? (a._w || 390) - 60 : 620, a._phone ? 400 : 480], ...(f.roof ? { roof: roofOf(a) } : {}) }, esc);
     a._box = pic.box;
-    const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.overlaps(pos[r.area_id], pos[q.area_id])));
+    const hit = f.rooms.some((r) => f.rooms.some((q) => q !== r && R.liftOf(look(a, q.area_id)) === R.liftOf(look(a, r.area_id)) && R.overlaps(pos[r.area_id], pos[q.area_id])));
     return [`Grundriss ${f.name}`, "Räume ziehen, bis sie wie in deiner Wohnung liegen. Sie rasten an ihren Nachbarn ein.",
-      `${modeRow(a)}<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">Raum antippen, um seine Größe zu ändern.</p>`}</div></div>` +
+      `${modeRow(a)}<div class="ed" data-key="pl-${esc(fid)}"><div class="stage big" data-id="${esc(fid)}">${pic.svg}</div><div class="tools">${s ? `<b>${esc(roomBy(a, s).name)}</b>${btn("spage", "mdi:sofa-outline", "Einrichten", `data-id="einrichten/${esc(s)}"`)}` : `<p class="hint">Raum antippen, um Größe und Höhe zu ändern.</p>`}</div></div>` +
       (hit ? `<p class="warn">${ico("mdi:alert-outline")}Die markierten Räume überlappen sich.</p>` : "") +
-      (s ? grp(roomBy(a, s).name, wallSizes(s, l)) : "") +
+      (s ? grp(roomBy(a, s).name, wallSizes(s, l)) + grp("Höhe", liftBox(s, l), "Räume auf verschiedenen Höhen dürfen übereinander liegen. Ein hoher Raum verdeckt, was hinter ihm steht.") : "") +
       (f.rooms.some((r) => a._cfg.plan[r.area_id]) ? `<button class="wide" data-act="preset" data-id="${esc(fid)}">Automatisch anordnen</button>` : "")];
   }
   // Etagen, die im Haus stehen: eigene Auswahl, sonst alle ueber der Ebene 0 (ohne Aussenbereich)
@@ -213,7 +216,7 @@ export function makeEditor(H, UI) {
     const { id, k, v } = d;
     if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
     if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|hmove|hauto|mreset|wallh|ehang|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|hmove|hauto|mreset|wallh|ehang|elift|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseShown(a), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_order: n }); else a._say("Mindestens eine Etage bleibt sichtbar"); return true; }
     if (act === "hmove") { const x = [...houseShown(a)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; a._save({ house_order: x }); } return true; }
@@ -271,6 +274,7 @@ export function makeEditor(H, UI) {
       case "eown0": edit(({ iw, id: x, ih, iz, ...i }) => i); break;
       case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
       case "stairm": edit((i) => { const now = k === "h" ? i.h ?? 2.5 : toM(i[k] || { b: 3, m: 5 }[k]), n = Math.round((d.set ? Number(v) : now + Number(v)) * 10) / 10, [lo, hi] = { h: [.5, 3], b: [.5, 3], m: [.3, 6] }[k], c = Math.max(lo, Math.min(hi, n)); return { ...i, [k]: k === "h" ? c : toU(c) }; }); break;
+      case "elift": { const n = Math.round(Math.max(0, Math.min(R.LIFT_MAX, d.set ? Number(v) : (l.lift || 0) + Number(v))) * 10) / 10; a._save(withLook(a, id, { lift: n })); break; }
       case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, c: v })); break;
@@ -323,8 +327,8 @@ export function makeEditor(H, UI) {
     }
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }
     if (act === "ecol" || act === "wset") return click(a, act, { ...d, v: value });
-    const typed = { eownm: "eown", esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", stairs: "stairm", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
-    if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0 || (n === 0 && d.k === "iz")) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
+    const typed = { eownm: "eown", esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", eliftm: "elift", stairs: "stairm", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
+    if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0 || (n === 0 && ["iz", "lift"].includes(d.k))) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
     if (act === "om") { sizeOp(a, d.id, d.k, parseFloat(String(value).replace(",", "."))); return true; }
     if (act === "ilight") {                // welche Lampe die Leuchte im Bild einschaltet
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i; const { e, ...rest } = i; return value ? { ...rest, e: value } : rest; }) })); return true;
@@ -345,6 +349,8 @@ export function makeEditor(H, UI) {
       const H2 = { ...a._cfg.house_rooms }, plan = { ...a._cfg.plan }; if (value) H2[d.id] = value; else delete H2[d.id]; delete plan[d.id];
       a._save({ house_rooms: H2, plan }); return true;
     }
+    if (act === "eliftp") { a._save(withLook(a, d.id, { lift: Number(value) })); return true; }
+    if (act === "ebase") { a._save(withLook(a, d.id, { base: Number(value) })); return true; }
     if (act === "erail") { a._save(withLook(a, d.id, { rail: Number(value) })); return true; }
     if (act === "elook") { a._save(withLook(a, d.id, { [d.k]: value })); return true; }
     if (act === "etpl") {

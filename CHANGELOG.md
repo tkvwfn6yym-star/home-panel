@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.46.0 (01.01.2027)
+
+- Neu: Höhe je Raum im Grundriss einer Etage, in Etagen oder in Schritten von 0,1 m bis 9 m. So liegt das Dach über dem Balkon. Darunter steht wahlweise eine Hauswand oder nichts. Räume auf verschiedenen Höhen dürfen übereinander liegen.
+
 ## 0.45.0 (01.01.2027)
 
 - Neu: Vorlage „Flachdach mit PV“ für einen Bereich wie „Dach“: Gründach mit Kiesrand, Blechkante rundum, geneigte PV-Reihen, Dachabläufe und Lüfterrohre. Alles lässt sich auch einzeln einfügen und verschieben.
