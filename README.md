@@ -160,6 +160,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Medien
 - Lautsprecher kommen aus Home Assistant (`media_player`). Ist Music Assistant eingerichtet, laufen Wiedergabe, Suche und Auswahl darüber.
+- Die Warteschlange liest `media.py` über die Verbindung der Integration `music_assistant` (geprüft mit HA 2026.12), weil Home Assistant selbst nur den laufenden und den nächsten Titel anbietet. Gezeigt werden bis zu 100 kommende Titel. Ändert sich die Integration, fehlt nur diese Liste.
+- Kommt die Musik aus einer anderen App, kennt Music Assistant die Warteschlange nicht.
 - Doppelte Einträge erkennt das Panel an der Kennung oder Netzwerkadresse des Geräts.
 - Einstellungen > Räume und Geräte > Medien: je Gerät immer, nur bei Wiedergabe oder nie zeigen. Ohne Angabe erscheinen Lautsprecher immer, Fernseher, Konsolen und Rechner nur bei Wiedergabe.
 - Einstellungen > Grundriss und Einrichtung > Räume > Raum > „Lautsprecher“ stellt das passende Möbel in den Raum.
@@ -247,7 +249,8 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `away.py` | Anwesenheit im Urlaub simulieren |
-| `frontend/medien.js` | Medien: Karten, Fenster, Music Assistant |
+| `media.py` | Warteschlange von Music Assistant |
+| `frontend/medien.js` | Medien: großer und kompakter Player, Music Assistant |
 | `plan.py` | Geplante Reinigungen starten |
 | `frontend/energie.js` | Ansicht Energie |
 | `frontend/geraete.js` | Eigene Einstellungen je Gerät |

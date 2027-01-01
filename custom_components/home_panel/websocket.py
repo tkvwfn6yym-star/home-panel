@@ -10,10 +10,10 @@ try:
 except ImportError:
     import voluptuous as vol          # bis HA 2026.11
 
-from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
@@ -21,6 +21,7 @@ from homeassistant.helpers.dispatcher import (
 
 from .backup import async_store, merge, share_home, snapshot, upgrade
 from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
+from .media import async_queue, async_queue_do
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -424,6 +425,38 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_start)
     websocket_api.async_register_command(hass, ws_tablet_touch)
     websocket_api.async_register_command(hass, ws_tablet_test)
+    websocket_api.async_register_command(hass, ws_queue)
+    websocket_api.async_register_command(hass, ws_queue_do)
+
+
+_PLAYER = vol.Match(r"^media_player\.[a-z0-9_]+$")
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/queue", vol.Required("entity"): _PLAYER})
+@websocket_api.async_response
+async def ws_queue(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Warteschlange eines Lautsprechers (Music Assistant)."""
+    if not connection.user.permissions.check_entity(msg["entity"], POLICY_READ):
+        raise Unauthorized
+    connection.send_result(msg["id"], await async_queue(hass, msg["entity"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/queue/do",
+        vol.Required("entity"): _PLAYER,
+        vol.Required("item"): vol.All(str, vol.Length(min=1, max=100)),
+        vol.Required("what"): vol.In(["play", "move", "remove"]),
+        vol.Optional("shift", default=0): vol.All(int, vol.Range(min=-500, max=500)),
+    }
+)
+@websocket_api.async_response
+async def ws_queue_do(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Titel der Warteschlange starten, verschieben oder entfernen. Wer schalten darf, darf auch das."""
+    if not connection.user.permissions.check_entity(msg["entity"], POLICY_CONTROL):
+        raise Unauthorized
+    await async_queue_do(hass, msg["entity"], msg["item"], msg["what"], msg["shift"])
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command({vol.Required("type"): "home_panel/config/subscribe"})

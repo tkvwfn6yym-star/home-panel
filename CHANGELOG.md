@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.44.0 (01.01.2027)
+
+- Geändert: Die Ansicht „Medien“ ist ein großer Player: links Cover, Titel, Fortschritt, Wiedergabe und Lautstärke, rechts „Als Nächstes“, „Musik“ und „Lautsprecher“. Der Hintergrund nimmt die Farben des Covers an. Oben wählst du den Raum. Ein Tipp auf das Cover öffnet ihn bildschirmfüllend.
+- Neu: Warteschlange von Music Assistant. Antippen startet einen Titel, am Griff lässt er sich verschieben.
+- Neu: Stern legt den laufenden Titel bei Music Assistant als Favorit ab.
+- Geändert: In der Raumansicht und auf der Statuskarte steht ein kompakter Player mit Bild, Titel, Pause, Weiter und Lautstärke. Antippen öffnet den großen.
+- Geändert: Steht in einem Raum nur ein Lautsprecher, heißt er wie der Raum.
+
 ## 0.43.1 (01.01.2027)
 
 - Neu: Sichtbare Szenen je Raum auswählen, einzeln oder eine ganze Gruppe (z. B. „Obergeschoss“) auf einmal. Zu finden unter Räume und Geräte > Raum > „Szenen“ oder über „Auswählen“ neben den Szenen in der Seitenleiste.
