@@ -2,6 +2,7 @@
   "domain": "home_panel",
   "name": "Home-Panel",
   "after_dependencies": ["automation", "energy", "media_source", "recorder", "scene", "tts"],
+  "categories": ["blinds_curtains", "energy", "lighting"],
   "codeowners": ["@tkvwfn6yym-star"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
@@ -11,5 +12,5 @@
   "issue_tracker": "https://github.com/tkvwfn6yym-star/home-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.59.0"
+  "version": "0.59.1"
 }

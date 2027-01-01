@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.0";
+import { tr, LOC } from "./texte.js?v=0.59.1";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);

@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.59.1 (01.01.2027)
+
+- Technik: Kategorien für den Marketplace (Beschattung, Energie, Beleuchtung) im Manifest, Prüfungen auf aktuelle Bausteine von GitHub umgestellt. An der Bedienung ändert sich nichts.
+
 ## 0.59.0 (01.01.2027)
 
 - Neu: Eigenes Symbol für Home-Panel, sichtbar in Home Assistant unter Geräte & Dienste und im Marketplace.

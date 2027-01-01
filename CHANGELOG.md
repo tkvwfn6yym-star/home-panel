@@ -2,6 +2,10 @@
 
 Entries before 0.59.0 are a summary. The complete history is available in German: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 0.59.1 (2027-01-01)
+
+- Technical: Marketplace categories (blinds, energy, lighting) in the manifest, updated check workflow. No changes to the interface.
+
 ## 0.59.0 (2027-01-01)
 
 - New: Home-Panel has its own icon, shown in Home Assistant under Devices & services and in the Marketplace.

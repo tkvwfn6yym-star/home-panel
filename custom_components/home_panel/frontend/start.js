@@ -4,7 +4,7 @@
  * Element gibt es sofort, es reicht die Werte an home-panel-app weiter, sobald
  * Texte und Oberflaeche da sind. So kennt jede Datei beim Laden schon die Sprache.
  * ========================================================================== */
-import { load, pick, locale } from "./texte.js?v=0.59.0";
+import { load, pick, locale } from "./texte.js?v=0.59.1";
 const PROPS = ["hass", "panel", "narrow", "route"], key = (h) => `${pick(h?.language)}|${locale(h?.language, h?.locale?.time_format)}`;
 let ready = null, used = null;
 
@@ -23,7 +23,7 @@ class HomePanelStart extends HTMLElement {
   async _start(hass) {
     if (this._busy) return; this._busy = true;
     try {
-      ready ??= load(hass).catch((e) => console.warn("Home-Panel: could not load the language, falling back to German", e)).then(() => { used = key(hass); return import("./home-panel.js?v=0.59.0"); });
+      ready ??= load(hass).catch((e) => console.warn("Home-Panel: could not load the language, falling back to German", e)).then(() => { used = key(hass); return import("./home-panel.js?v=0.59.1"); });
       await ready;
       const app = document.createElement("home-panel-app"); for (const k of PROPS) if (this._v[k] !== undefined) app[k] = this._v[k];
       this._app = app; this.replaceChildren(app);
