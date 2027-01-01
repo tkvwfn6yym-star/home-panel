@@ -53,7 +53,7 @@ def test_same_languages_and_version():
 
 
 def test_pick():
-    assert [texte.pick(x) for x in ("de", "de-CH", "en-GB", "fr", None)] == ["de", "de", "en", "en", "de"]
+    assert [texte.pick(x) for x in ("de", "de-CH", "en-GB", "fr-CA", "pt", None)] == ["de", "de", "en", "fr", "en", "de"]
 
 
 @pytest.mark.english
@@ -66,3 +66,27 @@ async def test_english(hass, enable_custom_integrations):
     from custom_components.home_panel.voice import spoken
 
     assert spoken("Bad, EG") == "Bad, EG"                 # Abkuerzungen nur im Deutschen ausschreiben
+
+
+@pytest.mark.parametrize("lang", texte.LANGS)
+def test_setup_dialog(lang):
+    """Auch der Einrichtungsdialog von Home Assistant ist uebersetzt."""
+    words = json.loads((BASE / "translations" / f"{lang}.json").read_text("utf-8"))
+    assert words["config"]["step"]["user"]["title"] and words["config"]["abort"]["already_configured"]
+
+
+def test_voice_language(monkeypatch):
+    """Die Durchsage nimmt eine Stimme in der Sprache der Texte, nicht immer eine deutsche."""
+    from types import SimpleNamespace
+
+    from homeassistant.components import tts
+
+    from custom_components.home_panel import voice
+
+    known = ["de-AT", "de-DE", "en-GB", "en-US", "fr-CA", "fr-FR", "nl", "es_MX"]
+    hass = SimpleNamespace(data={tts.DATA_COMPONENT: SimpleNamespace(get_entity=lambda _: SimpleNamespace(supported_languages=known))})
+    got = {}
+    for lang in texte.LANGS:
+        monkeypatch.setattr(voice, "language", lambda lang=lang: lang)
+        got[lang] = voice.Announcer(hass)._language("tts.x")
+    assert got == {"de": "de-DE", "en": "en-US", "fr": "fr-FR", "nl": "nl", "es": "es_MX", "it": None}

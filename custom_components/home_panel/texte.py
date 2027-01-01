@@ -18,8 +18,9 @@ from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
-LANGS = ("de", "en")                  # wie in frontend/texte.js
+LANGS = ("de", "en", "fr", "nl", "es", "it")      # wie in frontend/texte.js
 _words: dict[str, str] = {}
+_lang = ["de"]                        # gerade geladene Sprache
 
 
 def pick(language: str | None) -> str:
@@ -40,6 +41,7 @@ async def async_load(hass: HomeAssistant) -> None:
             words = await hass.async_add_executor_job(_read, lang)
         except (OSError, ValueError) as err:
             _LOGGER.warning("Sprache %s nicht geladen, es bleibt Deutsch: %s", lang, err)
+    _lang[0] = lang if words else "de"
     _words.clear()
     _words.update(words)
 
@@ -48,6 +50,11 @@ def tr(text: str, *values: Any) -> str:
     """Text in der eingestellten Sprache, Werte der Reihe nach eingesetzt."""
     out = _words.get(text, text)
     return re.sub(r"\{(\d)\}", lambda m: str(values[int(m[1])]), out) if values else out
+
+
+def language() -> str:
+    """Sprache der Meldungen und Durchsagen, z. B. "fr"."""
+    return _lang[0]
 
 
 def german() -> bool:

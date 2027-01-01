@@ -6,7 +6,7 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.57.0";
+import { tr } from "./texte.js?v=0.58.0";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
@@ -472,10 +472,10 @@ export const TEMPLATES = {
 };
 const RULES = [
   [/bed|schlaf/, "bed"], [/sofa|wohn|living|lounge/, "sofa"], [/chair-rolling|desk|b(ü|u)ro|studio|arbeit|office|study/, "desk"],
-  [/controller|kinder|teddy|kids|child|nursery|playroom/, "kids"], [/fridge|stove|k(ü|u)che|kitchen/, "kitchen"], [/bowl|table|ess|dining/, "table"],
+  [/controller|kinder|teddy|kids|child|nursery|playroom/, "kids"], [/fridge|stove|k(ü|u)che|kitchen/, "kitchen"], [/bowl|table|\bess|ess(zimmer|platz|ecke|tisch|bereich)|dining/, "table"],
   [/shower|bath|bad/, "bath"], [/paper-roll|toilet|wc|restroom/, "wc"], [/solar|pv/, "solar"],
   [/balcony|balkon|terras|garten|terrace|patio|garden/, "terrace"], [/garage|schuppen|bike|shed/, "bikes"], [/door|eingang|entrance|entry/, "door"],
-  [/hanger|flur|diele|hallway|corridor/, "hall"], [/nas|server|netzwerk|network|fuse|sicherung/, "rack"], [/cart|tools|abstell|technik|keller|storage|utility|basement|laundry/, "shelf"],
+  [/hanger|flur|diele|hallway|corridor/, "hall"], [/\bnas\b|server|netzwerk|network|fuse|sicherung/, "rack"], [/cart|tools|abstell|technik|keller|storage|utility|basement|laundry/, "shelf"],
 ];
 export const templateLook = (kind) => {
   const out = kind === "terrace" || kind === "solar";
@@ -486,7 +486,16 @@ export const templateLook = (kind) => {
 let WALLSTD = "", FLOORSTD = "";
 export const setWall = (c) => { WALLSTD = WALLS[c] && c !== "keine" ? c : ""; };
 export const setFloor = (c) => { FLOORSTD = FLOORS[c] ? c : ""; };      // ebenso der Boden (Einstellungen > Boeden)
-const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1];
+/* Raumnamen auf Franzoesisch, Niederlaendisch, Spanisch und Italienisch, ohne Akzente. Sie gelten nur, wenn
+ * RULES nichts findet. Die Reihenfolge zaehlt: "chambre d'enfant" vor "chambre", "bijkeuken" vor "keuken". */
+const RULES_MORE = [
+  [/enfant|bebe|salle de jeu|infantil|\bnin[oa]s?\b|cameretta|bambin|speelkamer/, "kids"], [/bijkeuken|cellier|buanderie|debarras|\bcave\b|grenier|berging|zolder|kelder|wasruimte|trastero|lavadero|despensa|sotano|desvan|ripostiglio|lavanderia|cantina|soffitta|dispensa/, "shelf"],
+  [/chambre|slaap|dormitorio|habitacion|alcoba|letto|matrimoniale/, "bed"], [/salle a manger|eetkamer|comedor|pranzo/, "table"], [/salon|sejour|woon|zitkamer|sala de estar|soggiorno|salotto/, "sofa"],
+  [/bureau|kantoor|werkkamer|despacho|oficina|ufficio/, "desk"], [/cuisine|keuken|cocina|cucina/, "kitchen"], [/salle de bain|salle d.eau|\bbano\b|bagno|doccia|ducha/, "bath"], [/\baseo\b|inodoro|servizi/, "wc"],
+  [/balcon|terraz|jardin|tuin|giardino|veranda/, "terrace"], [/garaje|schuur|cabanon|cobertizo|capanno/, "bikes"], [/couloir|\bgang\b|\bhal\b|overloop|pasillo|corridoio|disimpegno|palier/, "hall"], [/entree|entrada|recibidor|ingresso|inkom|vestibule/, "door"],
+];
+const plainText = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1] || RULES_MORE.find(([re]) => re.test(plainText(s)))?.[1];
 export const roomKind = (room) => test(room.name) || test(room.icon) || null;      // erkannte Raumart, sonst null
 export function lookOf(room, own) {
   const t = templateLook(test(room.name) || test(room.icon) || "plain"), inside = (own?.wall || t.wall) !== "keine",      // Balkon und Terrasse behalten ihren Boden

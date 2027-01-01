@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.57.0";
+import { tr, LOC } from "./texte.js?v=0.58.0";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -131,7 +131,7 @@ export function makeEditor(H, UI) {
           return [i, same.length < 2 ? R.OPS[o.t][0] : `${R.OPS[o.t][0]} ${o.e && S[o.e] && a._roomOf(o.e) && a._roomOf(o.e) !== r ? a._roomOf(o.e).name : same.indexOf(o) + 1}`];
         }), on, `data-act="opick" data-id="${e}"`) : "") + `<div class="sr col">${text(tr("Einfügen"), "")}<div class="cats in wrap2">${Object.entries(R.OPS).map(([k, v]) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="${k}">${ico("mdi:plus")}${v[0]}</button>`).join("")}</div></div>` +
         (doors.length ? `<div class="sr col">${text(tr("Tür zu einem anderen Raum"), tr("Übernimmt den Türsensor des Raums, falls vorhanden. Ziehe die Tür danach an die richtige Wand."))}<div class="cats in wrap2">${doors.map((q) => `<button class="opt" data-act="oadd" data-id="${e}" data-v="door" data-to="${esc(q.area_id)}" data-e="${esc(doorOf(a, q))}">${ico("mdi:plus")}${esc(q.name)}</button>`).join("")}</div></div>` : "") +
-        lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), tr("Sensor ohne Platz im Raumbild"))}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras|balcony|patio/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}${tr("Einfügen")}</button></div>`).join("") +
+        lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), tr("Sensor ohne Platz im Raumbild"))}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras|balcon|balc[oó]n|patio|terraz|porta-?finestra/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}${tr("Einfügen")}</button></div>`).join("") +
         (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text(tr("Automatisch anordnen"), tr("Verwirft die eigene Lage von Fenstern, Türen und Heizkörpern"))}${ico("mdi:auto-fix")}</button>` : ""), tr("Ziehe sie im Bild an die richtige Stelle, auch an eine andere Wand."))) +
       grp(tr("Leuchten"), (lit.length ? pick(tr("Auswählen und bearbeiten"), "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
         (free.length ? `<div class="sr col">${text(tr("Lampen aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Im Bild leuchten sie zusammen mit der echten Lampe."))}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),

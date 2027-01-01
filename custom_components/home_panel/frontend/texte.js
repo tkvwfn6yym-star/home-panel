@@ -8,7 +8,7 @@
  * (und in LANGS in texte.py, dort fuer Handy-Meldungen und Durchsagen).
  * Die Texte muessen geladen sein, bevor home-panel.js startet, das macht start.js.
  * ========================================================================== */
-export const LANGS = ["de", "en"];
+export const LANGS = ["de", "en", "fr", "nl", "es", "it"];
 let dict = {};
 export let LANG = "de", LOC = "de-DE";          // LOC = Schreibweise von Zahlen, Datum und Uhrzeit
 

@@ -283,10 +283,13 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Sprachen
 
+Vorhanden: Deutsch, Englisch, Französisch, Niederländisch, Spanisch, Italienisch. Alle anderen zeigen Englisch.
+
 Im Code stehen die Texte auf Deutsch, in `tr("…")`. Übersetzungen liegen in `frontend/texte/<sprache>.json`. So kommt eine Sprache dazu:
 
-1. `frontend/texte/en.json` kopieren, zum Beispiel nach `fr.json`, und die rechte Seite übersetzen. `{0}`, `{1}` und Leerzeichen am Rand stehen lassen, keine geraden Anführungszeichen (`"`) verwenden.
+1. `frontend/texte/en.json` kopieren, zum Beispiel nach `pl.json`, und die rechte Seite übersetzen. `{0}`, `{1}` und Leerzeichen am Rand stehen lassen, keine geraden Anführungszeichen (`"`) verwenden.
 2. Das Kürzel in `LANGS` eintragen, in `frontend/texte.js` und in `texte.py`.
-3. Tests laufen lassen: `tests/test_texte.py` meldet fehlende und veraltete Texte.
+3. Den Einrichtungsdialog in `translations/<sprache>.json` ergänzen und typische Raumnamen in `RULES_MORE` (`frontend/raum.js`).
+4. Tests laufen lassen: `tests/test_texte.py` meldet fehlende und veraltete Texte.
 
 Hat ein deutsches Wort zwei Bedeutungen, unterscheidet sie ein Zusatz, der nie angezeigt wird: `tr("Titel¦Musik")`.

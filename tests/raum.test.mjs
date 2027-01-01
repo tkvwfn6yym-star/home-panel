@@ -52,3 +52,12 @@ test("Angehobener Raum: liegt ueber dem Nachbarn, Hauswand und Ueberlappung stim
   assert.ok(Number(high.match(/viewBox="\S+ (\S+)/)[1]) < Number(flat.match(/viewBox="\S+ (\S+)/)[1]));      // oben ist Platz fuer das Dach
   assert.equal(R.baseOf(look({ lift: 3, rail: 3 })), true); assert.equal(R.baseOf(look({ lift: 3, rail: 2 })), false); assert.equal(R.baseOf(look({ lift: 3, rail: 3, base: 0 })), false); assert.equal(R.baseOf(look({})), false);
 });
+
+test("Raumart wird in allen Sprachen am Namen erkannt", () => {
+  const want = { bed: ["Schlafzimmer", "Bedroom", "Chambre parents", "Slaapkamer", "Dormitorio", "Camera da letto"], kids: ["Kinderzimmer", "Chambre d’enfant", "Kinderkamer", "Habitación infantil", "Cameretta"],
+    sofa: ["Wohnzimmer", "Salon", "Woonkamer", "Salón", "Soggiorno"], kitchen: ["Küche", "Cuisine", "Keuken", "Cocina", "Cucina"], table: ["Esszimmer", "Essplatz", "Salle à manger", "Eetkamer", "Comedor", "Sala da pranzo"],
+    bath: ["Badezimmer", "Salle de bains", "Badkamer", "Cuarto de baño", "Bagno"], hall: ["Flur", "Couloir", "Gang", "Hal", "Pasillo", "Corridoio"], door: ["Eingang", "Entrée", "Entrada", "Ingresso"],
+    desk: ["Büro", "Bureau", "Kantoor", "Despacho", "Ufficio"], terrace: ["Balkon", "Balcon", "Terraza", "Giardino", "Tuin"], shelf: ["Abstellraum", "Buanderie", "Bijkeuken", "Trastero", "Ripostiglio"], wc: ["Gäste WC", "Toilettes", "Aseo"], rack: ["Netzwerkschrank", "NAS"] };
+  for (const [kind, names] of Object.entries(want)) for (const name of names) assert.equal(R.roomKind({ name }), kind, name);
+  assert.equal(R.roomKind({ name: "Gimnasio" }), null); assert.equal(R.roomKind({ name: "Xyz", icon: "mdi:nas" }), "rack");
+});

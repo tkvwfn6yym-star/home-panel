@@ -26,7 +26,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from .const import URL_STATIC
-from .texte import german
+from .texte import german, language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,12 +71,17 @@ class Announcer:
 
     @callback
     def _language(self, entity: str) -> str | None:
-        """Deutsch in der Schreibweise dieser Sprachausgabe. None = kann kein Deutsch."""
+        """Sprache der Durchsage in der Schreibweise dieser Sprachausgabe. None = kann sie nicht sprechen."""
         from homeassistant.components import tts
 
         engine = self.hass.data[tts.DATA_COMPONENT].get_entity(entity)
         known = list(engine.supported_languages) if engine else []
-        return next((x for want in ("de-DE", "de_DE", "de") for x in known if x == want), None) or next((x for x in known if x.lower().startswith("de")), None)
+        short = language()
+        home = {"en": "US"}.get(short, short.upper())           # zuerst das Stammland der Sprache, dann jede Variante
+        wanted = (f"{short}-{home}", f"{short}_{home}", short)
+        return next((x for want in wanted for x in known if x == want), None) or next(
+            (x for x in known if re.split(r"[-_]", x.lower())[0] == short), None
+        )
 
     async def _make(self, text: str, wanted: str) -> str | None:
         """Text erzeugen (und speichern lassen). Liefert die Adresse oder None."""

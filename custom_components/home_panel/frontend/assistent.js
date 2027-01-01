@@ -7,13 +7,13 @@
  * Jeder Schritt schreibt in dieselben Einstellungen wie die normalen Seiten.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine aus settings.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.57.0";
+import { tr } from "./texte.js?v=0.58.0";
 
 const NEED = [2026, 10];               // wie "homeassistant" in hacs.json
 /* Namen, die nichts ueber das Geraet sagen: Funkadressen ("0x2868..."), Modell mit Kennung ("lumi.sensor_a1b2"),
    nackte Entitaets-Kennungen ("light.lampe_3") oder nur die Art ("Light 2"). */
 const VAGUE = [/0x[0-9a-f]{6,}/i, /\b(?:[0-9a-f]{2}[:_-]){4,}[0-9a-f]{2}\b/i, /^[a-z_]+\.[a-z0-9_]+$/, /\b(?=[a-z]*\d)(?=\d*[a-z])[0-9a-f]{8,}\b/i,
-  /^(?:light|lamp|lampe|licht|switch|schalter|plug|steckdose|sensor|cover|rollladen|device|ger(?:ä|ae)t|entity|unknown|unbenannt|shelly|tasmota|sonoff|esp(?:home)?|tuya)[ _-]*\d*$/i];
+  /^(?:light|lamp|lampe|licht|switch|schalter|plug|steckdose|sensor|cover|rollladen|device|ger(?:ä|ae)t|entity|unknown|unbenannt|shelly|tasmota|sonoff|esp(?:home)?|tuya|lumi[eè]re|luz|luce|lampada|l[aá]mpara|prise|stekker|enchufe|presa|interrupteur|interruptor|interruttore|schakelaar|capteur|sensore|volet|rolluik|persiana|tapparella|appareil|apparaat|dispositivo)[ _-]*\d*$/i];
 export const vague = (name) => { const n = String(name || "").trim(); return !n || VAGUE.some((re) => re.test(n)); };
 
 /* Pruefung der Voraussetzungen. Rein rechnend, damit sie sich testen laesst.

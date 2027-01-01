@@ -6,30 +6,30 @@
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.57.0";
+import { tr, LOC, HOUR, LANG } from "./texte.js?v=0.58.0";
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.57.0";
-import * as R from "./raum.js?v=0.57.0";
-import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.57.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.57.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.57.0";
-import { makeAutomations } from "./automationen.js?v=0.57.0";
-import { makeBattery } from "./akku.js?v=0.57.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.57.0";
-import { makeRules } from "./regeln.js?v=0.57.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.57.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.57.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.57.0";
-import { makeTablet } from "./tablet.js?v=0.57.0";
-import { makeBackup } from "./sicherung.js?v=0.57.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.57.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.57.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.57.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.57.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.57.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.57.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.58.0";
+import * as R from "./raum.js?v=0.58.0";
+import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.58.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.58.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.58.0";
+import { makeAutomations } from "./automationen.js?v=0.58.0";
+import { makeBattery } from "./akku.js?v=0.58.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.58.0";
+import { makeRules } from "./regeln.js?v=0.58.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.58.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.58.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.58.0";
+import { makeTablet } from "./tablet.js?v=0.58.0";
+import { makeBackup } from "./sicherung.js?v=0.58.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.58.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.58.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.58.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.58.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.58.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.58.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -42,7 +42,7 @@ const domainOf = (id) => id.split(".")[0];
 const num = (v, d = 1) => Number(v).toLocaleString(LOC, { maximumFractionDigits: d });
 const DEAD = ["unavailable", "unknown"];
 
-const DEFAULTS = { title: tr("Zuhause"), theme: "auto", weather: "", idle_minutes: 2,
+const DEFAULTS = { title: tr("Zuhause¦Titel"), theme: "auto", weather: "", idle_minutes: 2,
   area_order: [], hidden_areas: [], hidden_entities: [], shown_entities: [],      // shown = trotz automatischem Ausblenden zeigen
   locked_entities: [],
   calendars: [], todo_lists: [], saver_minutes: 5, saver_color: "#16302b", saver_show: ["clock", "date", "weather", "events", "todo"],
@@ -95,8 +95,8 @@ const OPEN_KINDS = { fenster: tr("Fenster"), aussentuer: tr("Außentür"), zimme
 const openKind = (hass, own, id) => {      // eigene Wahl geht vor, sonst nach Geraeteklasse und Name
   if (own[id]) return own[id];
   const a = hass.states[id]?.attributes || {}, n = `${a.friendly_name || ""} ${id}`.toLowerCase();
-  if (a.device_class === "window" || (a.device_class === "opening" && /fenster|window/.test(n))) return "fenster";
-  return /(zimmer|innen)t(ü|ue)r|(room|inner|interior)[ _-]?door/.test(n) ? "zimmertuer" : "aussentuer";
+  if (a.device_class === "window" || (a.device_class === "opening" && /fenster|window|fen[eê]tre|\braam|ventana|finestra/.test(n))) return "fenster";
+  return /(zimmer|innen)t(ü|ue)r|(room|inner|interior)[ _-]?door|porte[ _-](int|de (la )?chambre)|(binnen|kamer)deur|puerta[ _-]int|porta[ _-]intern/.test(n) ? "zimmertuer" : "aussentuer";
 };
 const MOTION = ["motion", "occupancy", "presence"];
 // Art eines Geraets im Panel. Binaersensoren sind je nach Klasse Oeffnung oder Bewegung.
@@ -341,7 +341,7 @@ class HomePanelApp extends HTMLElement {
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = this._hass.connection.subscribeMessage(
       (c) => {
-        if (c.title === "Zuhause") c.title = tr("Zuhause");      // Vorgabe aus const.py, steht dort deutsch
+        if (c.title === "Zuhause") c.title = tr("Zuhause¦Titel");      // Vorgabe aus const.py, steht dort deutsch
         this._base = c; this._apply();
         if (!this._ready) { this._ready = true; this._goHome(); SETTINGS.wizard.begin(this); WP.touch(this, false); }        // beim Oeffnen: Startbildschirm
         this._resetIdle(); this._queue();
@@ -482,7 +482,7 @@ class HomePanelApp extends HTMLElement {
     // Der grosse Raum gilt nur, solange er auch daneben geoeffnet ist
     if (this._focus && (this._phone || this._view?.type !== "room" || this._view.id !== this._focus || !this._m.rooms.some((r) => r.area_id === this._focus))) this._focus = null;
     const next = document.createElement("div");
-    next.id = "app"; next.lang = "de";   // fuer die Silbentrennung
+    next.id = "app"; next.lang = LANG;   // fuer die Silbentrennung
     next.className = (this._phone ? "phone" : "tablet") + (this._dark() ? " dark" : "");
     next.setAttribute("style", schemeStyle(this._cfg.accent, this._cfg.tone, this._dark()) + `;--side:${this._sideW}px`);
     next.innerHTML = (this._view?.type === "settings" ? SETTINGS.view(this) : this._phone ? this._phoneView() : this._tabletView()) + CAMERA.big(this) + WX.view(this) + EN.popup(this) + DV.view(this) + MP.view(this) + this._dialog() + SM.overlay(this) +
@@ -598,7 +598,7 @@ class HomePanelApp extends HTMLElement {
     const mo = room.loud("motion").filter((i) => !this._dead(i));
     const heat = room.loud("climate").filter((i) => !this._dead(i));
     // Kontakte fuer das Raumbild; nicht erreichbare gelten als geschlossen
-    const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe|balcony|patio|sliding/i.test(S[id].attributes.friendly_name || id) }));
+    const contacts = room.of("binary_sensor").map((id) => ({ id, kind: this._openKind(id), glass: covers.length > 0 || /balkon|terras|schiebe|balcon|balc[oó]n|patio|sliding|terraz|schuif|coulissant|corredera|scorrevole|porta-?finestra/i.test(S[id].attributes.friendly_name || id) }));
     const machines = this._cfg.machines ? this._machines(room.area_id) : [];
     return { badges: this._cfg.badges, machines, machineOf: (i) => { const m = this._cfg.machines && this._machineDefs().find((x) => x.id === i); return m && this._machine(m); },
       wallRoom: this._cfg.wall_room, wallHouse: this._cfg.wall_house, fit: this._cfg.wall_fit, contacts, nameOf: (i) => this._hass.areas[i]?.name, tvOn: (i) => this._tvOn(i), soundOn: (i) => MP.playsAt(this, i), soundName: (i) => (S[i] ? esc(S[i].attributes.friendly_name || i) : ""), isOpen: (i) => this._isOn(i), lightOf: (i) => (this._isOn(i) ? Object.assign([...(S[i].attributes.rgb_color || [255, 190, 96])], { level: (S[i].attributes.brightness ?? 255) / 255 }) : null),
@@ -867,7 +867,7 @@ class HomePanelApp extends HTMLElement {
       if (o.mode === "custom") set.push(`<p class="hint">${tr("Verwendet die Einstellungen, die du in der App des Roboters je Raum hinterlegt hast.")}</p>`);
       if (sucks) set.push(seg("fan", CLEAN_TITLE.fan, this._choices(v, "fan"), CLEAN_DE.fan));
       if (mops) for (const k of ["water", "route"]) set.push(seg(k, CLEAN_TITLE[k], this._choices(v, k), CLEAN_DE[k]));
-      if (c.repeat) set.push(seg("passes", tr("Durchgänge"), [1, 2, 3], { 1: "1-mal", 2: "2-mal", 3: "3-mal" }));
+      if (c.repeat) set.push(seg("passes", tr("Durchgänge"), [1, 2, 3], Object.fromEntries([1, 2, 3].map((n) => [n, tr("{0}-mal", n)]))));
       if (mops && dockErr) set.push(`<p class="warn">${ico("mdi:alert-outline")}${tr("Zum Wischen bitte zuerst die Station prüfen: {0}.", esc(dockErr))}</p>`);
       set.push(`<button class="wide go" data-act="cstart" ${at}${o.areas.length ? "" : " disabled"}>${o.areas.length ? tr("{0} reinigen", esc(o.areas.length > 2 ? tr("{0} Räume", o.areas.length) : o.areas.map(nameOf).join(tr(tr(" und "))))) : tr("Räume auswählen")}</button>`);
     }
