@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.48.0";
-import * as R from "./raum.js?v=0.48.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.48.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.48.0";
-import { makeAutomations } from "./automationen.js?v=0.48.0";
-import { makeBattery } from "./akku.js?v=0.48.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.48.0";
-import { makeRules } from "./regeln.js?v=0.48.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.48.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.48.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.48.0";
-import { makeTablet } from "./tablet.js?v=0.48.0";
-import { makeBackup } from "./sicherung.js?v=0.48.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.48.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.48.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.48.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.48.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.48.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.48.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.49.0";
+import * as R from "./raum.js?v=0.49.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.49.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.49.0";
+import { makeAutomations } from "./automationen.js?v=0.49.0";
+import { makeBattery } from "./akku.js?v=0.49.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.49.0";
+import { makeRules } from "./regeln.js?v=0.49.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.49.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.49.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.49.0";
+import { makeTablet } from "./tablet.js?v=0.49.0";
+import { makeBackup } from "./sicherung.js?v=0.49.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.49.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.49.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.49.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.49.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.49.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.49.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -70,6 +70,7 @@ const DEFAULTS = { title: "Zuhause", theme: "auto", weather: "", idle_minutes: 2
   tablet: {}, tablet_state: {},           // Wandpanel: Einstellungen und Stand aus Home Assistant
   surplus: {}, surplus_state: {},         // Hinweis bei PV-Ueberschuss und Solarprognose aus Home Assistant
   energy: true,                           // Ansicht "Energie" neben den Etagen
+  floor_side: {},                         // rechte Spalte je Etage: { Etage: [Arten] }, [] = Statuskarten des Hauses
   side_picture: false, media: true, players: {}, phone: {}, house_order: [],                    // Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
   machines: true, badges: true,           // Haushaltsgeraete anzeigen, Restzeit in den Raumbildern
   wall_room: 2, wall_house: 1.4, wall_fit: true,      // Wandhoehe in Metern, siehe wallUnits in raum.js
@@ -905,6 +906,20 @@ class HomePanelApp extends HTMLElement {
     const list = g.filter((x) => order.includes(x[0])).sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])), sm = SM.card(this);
     return !sm ? list : sm[4] ? [sm, ...list] : [...list, sm];      // Rauchmelder immer dabei, bei einem Mangel ganz oben
   }
+  /* Rechte Spalte einer Etage: nur die Bedienung ihrer eigenen Geraete statt der Statuskarten des Hauses.
+     Welche Arten, steht in floor_side. Ohne eigene Wahl im Freien Beschattung und Licht. */
+  _sideKinds(f) { return this._cfg.floor_side[f.floor_id] || ((f.level ?? 99) <= 0 ? ["cover", "light"] : []); }
+  // Geraete je Art: [[Art, Entitaeten], ...], in fester Reihenfolge, nur was es auf der Etage gibt
+  _sideItems(f, all) {
+    const rooms = [...new Set([...f.rooms, ...SETTINGS.editor.level(this, f.floor_id).rooms])], want = all ? Object.keys(SIDE) : this._sideKinds(f);
+    return Object.keys(SIDE).filter((k) => want.includes(k)).map((k) => [k, k === "solar" ? rooms.filter((r) => EN.areas(this).includes(r.area_id) || this._hasPv(r)) : [...new Set(rooms.flatMap((r) => k === "media_player" ? MP.inRoom(this, r) : r.of(k)))]]).filter(([, l]) => l.length);
+  }
+  _floorSide(f) {
+    const l = this._sideItems(f); if (!l.length) return "";
+    const names = new Set(l.filter(([k]) => k !== "solar").flatMap(([, ids]) => ids).map((i) => this._areaOf(i)));      // Raum nur nennen, wenn es mehrere sind
+    return `<div class="side fsd" data-key="fside-${esc(f.floor_id)}"><div class="body">${l.map(([k, ids]) => k === "solar" ? EN.roof(this, ids[0], true)
+      : `<section data-key="k-${k}"><h3>${SIDE[k]}</h3>${k === "media_player" ? ids.map((i) => MP.card(this, i)).join("") : k === "camera" ? ids.map((i) => CAMERA.card(this, i, this._roomOf(i), true)).join("") : this._list(ids, names.size > 1)}</section>`).join("")}</div></div>`;
+  }
   _groupCards() {
     return `<div class="cards">${this._groups().map(([k, ic, t, sub, act]) =>
       `<button class="card${act ? " on" : ""}" data-key="g-${k}" data-act="group" data-id="${k}"><span class="ic">${ico(ic)}</span><span class="tx"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${ico("mdi:chevron-right")}</button>`).join("")}</div>`;
@@ -1007,7 +1022,7 @@ class HomePanelApp extends HTMLElement {
     return `<div class="top">${this._head()}
       <nav class="floors" aria-label="Etagen"><button data-key="f-haus" data-act="floor" data-id="${HOUSE}" aria-pressed="${house}" class="${house ? "on" : ""}">Haus</button>${this._m.floors.map((x) => `<button data-key="f-${esc(x.floor_id)}" data-act="floor" data-id="${esc(x.floor_id)}" aria-pressed="${x === f}" class="${x === f ? "on" : ""}">${esc(x.name)}${dot(x)}</button>`).join("")}${EN.has(this) ? `<button data-key="f-energie" data-act="floor" data-id="${ENERGY}" aria-pressed="${this._floor === ENERGY}" class="${this._floor === ENERGY ? "on" : ""}">Energie</button>` : ""}${MP.has(this) ? `<button data-key="f-medien" data-act="floor" data-id="${MEDIA}" aria-pressed="${this._floor === MEDIA}" class="${this._floor === MEDIA ? "on" : ""}">Medien</button>` : ""}</nav>${list ? `<nav class="floors rlist" data-key="rlist" aria-label="Räume"><button data-key="r-all" data-act="floor" data-id="${esc(f.floor_id)}" aria-pressed="${!this._focus}" class="${this._focus ? "" : "on"}">Gesamt</button>${list.map((r) => `<button data-key="r-${esc(r.area_id)}" data-act="goto" data-id="${esc(r.area_id)}" aria-pressed="${this._focus === r.area_id}" class="${this._focus === r.area_id ? "on" : ""}">${esc(r.name)}${dot({ rooms: [r] })}</button>`).join("")}</nav>` : ""}${!this._focus && EN.shown(this) ? EN.bar(this) : ""}</div>
       <main${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? ' class="full"' : ""}>${this._focus ? this._focusView() : EN.shown(this) ? EN.main(this) : MP.shown(this) ? MP.main(this) : house && this._m.floors.length ? this._houseView() : plan ? this._houseView(plan) : `<div class="grid${this._cfg.columns > 0 && this._mainW / this._cfg.columns < 175 ? " tiny" : ""}" style="${this._gridStyle(f?.rooms.length || 0)}" data-key="grid-${esc(f?.floor_id)}">${f ? f.rooms.map((r) => this._tile(r)).join("") : `<p class="hint">Noch keine Räume mit Etage. Ordne deinen Bereichen in Home Assistant eine Etage zu.</p>`}</div>`}</main>
-      ${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? "" : `<aside>${this._detail() || (EN.shown(this) ? EN.side(this) : this._groupCards())}</aside>`}`;
+      ${(EN.wide(this) || MP.shown(this)) && !this._focus && !this._detail() ? "" : `<aside>${this._detail() || (EN.shown(this) ? EN.side(this) : f && this._floorSide(f) || this._groupCards())}</aside>`}`;
   }
   /* iPhone: Haus > Etage > Raum in einem Reiter. Eine Etage zeigt ihren Grundriss und darunter die Raeume
      als Liste, der geoeffnete Raum hat oben dieselbe Raumleiste wie das Tablet. */
@@ -1304,7 +1319,7 @@ svg{display:block;width:100%;overflow:visible}.tile svg{flex:1 1 0;min-height:96
 .tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ic{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--bg2);color:var(--mut);flex:none}.on>.ic,.on>.who .ic{background:var(--on);color:var(--on-ink)}
 /* Raum, Liste, Einstellungen */
-.side{height:100%;display:flex;flex-direction:column;background:var(--card);border-radius:28px;box-shadow:var(--sh);overflow:hidden}.bar{display:flex;align-items:center;gap:12px;padding:14px 18px 10px 14px}.bar h2{flex:1;font-size:24px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .temp{font-size:20px}.bar .rb{background:var(--bg2);box-shadow:none}
+.fsd.side{height:auto;max-height:100%}.fsd .body{padding-top:16px}.fsd .body>section:first-child h3{margin-top:0}.side{height:100%;display:flex;flex-direction:column;background:var(--card);border-radius:28px;box-shadow:var(--sh);overflow:hidden}.bar{display:flex;align-items:center;gap:12px;padding:14px 18px 10px 14px}.bar h2{flex:1;font-size:24px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .temp{font-size:20px}.bar .rb{background:var(--bg2);box-shadow:none}
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 18px 24px}.hero{border-radius:20px;padding:12px;background:var(--bg2)}.hero svg{height:170px}.hero.lit{background:var(--warm)}
 h3{font-size:16px;font-weight:680;margin:20px 0 6px;display:flex;justify-content:space-between;align-items:center;min-height:28px}.link{color:var(--acc);font-weight:650;min-height:44px;margin:-8px 0;padding:0 4px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border:0}.who{display:flex;align-items:center;gap:12px;min-height:44px;width:100%}.ctl{display:flex;align-items:center;gap:6px}.row .rb{background:var(--bg2);box-shadow:none}.dead{opacity:.55}

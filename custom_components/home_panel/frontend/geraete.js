@@ -10,7 +10,7 @@ export const GROUPS = {
   anzeige: ["Allgemein und Startbildschirm", "Titel, Wetter, Startansicht und Rückkehr dorthin", ["title", "weather", "idle_minutes", "start", "start_floor"]],
   farben: ["Farben", "Hell oder dunkel, Akzentfarbe, Hintergrund", ["theme", "accent", "tone"]],
   schoner: ["Bildschirmschoner", "Zeit, Farbe und Inhalte", ["saver_minutes", "saver_color", "saver_show"]],
-  inhalte: ["Haus, Etage, Raum und Statuskarten", "Alles aus dem Dashboard dieses Geräts außer der Startansicht", ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order"]],
+  inhalte: ["Haus, Etage, Raum und Statuskarten", "Alles aus dem Dashboard dieses Geräts außer der Startansicht", ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "floor_side", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order"]],
   raeume: ["Räume und Geräte", "Reihenfolge, ausgeblendete Räume und Geräte", ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "shown_entities", "locked_entities", "quiet_entities", "rooms", "sensors"]],
   listen: ["Kalender und Listen", "Welche Termine und Listen erscheinen", ["calendars", "todo_lists"]],
   kameras: ["Kameras", "Wie oft ein neues Bild geladen wird", ["cam_refresh", "cam_battery"]],

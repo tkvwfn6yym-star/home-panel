@@ -15,6 +15,8 @@ export const DETAIL = { picture: "Raumbild und Haushaltsgeräte", solar: "Solara
   binary_sensor: "Fenster und Türen", sensor: "Zusätzliche Werte", scene: "Szenen", media_player: "Medien", lock: "Schloss", vacuum: "Saugroboter", switch: "Schalter und Steckdosen" };
 export const CARDS = { light: "Beleuchtung", cover: "Beschattung", climate: "Heizung", motion: "Bewegung und Präsenz", binary_sensor: "Fenster und Türen", media_player: "Medien",
   camera: "Kameras", vacuum: "Saugroboter", events: "Termine", todo: "Listen" };
+// Rechte Spalte einer Etage (Tablet, PC), Reihenfolge wie dort
+export const SIDE = { cover: "Beschattung", light: "Licht", climate: "Heizung", switch: "Schalter und Steckdosen", media_player: "Medien", binary_sensor: "Fenster und Türen", motion: "Bewegung und Präsenz", lock: "Schloss", camera: "Kamera", solar: "Solaranlage" };
 // Was ein Schalter bewirkt, in einem Satz
 const HINT = {
   sign: { robot: "„Wird gereinigt“", openings: "Zum Beispiel „Fenster offen“, farbig hervorgehoben", media: "Der laufende Titel", machine: "Zum Beispiel „Waschtrockner 45 min“ oder „fertig“", cover: "Erscheint, sobald etwas ganz oder teilweise geschlossen ist", heat: "Erscheint nur, während geheizt wird", temp: "Sensor des Raums, sonst das Thermostat", humidity: "Nur mit Feuchtesensor", value: "Der Wert, den du beim Raum für die Kachel gewählt hast, beim Dach die Solarleistung" },
@@ -154,6 +156,9 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
         return ["Etage", phone ? "Erscheint beim Antippen von EG, OG usw. Unter dem Grundriss stehen die Räume als Liste." : "Erscheint beim Antippen von EG, OG usw. Ein Doppeltipp auf einen Raum zeigt ihn groß.",
           grp("Darstellung", select("Etage zeigen als", tiles ? "Jeder Raum als eigene Kachel" : phone ? "Ein Bild der ganzen Etage, darunter die Raumliste" : "Ein Bild der ganzen Etage", k + "-fview", [["plan", "Grundriss"], ["kacheln", "Kacheln"]], c.floor_view, cfg("floor_view")) +
             (phone ? select("Kacheln pro Zeile", tiles ? "" : "Nur für Etagen ohne Grundriss", "f-colsp", [1, 2, 3].map((n) => [n, String(n)]), c.columns_phone, cfg("columns_phone")) : select("Kacheln pro Zeile", tiles ? "Automatisch wählt die größten Raumbilder" : "Nur für Etagen ohne Grundriss. Automatisch wählt die größten Raumbilder.", "f-cols", [[0, "Automatisch"], ...[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])], c.columns, cfg("columns"))), "Eine Etage, deren Räume noch nicht im Grundriss liegen, zeigt immer Kacheln.") +
+          (phone ? "" : a._m.floors.map((f) => { const own = a._sideKinds(f), all = a._sideItems(f, true), e = esc(f.floor_id);
+            return grp("Rechte Spalte: " + f.name, pick("Inhalt", "", "fs-" + f.floor_id, [["haus", "Statuskarten des Hauses"], ["etage", "Nur diese Etage"]], own.length ? "etage" : "haus", `data-act="fsmode" data-id="${e}"`) +
+              (own.length ? all.map(([x]) => toggle(SIDE[x], "", own.includes(x), `data-act="fskind" data-id="${e}" data-k="${x}"`)).join("") : ""), own.length ? (all.some(([x]) => own.includes(x)) ? "Direkt bedienbar. Einzelne Geräte blendest du unter Räume und Geräte > Räume > Raum > „Geräte“ aus." : "Von deiner Auswahl gibt es hier kein Gerät, deshalb erscheinen die Statuskarten.") : ""); }).join("")) +
           grp(phone ? "Angaben auf Kacheln und in der Raumliste" : "Angaben auf Kacheln", flags(TILE_INFO, c.tile_show, "tile_show", HINT.tile), TILE_NOTE) +
           grp("Schnelltasten", flags(TILE_BUTTONS, c.tile_show, "tile_show", HINT.tile)) +
           grp("Haushaltsgeräte", toggle("Waschmaschine und Spülmaschine", "Zustand und Restzeit, auch in der Raum-Ansicht", c.machines, bool("machines")) + toggle("Restzeit im Raumbild", "Kleines Schild über dem Gerät", c.badges, bool("badges"))) + grp("", "", "Ein Raum kann davon abweichen: Räume und Geräte > Räume > Raum > „Ansicht“.")]; }),
@@ -330,6 +335,7 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
       case "spage": a._from = null; a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; if (a._from) { a._back(); return true; } { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
         a._show("settings", root === "b" ? "" : sub ? root : a._phone ? "b/" + (areaOf(root)?.[0] || "") : ""); return true; }
+      case "fskind": { const f = a._m.floors.find((x) => x.floor_id === id), o = a._sideKinds(f), n = o.includes(k) ? o.filter((x) => x !== k) : [...o, k]; if (!n.length) a._say("Mindestens ein Eintrag bleibt, sonst wähle die Statuskarten"); else a._save({ floor_side: { ...a._cfg.floor_side, [id]: n } }); return true; }
       case "sval": a._save({ [k]: v }); return true;
       case "sset": { const x = getScope(a, k); setScope(a, k, x.includes(id) ? x.filter((i) => i !== id) : [...x, id]); return true; }
       case "smove": { const x = [...getScope(a, k)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; setScope(a, k, x); } return true; }
@@ -361,6 +367,10 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
       a._save(part); return true;
     }
     if (act === "gadd") { if (value) a._save({ guests: { ...a._cfg.guests, [d.id]: [...(a._cfg.guests[d.id] || []), value] } }); return true; }
+    if (act === "fsmode") {              // rechte Spalte einer Etage: Statuskarten oder nur ihre Geraete
+      const f = a._m.floors.find((x) => x.floor_id === d.id), has = a._sideItems(f, true).map(([k]) => k), want = has.filter((k) => k === "cover" || k === "light");
+      a._save({ floor_side: { ...a._cfg.floor_side, [d.id]: value === "haus" ? [] : want.length ? want : has.length ? has : ["cover", "light"] } }); return true;
+    }
     if (act === "ssensor") { const s = { ...a._cfg.sensors }; if (value) s[d.e] = value; else delete s[d.e]; a._save({ sensors: s }); return true; }
     if (act === "okind") {               // nur Abweichungen von der automatischen Erkennung speichern
       const o = { ...a._cfg.openings };

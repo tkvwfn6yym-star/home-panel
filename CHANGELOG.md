@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.49.0 (01.01.2027)
+
+- Neu: Inhalt der rechten Spalte je Etage wählbar (Tablet und PC): Statuskarten des Hauses oder nur die Geräte dieser Etage, direkt bedienbar. Welche Gerätearten erscheinen, legst du unter Einstellungen > Dashboard Tablet und PC > Etage fest.
+- Geändert: Eine Etage im Freien zeigt dort von Anfang an nur Beschattung und Licht.
+
 ## 0.48.0 (01.01.2027)
 
 - Behoben: Ein Bereich wie „Dach“ verschwand, sobald dort nur noch Messwerte lagen. Ein eingerichteter Raum und ein Raum mit Solarwerten bleiben jetzt sichtbar.

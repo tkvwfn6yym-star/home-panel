@@ -514,3 +514,28 @@ async def test_solar_choice_stays(hass, hass_storage):
     hass_storage[STORAGE_KEY] = {"version": 1, "data": {"level": LEVEL, "detail_show": ["light"]}}
     await _setup(hass)
     assert hass.data[DOMAIN]["config"]["detail_show"] == ["light"]
+
+
+async def test_floor_side(hass, hass_ws_client):
+    """Rechte Spalte je Etage: nur bekannte Arten, leer = Statuskarten des Hauses."""
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+
+    async def send(value):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"floor_side": value}})
+        return (await ws.receive_json())["success"]
+
+    assert await send({"aussen": ["cover", "light"], "eg": []})
+    assert hass.data[DOMAIN]["config"]["floor_side"] == {"aussen": ["cover", "light"], "eg": []}
+    for bad in ({"eg": ["x"]}, {"": []}, {"eg": "light"}, ["light"]):
+        assert not await send(bad)
+
+
+def test_side_kinds_match_frontend():
+    """Panel und Integration kennen dieselben Arten."""
+    import re
+    from pathlib import Path
+    from custom_components.home_panel.const import SIDE_KINDS
+    code = (Path(__file__).parents[1] / "custom_components/home_panel/frontend/settings.js").read_text("utf-8")
+    line = re.search(r"export const SIDE = \{(.*?)\};", code)[1]
+    assert re.findall(r"(\w+): \"", line) == SIDE_KINDS

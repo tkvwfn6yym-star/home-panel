@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .backup import async_store, merge, share_home, snapshot, upgrade, upgrade_devices
-from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
+from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIDE_KINDS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 from .media import async_queue, async_queue_do
 
 _IDS = vol.All([str], vol.Length(max=2000))
@@ -353,6 +353,7 @@ _FIELDS = vol.Schema(
         vol.Optional("machines"): bool,
         vol.Optional("badges"): bool,
         vol.Optional("side_picture"): bool,
+        vol.Optional("floor_side"): {vol.All(str, vol.Length(min=1, max=100)): [vol.In(SIDE_KINDS)]},
         vol.Optional("media"): bool,
         vol.Optional("players"): {vol.Match(r"^media_player\.[a-z0-9_]+$"): vol.In(["an", "aktiv", "aus"])},
         vol.Optional("house_order"): _IDS,

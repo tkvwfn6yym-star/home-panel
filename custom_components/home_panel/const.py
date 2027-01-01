@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.48.0"
+VERSION = "0.49.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -35,6 +35,9 @@ PHONE_KEYS = frozenset({
     "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order",
 })
 
+# Was die rechte Spalte einer Etage zeigen kann (Einstellung "floor_side"), Namen in frontend/settings.js
+SIDE_KINDS = ["cover", "light", "climate", "switch", "media_player", "binary_sensor", "motion", "lock", "camera", "solar"]
+
 # Diese Felder darf ein Geraet (Tablet, iPhone, PC) mit eigenen Werten ueberschreiben. Die
 # Gruppen dazu stehen in frontend/geraete.js. Grundriss, Raumbilder, Reinigung,
 # Abwesenheiten und die Art der Kontakte gelten immer fuer alle, weil sie das Zuhause
@@ -42,7 +45,7 @@ PHONE_KEYS = frozenset({
 DEVICE_KEYS = frozenset({
     "title", "weather", "idle_minutes", "start", "start_floor", "theme", "accent", "tone",
     "saver_minutes", "saver_color", "saver_show", "tile_show", "detail_show", "cards",
-    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence",
+    "columns", "columns_phone", "floor_view", "machines", "badges", "side_picture", "floor_side", "energy", "media", "head_solar", "head_grid", "head_batt", "sign_text", "sign_show", "sign_icons", "sign_count", "presence",
     "house_order", "area_order", "hidden_areas", "hidden_entities", "shown_entities",
     "hidden_kinds",
     "locked_entities", "quiet_entities", "rooms", "sensors",
@@ -61,7 +64,7 @@ PARTS = {
                 "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
                 "cam_refresh", "cam_battery", "players"],
     "uebersicht": ["tile_show", "detail_show", "cards", "columns", "columns_phone", "floor_view", "machines", "badges",
-                   "side_picture", "media", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order", "phone", "calendars", "todo_lists"],
+                   "side_picture", "floor_side", "media", "sign_text", "sign_show", "sign_icons", "sign_count", "presence", "house_order", "phone", "calendars", "todo_lists"],
     "energie": ["energy", "energy_price", "head_solar", "head_grid", "head_batt", "battery", "surplus"],
     "rauch": ["smoke"],
     "beschattung": ["shades"],
@@ -151,6 +154,9 @@ DEFAULT_CONFIG = {
     "head_grid": False,               # dazu die Leistung am Netzanschluss
     "head_batt": False,               # dazu Leistung und Ladestand des Speichers
     "side_picture": False,            # Raumbild in der Bedienung neben den Kacheln (Tablet, PC)
+    # Rechte Spalte je Etage: {floor_id: ["cover", "light"]} = nur Geraete dieser Etage, [] = Statuskarten
+    # des Hauses. Ohne Eintrag: im Freien (Ebene 0 oder tiefer) Beschattung und Licht, sonst Statuskarten.
+    "floor_side": {},
     "wall_room": 2.0,                 # Wandhoehe in Metern: Raumbilder
     "wall_house": 1.4,                # Wandhoehe in Metern: Haus und Grundriss
     "wall_fit": True,                 # Waende kleiner Raeume im Bild etwas niedriger
