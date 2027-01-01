@@ -13,6 +13,15 @@ Dashboard für Home Assistant, das sich aus Etagen, Bereichen und Geräten selbs
 3. Home Assistant neu starten.
 4. Einstellungen > Geräte & Dienste > Integration hinzufügen > Home-Panel.
 
+## Voraussetzungen und Einrichtungs-Assistent
+Home-Panel übernimmt alles aus Home Assistant. Die Grundkonfiguration dort ist deshalb entscheidend:
+- **Etagen und Bereiche:** Etagen werden zu Etagen, Bereiche mit Etage zu Räumen.
+- **Geräte:** Jedes Gerät ist einem Bereich zugeordnet, sonst erscheint es nicht.
+- **Namen:** Geräte und Entitäten heißen verständlich („Deckenlampe“), nicht „0x00158d0001a2b3c4“.
+- **Energie-Dashboard:** Quelle für Verbrauch, Solarstrom, Speicher, Kosten und Prognose.
+
+Beim ersten Öffnen startet ein Assistent, prüft diese Voraussetzungen und führt durch die Einrichtung. Er ändert in Home Assistant nichts. Später: Einstellungen > System > Einrichtung (`frontend/assistent.js`).
+
 ## Update
 1. Alten Ordner sichern, **außerhalb** von `custom_components`, z. B. nach `/config/backup/home_panel_0.1.0.bak`.
 2. Neuen Ordner kopieren und Home Assistant neu starten.

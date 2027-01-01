@@ -6,29 +6,30 @@
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.55.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.56.0";
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.55.1";
-import * as R from "./raum.js?v=0.55.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.55.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.55.1";
-import { makeAutomations } from "./automationen.js?v=0.55.1";
-import { makeBattery } from "./akku.js?v=0.55.1";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.55.1";
-import { makeRules } from "./regeln.js?v=0.55.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.55.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.55.1";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.55.1";
-import { makeTablet } from "./tablet.js?v=0.55.1";
-import { makeBackup } from "./sicherung.js?v=0.55.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.55.1";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.55.1";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.55.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.55.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.55.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.55.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.56.0";
+import * as R from "./raum.js?v=0.56.0";
+import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.56.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.56.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.56.0";
+import { makeAutomations } from "./automationen.js?v=0.56.0";
+import { makeBattery } from "./akku.js?v=0.56.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.56.0";
+import { makeRules } from "./regeln.js?v=0.56.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.56.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.56.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.56.0";
+import { makeTablet } from "./tablet.js?v=0.56.0";
+import { makeBackup } from "./sicherung.js?v=0.56.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.56.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.56.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.56.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.56.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.56.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.56.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -236,7 +237,7 @@ const WP = makeTablet({ esc, ico, ensureDevice });      // Wandpanel mit Bewegun
 const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SM = makeSmoke({ esc, ico, DEAD, media: () => MP });
-const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), solarIn: (a, r) => EN.areas(a).includes(r.area_id), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, makeWizard, readEnergy: (a) => EN.setup(a), energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), solarIn: (a, r) => EN.areas(a).includes(r.area_id), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -251,7 +252,7 @@ class HomePanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}${MEDIA_CSS}${USAGE_CSS}${SOLAR_CSS}${SMOKE_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}${SETTINGS_CSS}${EDITOR_CSS}${PERSON_CSS}${CAMERA_CSS}${WEATHER_CSS}${ENERGY_CSS}${DETAIL_CSS}${MEDIA_CSS}${USAGE_CSS}${SOLAR_CSS}${SMOKE_CSS}${WIZARD_CSS}</style><div id="app"></div><div id="saver" popover="manual"></div>`;
     this._cfg = { ...DEFAULTS };
     this._base = {}; this._own = null; this._dev = deviceId();      // gemeinsame Werte, eigene Werte und Kennung dieses Geraets
     this._view = null;               // null | {type: room|group|settings, id}
@@ -342,7 +343,7 @@ class HomePanelApp extends HTMLElement {
       (c) => {
         if (c.title === "Zuhause") c.title = tr("Zuhause");      // Vorgabe aus const.py, steht dort deutsch
         this._base = c; this._apply();
-        if (!this._ready) { this._ready = true; this._goHome(); WP.touch(this, false); }        // beim Oeffnen: Startbildschirm
+        if (!this._ready) { this._ready = true; this._goHome(); SETTINGS.wizard.begin(this); WP.touch(this, false); }        // beim Oeffnen: Startbildschirm
         this._resetIdle(); this._queue();
       },
       { type: "home_panel/config/subscribe" });
@@ -444,7 +445,7 @@ class HomePanelApp extends HTMLElement {
     }, wait * 60000);
     if (this._cfg.idle_minutes > 0) this._idle = setTimeout(() => {
       if (this._phone) return;
-      if (this._view?.type === "settings" && !late) return this._resetIdle(true);   // Einstellungen laenger offen lassen
+      if (this._view?.type === "settings" && (!late || this._wiz || this._view.id?.startsWith("assistent"))) return this._resetIdle(true);   // Einstellungen laenger offen lassen
       WX.close(this); EN.close(this); DV.close(this); MP.close(this); this._camBig = null; this._view = null; this._confirm = null; this._goHome(); this._queue();
     }, late ? 300000 : this._cfg.idle_minutes * 60000);
   }
@@ -1181,6 +1182,7 @@ class HomePanelApp extends HTMLElement {
     else if (this._mp) return MP.close(this);
     else if (this._camBig) this._camBig = null;
     else if (this._view?.type === "settings" && this._from) { ({ view: this._view, focus: this._focus } = this._from); this._from = null; }
+    else if (this._wiz) { this._wiz = null; this._view = null; }
     else if (this._focus) return this._leave();
     else this._view = null;
     this._queue();
@@ -1213,7 +1215,7 @@ class HomePanelApp extends HTMLElement {
       }
       case "group": return this._show("group", id);
       case "redit": this._undo = []; this._from = { view: this._view, focus: this._focus }; return this._show("settings", `raeume/${id}/${b.dataset.v || "geraete"}`);      // danach zurueck in den Raum
-      case "settings": this._undo = []; this._from = null; return this._show("settings", "");
+      case "settings": this._wiz = null; this._undo = []; this._from = null; return this._show("settings", "");
       case "roomcover": { const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("cover")); return ids.length && this._call("cover", b.dataset.v, ids); }
       case "back": return this._back();
       case "goto": {                   // Raumleiste: hineinfahren, von Raum zu Raum nur ueberblenden

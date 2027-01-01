@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.1";
+import { tr, LOC } from "./texte.js?v=0.56.0";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -481,7 +481,7 @@ export function makeEditor(H, UI) {
     return `<div class="wdemo">${demo(a)}</div>` +
       row("wall_room", tr("Raumbilder"), tr("Wandhöhe auf Kacheln und im geöffneten Raum")) + row("wall_house", tr("Haus und Grundriss"), tr("Wandhöhe im Gesamtbild. Niedrige Wände verdecken weniger."));
   }
-  return { ROOF, housePart, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
+  return { demo, ROOF, housePart, levelOf, houseLevels, roofOf, level, stdPage, housePage, wallPart, wallColor, floorPart, roomPage, planPage, houseFloors, layout, look, click, change, down, move, up };
 }
 
 export const EDITOR_CSS = `

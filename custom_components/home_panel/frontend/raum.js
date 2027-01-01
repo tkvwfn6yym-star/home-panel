@@ -6,7 +6,7 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.55.1";
+import { tr } from "./texte.js?v=0.56.0";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
@@ -486,8 +486,9 @@ export const templateLook = (kind) => {
 let WALLSTD = "", FLOORSTD = "";
 export const setWall = (c) => { WALLSTD = WALLS[c] && c !== "keine" ? c : ""; };
 export const setFloor = (c) => { FLOORSTD = FLOORS[c] ? c : ""; };      // ebenso der Boden (Einstellungen > Boeden)
+const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1];
+export const roomKind = (room) => test(room.name) || test(room.icon) || null;      // erkannte Raumart, sonst null
 export function lookOf(room, own) {
-  const test = (s) => RULES.find(([re]) => re.test((s || "").toLowerCase()))?.[1];
   const t = templateLook(test(room.name) || test(room.icon) || "plain"), inside = (own?.wall || t.wall) !== "keine",      // Balkon und Terrasse behalten ihren Boden
     l = { ...t, ...(WALLSTD && t.wall !== "keine" ? { wall: WALLSTD } : {}), ...(FLOORSTD && inside ? { floor: FLOORSTD } : {}), ...own };
   return { ...l, hall: test(room.name) === "hall" || (!test(room.name) && test(room.icon) === "hall"), items: l.items.filter((i) => ITEMS[i.t]) };

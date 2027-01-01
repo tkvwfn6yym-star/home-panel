@@ -5,7 +5,7 @@
  * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.1";
+import { tr, LOC } from "./texte.js?v=0.56.0";
 export const TILE_INFO = { picture: tr("Raumbild"), temp: tr("Temperatur"), humidity: tr("Luftfeuchte"), motion: tr("Bewegung und Präsenz"), lights: tr("Licht"),
   covers: tr("Beschattung"), openings: tr("Offene Fenster und Türen"), climate: tr("Heizung"), media: tr("Laufende Musik"), sensors: tr("Messwerte"), camera: tr("Kamerabild statt Raumbild") };
 export const TILE_BUTTONS = { b_light: tr("Licht schalten"), b_clean: tr("Schnellreinigung"), b_cover: tr("Beschattung öffnen und schließen") };
@@ -151,8 +151,8 @@ export function makeSettings(H) {
       ["speicher", "mdi:home-battery-outline", tr("Speicher"), (a) => akku.value(a), (a) => akku.section(a)],
       ["ueberschuss", "mdi:solar-power-variant-outline", tr("Überschuss"), (a) => H.SU.value(a), (a) => H.energy(a)?.sol.length],
       ["preis", "mdi:currency-eur", tr("Preis und Quellen"), (a) => (a._cfg.energy_price ? tr("{0} ct", H.num(a._cfg.energy_price * 100, 2)) : "")]]],
-    ["system", "mdi:cog-outline", tr("System"), tr("Sicherung, Version und Lizenz"), [
-      ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["info", "mdi:information-outline", tr("Über Home-Panel"), () => VERSION]]],
+    ["system", "mdi:cog-outline", tr("System"), tr("Einrichtung, Sicherung und Version"), [
+      ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["einrichtung", "mdi:clipboard-check-outline", tr("Einrichtung")], ["info", "mdi:information-outline", tr("Über Home-Panel"), () => VERSION]]],
   ];
   const scenesOf = (a, r) => r.own.filter((i) => kindOf(a._hass, i) === "scene");
   const pagesOf = (a, area) => area[4].filter((n) => !n[4] || n[4](a));
@@ -164,6 +164,9 @@ export function makeSettings(H) {
   const PAGES = {
     rolllaeden: auto.listPage, licht: rules.lightList, urlaub: rules.awayPage, putzplan: rules.planList,
     geraet: dev.devicePage, sicherung: bk.page,
+    einrichtung: (a) => { const open = wiz.checks(a).filter((c) => c.state === "warn" || c.state === "bad").length;
+      return [tr("Einrichtung"), tr("Prüfe die Voraussetzungen in Home Assistant oder geh die Einrichtung noch einmal Schritt für Schritt durch."), grp("", [["pruefung", "mdi:clipboard-check-outline", tr("Prüfung der Voraussetzungen"), open ? tr("Offene Punkte: {0}", open) : tr("Alles bereit")], ["start", "mdi:auto-fix", tr("Einrichtungs-Assistent"), tr("Deine Einstellungen bleiben erhalten")]].map(([id, ic, t, s]) =>
+        `<button class="sr go2" data-act="wzstep" data-id="${id}"><span class="ic">${ico(ic)}</span>${text(t, s)}${ico("mdi:chevron-right")}</button>`).join(""))]; },
 allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und Startseite."), grp("", `<label class="sr">${text(tr("Titel"), tr("Überschrift oben links im Dashboard"))}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select(tr("Wetter"), tr("Quelle für Temperatur und Vorhersage"), "f-weather", [["", tr("Automatisch")], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather"))) +
       (a._cfg.start_panel == null ? "" : grp("Home Assistant", toggle(tr("Home-Panel als Startseite für alle"), a._cfg.start_panel ? tr("Home Assistant öffnet für alle Benutzer Home-Panel") : tr("Zurzeit ist eine andere Startseite eingestellt"), a._cfg.start_panel, 'data-act="startall"'),
@@ -341,6 +344,10 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
       `<button class="wide" data-act="hago" data-id="/config/person">${tr("Personen in Home Assistant öffnen")}</button>`];
   }
 
+  /* ---- Einrichtungs-Assistent (assistent.js) ---- */
+  const wiz = H.makeWizard(H, { grp, text, toggle, select, level: editor.level, demo: editor.demo, page: (a, id) => PAGES[id](a)[2], pageTitle: (a) => grp("", `<label class="sr">${text(tr("Titel"), tr("Überschrift oben links im Dashboard"))}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>`),
+    find: (a, id) => NAV.flatMap((g) => pagesOf(a, g)).find((n) => n[0] === id) });
+
   /* ---- Ganze Seite ---- */
   // Reiter: [Pfad, Name]; der laengste passende Pfad ist aktiv
   const tabBar = (list, cur) => list.length < 2 ? "" : `<div class="seg stabs" role="tablist">${list.map(([p, n]) => `<button class="opt${p === cur ? " on" : ""}" role="tab" aria-selected="${p === cur}" data-act="spage" data-id="${esc(p)}">${esc(n)}</button>`).join("")}</div>`;
@@ -350,6 +357,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
   const inBoard = (a, run) => { const w = a._view?.type === "settings" && boardOf(a); return w ? a._with(w, run) : run(); };
   function view(a) {
     const path = (a._view.id || "").replace(/^raeume\/([^/]+)\/bild$/, "einrichten/$1").replace(/^[a-z_]+$/, (x) => MOVED[x] || x), cur = path || (a._phone ? "" : "allgemein"), [root, sub, part] = cur.split("/");
+    if (root === "assistent") return wiz.view(a, sub);
     const areas = NAV.filter((g) => pagesOf(a, g).length), group = root === "b" ? areas.find((g) => g[0] === sub) : areaOf(root);
     let page = null;
     if (root === "b") page = group && [group[2], "", `<div class="box2 sg">${pagesOf(a, group).map(([id, ic, n, val]) => row(id, ic, n, "", val?.(a))).join("")}</div>`];     // iPhone: Seiten eines Bereichs
@@ -361,7 +369,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
     const same = (k) => (k === "d_" ? "geraet" : a._phone && root === "b" ? "b/" + k : areas.find((g) => g[0] === k)[4].find((n) => n[0] === k + root.slice(2) && /^[tm]_/.test(root))?.[0] || (a._phone ? "b/" + k : k + "start"));
     const devs = isDev(group) && !sub || root === "b" && isDev(group) ? `<div class="seg devs" role="tablist" aria-label="${tr("Endgeräte")}">${DEVS.map(([k, ic, n]) => `<button class="opt${k === group[0] ? " on" : ""}" role="tab" aria-selected="${k === group[0]}" data-act="spage" data-id="${same(k)}">${ico(ic)}${esc(n)}</button>`).join("")}</div>` : "";
     const parent = sub && group?.[4].find((n) => n[0] === root)?.[2], tabs = sub ? page?.[3] || [] : a._phone || !group ? [] : pagesOf(a, group).map((n) => [n[0], n[2]]);
-    return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? tr("Zurück") : tr("Einstellungen schließen")}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : tr("Einstellungen")}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}${tr("Rückgängig")}</button>` : ""}</header>
+    return `<div class="sets${page ? " open" : ""}" data-key="settings"><header class="shead"><button class="rb" data-act="${a._phone && path ? "sback" : "back"}" aria-label="${a._phone && path ? tr("Zurück") : tr("Einstellungen schließen")}">${ico(a._phone && path ? "mdi:chevron-left" : "mdi:close")}</button><h1>${a._phone && page ? esc(page[0]) : tr("Einstellungen")}</h1>${a._undo.length ? `<button class="chip" data-act="undo">${ico("mdi:undo")}${tr("Rückgängig")}</button>` : ""}${wiz.back(a)}</header>
       <div class="sbody">${a._phone && page ? "" : nav}${page ? `<main class="spage" data-key="pg-${esc(cur)}">${!a._phone ? `${sub ? `<button class="link crumb" data-act="sback">${ico("mdi:chevron-left")}${esc(parent || tr("Zurück"))}</button>` : ""}<h2>${esc(sub ? page[0] : group?.[2] || page[0])}</h2>` : ""}${devs}${tabBar(tabs, cur)}${page[1] ? `<p class="lead">${esc(page[1])}</p>` : ""}${root === "b" ? "" : dev.scope(a, root)}${page[2]}</main>` : ""}</div></div>`;
   }
 
@@ -370,7 +378,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
   const setScope = (a, k, v) => { const p = k.split("/"); return a._save(p.length === 3 ? { rooms: { ...a._cfg.rooms, [p[1]]: { ...a._cfg.rooms[p[1]], [p[2]]: v } } } : { [k]: v }); };
   function click(a, act, d) {
     const { id, k, e, v } = d;
-    if (editor.click(a, act, d) || dev.click(a, act, d) || bk.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d) || H.WP.click(a, act, d)) return true;
+    if (wiz.click(a, act, d) || editor.click(a, act, d) || dev.click(a, act, d) || bk.click(a, act, d) || auto.click(a, act, d) || rules.click(a, act, d) || akku.click(a, act, d) || H.SU.click(a, act, d) || H.WP.click(a, act, d)) return true;
     switch (act) {
       case "spage": a._from = null; a._flt = {}; a._sel = null; a._show("settings", id); return true;
       case "sback": a._flt = {}; a._sel = null; if (a._from) { a._back(); return true; } { const [root, sub] = (a._view.id || "").split("/");      // Unterseite -> Seite -> (iPhone) Bereich -> Anfang
@@ -430,7 +438,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
     else { a._save({ absences: [...a._cfg.absences, x].sort((p, q) => p.from.localeCompare(q.from)) }); f.from.value = f.to.value = f.text.value = ""; }
     return true;
   }
-  return { view, click: (a, ...x) => inBoard(a, () => click(a, ...x)), change: (a, ...x) => inBoard(a, () => change(a, ...x)), inBoard, submit, editor, file: bk.file, watch: (a) => [...auto.watch(a, a._view.id), ...rules.watch(a, a._view.id)] };
+  return { view, click: (a, ...x) => inBoard(a, () => click(a, ...x)), change: (a, ...x) => inBoard(a, () => change(a, ...x)), inBoard, submit, editor, wizard: wiz, file: bk.file, watch: (a) => [...auto.watch(a, a._view.id), ...rules.watch(a, a._view.id)] };
 }
 
 export const SETTINGS_CSS = `

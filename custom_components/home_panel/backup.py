@@ -68,6 +68,9 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.get("level", 0) < 4:
         for config in (saved, saved.get("phone", {})):
             upgrade_solar(config)
+    # Neu in 0.56.0: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
+    if saved.get("level", 0) < 5 and any(key != "level" for key in saved):
+        saved["setup"] = True
 
 
 def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:
@@ -113,6 +116,8 @@ def merge(
             out.pop(key, None)
             if key in incoming:
                 out[key] = incoming[key]
+    if current.get("setup"):                       # ein Import einzelner Teile startet den Assistenten nicht neu
+        out["setup"] = True
     return out
 
 

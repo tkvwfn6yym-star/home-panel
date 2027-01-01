@@ -435,7 +435,7 @@ async def test_backup_in_parts(hass, hass_client, hass_client_no_auth, hass_ws_c
     assert (await send(**replace, config=old, devices=dev))["success"]
     client = await hass_client()
     full = json.loads(await (await client.get("/api/home_panel/export")).text())
-    assert full["config"] == old and full["devices"] == dev and len(full["parts"]) == 11
+    assert full["config"] == {**old, "setup": True} and full["devices"] == dev and len(full["parts"]) == 11
     # Unterschriebene Adresse wie im Panel, ohne Anmeldung
     path = (await send(type="auth/sign_path", path="/api/home_panel/export?parts=raeume,wandpanel"))["result"]["path"]
     res = await (await hass_client_no_auth()).get(path)
@@ -449,7 +449,7 @@ async def test_backup_in_parts(hass, hass_client, hass_client_no_auth, hass_ws_c
         assert (await send(**replace, config=new, devices={}))["success"]
 
     def now():
-        return {k: v for k, v in data["config"].items() if k != "level"}
+        return {k: v for k, v in data["config"].items() if k not in ("level", "setup")}
 
     body = {"config": full["config"], "level": full["level"], "devices": full["devices"]}
     # Ein Teil: nur das Wandpanel
@@ -570,3 +570,28 @@ def test_settings_pages_exist():
     ids = listed | {f"{k}_{b}" for k in "tm" for b in boards}
     moved = dict(re.findall(r'(\w+): "(\w+)"', re.search(r"const MOVED = \{(.*?)\}", code)[1]))
     assert sorted(set(moved.values()) - ids) == [] and not set(moved) & ids
+
+
+async def test_setup_flag(hass, hass_ws_client, hass_storage):
+    """Der Assistent startet nur bei einer neuen Einrichtung von selbst."""
+    from custom_components.home_panel.backup import merge, upgrade
+
+    fresh, old, reset = {}, {"title": "Alt", "level": 4}, {"level": 0}
+    for config in (fresh, old, reset):
+        upgrade(config)
+    assert "setup" not in fresh and "setup" not in reset and old["setup"] is True
+    # halb fertig und neu gestartet: bleibt offen
+    half = {"title": "Halb", "level": 5}
+    upgrade(half)
+    assert "setup" not in half
+    # einzelne Teile zuruecksetzen startet ihn nicht neu
+    assert merge({"setup": True, "title": "Neu"}, {}, ["anzeige"]) == {"setup": True}
+
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "home_panel/config/subscribe"})
+    await ws.receive_json()
+    assert (await ws.receive_json())["event"]["setup"] is False
+    await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"setup": True}})
+    got = [await ws.receive_json(), await ws.receive_json()]
+    assert any(m.get("event", {}).get("setup") is True for m in got)

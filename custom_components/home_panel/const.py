@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.55.1"
+VERSION = "0.56.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-start"      # Name des Elements in start.js
@@ -26,7 +26,7 @@ SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 
 # Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
 # ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
-LEVEL = 4                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone, 3 = Angaben auf Namensschildern, 4 = Solaranlage im Raum
+LEVEL = 5                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone, 3 = Angaben auf Namensschildern, 4 = Solaranlage im Raum, 5 = Einrichtungs-Assistent
 
 # Das iPhone-Dashboard hat hierfuer eigene Werte (Einstellung "phone"). Was dort fehlt, steht auf
 # der Vorgabe und nicht auf dem Wert von Tablet und PC. So aendert sich das eine nie mit dem anderen.
@@ -58,7 +58,7 @@ DEVICE_KEYS = frozenset({
 PARTS = {
     "raeume": ["looks", "plan", "house_rooms", "house_floors", "signs", "floor_all",
                "wall_color", "op_std", "wall_room", "wall_house", "wall_fit"],
-    "anzeige": ["title", "theme", "accent", "tone", "weather", "idle_minutes", "start", "start_floor",
+    "anzeige": ["setup", "title", "theme", "accent", "tone", "weather", "idle_minutes", "start", "start_floor",
                 "saver_minutes", "saver_color", "saver_show"],
     "geraete": ["area_order", "hidden_areas", "hidden_kinds", "hidden_entities", "shown_entities", "locked_entities", "quiet_entities",
                 "rooms", "sensors", "guests", "openings", "inner_doors", "hidden_persons", "absences",
@@ -78,6 +78,7 @@ OWN_PART = "geraete_eigen"
 # Startwerte. Es werden nur Abweichungen von Home Assistant gespeichert:
 # Raeume, Etagen und Geraete selbst kommen immer live aus HA.
 DEFAULT_CONFIG = {
+    "setup": False,                   # Einrichtungs-Assistent erledigt; False = startet beim Oeffnen von selbst
     "title": "Zuhause",
     "theme": "auto",                  # auto (Sonnenstand) | hell | dunkel
     "accent": "#0f7a5e",              # Akzentfarbe des Panels, siehe frontend/farben.js

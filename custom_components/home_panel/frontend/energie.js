@@ -4,7 +4,7 @@
  * Langzeitstatistik. Das Panel liest nur, es speichert keine eigenen Energiewerte.
  * Alle Mengen in kWh, alle Leistungen in W. a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.1";
+import { tr, LOC } from "./texte.js?v=0.56.0";
 export const ENERGY = "__energie";     // Auswahl neben den Etagen
 const HOUR = 36e5, SPANS = [["day", tr("Tag")], ["week", tr("Woche")], ["month", tr("Monat")], ["year", tr("Jahr")]];
 const pos = (n) => Math.max(0, n || 0);

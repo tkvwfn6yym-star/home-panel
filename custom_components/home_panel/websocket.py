@@ -285,6 +285,7 @@ _BATTERY = vol.All(                                     # Akku nach Prognose (ba
 # Nur diese Felder werden angenommen, alles andere lehnt HA ab.
 _FIELDS = vol.Schema(
     {
+        vol.Optional("setup"): bool,
         vol.Optional("title"): vol.All(str, vol.Length(max=60)),
         vol.Optional("theme"): vol.In(["auto", "hell", "dunkel"]),
         vol.Optional("accent"): vol.Match(r"^#[0-9a-fA-F]{6}$"),

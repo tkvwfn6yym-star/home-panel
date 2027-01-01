@@ -5,7 +5,7 @@
  * der Vorhersagen nicht, fehlt nur dieser Abschnitt.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.55.1";
+import { tr, LOC } from "./texte.js?v=0.56.0";
 const HOUR = 36e5, DAY = 864e5;
 
 // Mondphase 0..1 (0 = Neumond, 0.5 = Vollmond), gerechnet ab einem bekannten Neumond
