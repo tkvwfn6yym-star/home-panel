@@ -9,6 +9,25 @@ Dashboard für Home Assistant, das sich aus Etagen, Bereichen und Geräten selbs
 | Tablet und PC | `/home-panel` (auf schmalen Bildschirmen automatisch Handy-Layout) |
 | iPhone | `/home-panel-mobil` |
 
+![Hausansicht mit beiden Etagen, Licht und Statuskarten](docs/images/house.jpg)
+
+| Energie | Dach und Balkon |
+|---|---|
+| ![Energie mit Kosten, Solarstrom und größten Verbrauchern](docs/images/energy.jpg) | ![Flachdach mit PV und Balkon mit Pergola](docs/images/outdoor.jpg) |
+
+<details>
+<summary>Einstellungen</summary>
+
+| Grundriss und Einrichtung | Automationen |
+|---|---|
+| ![Wandhöhe und Wandfarbe für das ganze Haus](docs/images/floor-plan.jpg) | ![Eine Regel je Rollladen](docs/images/automations.jpg) |
+| **Gerätearten** | **Farben** |
+| ![Ganze Gerätearten ein- und ausblenden](docs/images/device-types.jpg) | ![Hell und dunkel, Akzentfarbe und Hintergrund](docs/images/colours.jpg) |
+
+</details>
+
+Du möchtest Home-Panel testen? Die [Anleitung für Tester](TESTING.de.md) nennt, was du ausprobieren kannst.
+
 ## Installation
 1. Vollbackup in Home Assistant erstellen.
 2. Im Marketplace (HACS) dieses Repository als benutzerdefiniertes Repository vom Typ „Integration“ hinzufügen und Home-Panel herunterladen. Ohne Marketplace: Ordner `custom_components/home_panel` nach `/config/custom_components/home_panel` kopieren.

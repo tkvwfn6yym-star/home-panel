@@ -8,6 +8,10 @@ A dashboard for Home Assistant that builds itself from your floors, areas and de
 
 > **Test phase.** Home-Panel is young and was developed in a single home. Please make a full backup first and report anything that looks odd.
 
+![House view with both floors, live light and status cards](docs/images/house.jpg)
+
+*The screenshots show the German interface.*
+
 ## What it does
 
 - **House, floor, room:** your home as a 3D picture with live light, open windows, shutters, presence and robot vacuum. You arrange rooms and furniture by dragging.
@@ -23,6 +27,23 @@ A dashboard for Home Assistant that builds itself from your floors, areas and de
 |---|---|
 | Tablet and PC | `/home-panel` (switches to the phone layout on narrow screens) |
 | iPhone | `/home-panel-mobil` |
+
+## More screenshots
+
+| Energy | Roof and balcony |
+|---|---|
+| ![Energy view with costs, solar power and largest consumers](docs/images/energy.jpg) | ![Flat roof with solar panels and a balcony with a pergola](docs/images/outdoor.jpg) |
+
+<details>
+<summary>Settings</summary>
+
+| Floor plan and furnishing | Automations |
+|---|---|
+| ![Wall height and wall colour for the whole house](docs/images/floor-plan.jpg) | ![One shading rule per shutter](docs/images/automations.jpg) |
+| **Device types** | **Colours** |
+| ![Show or hide whole device types](docs/images/device-types.jpg) | ![Light and dark mode, accent colour and background](docs/images/colours.jpg) |
+
+</details>
 
 ## Requirements
 
@@ -82,6 +103,8 @@ Home-Panel has no cloud service of its own and collects no usage data. The map o
 The export file contains your rooms, device names and settings. Do not post it publicly.
 
 ## Help and feedback
+
+Would you like to test Home-Panel? The [guide for testers](TESTING.md) lists what to try.
 
 Please open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), in English or German. Helpful details are the version of Home-Panel and Home Assistant, the device and browser, and messages containing `home_panel` from **Settings > System > Logs**. Remove names, addresses and tokens from screenshots and logs.
 
