@@ -80,7 +80,7 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
     ),
     # 1 = Heizkoerper steht in "ops" (verschoben oder entfernt), sonst automatisch
     vol.Optional("rad"): vol.In([0, 1]),
-    vol.Optional("rail"): vol.In([0, 1, 2]),    # Gelaender um Balkon oder Terrasse: 1 = Glas, 2 = gemauerte Bruestung
+    vol.Optional("rail"): vol.In([0, 1, 2, 3]),    # Rand im Freien: 1 = Glas, 2 = gemauerte Bruestung, 3 = Attika (Blechkante am Flachdach)
     vol.Optional("man"): vol.All([_NUM], vol.Length(min=2, max=2)),   # Platz der Person
     # Einzelne Waende: Punkt auf der Wand, Hoehe, Farbe
     vol.Optional("walls"): vol.All(
@@ -325,7 +325,7 @@ _FIELDS = vol.Schema(
         vol.Optional("wall_house"): _WALL,
         vol.Optional("wall_fit"): bool,
         vol.Optional("guests"): {vol.All(str, vol.Length(max=255)): _ENTITIES},
-        vol.Optional("floor_all"): vol.In(["", "holz", "hell", "eiche", "dunkel", "fliese", "sand", "anthrazit", "teppich", "deck", "rasen"]),
+        vol.Optional("floor_all"): vol.In(["", "holz", "hell", "eiche", "dunkel", "fliese", "sand", "anthrazit", "teppich", "deck", "rasen", "gruendach"]),
         vol.Optional("wall_color"): vol.In(["", "creme", "weiss", "grau", "salbei", "himmel", "rose", "ocker"]),
         vol.Optional("house_rooms"): {str: vol.All(str, vol.Length(max=255))},
         vol.Optional("signs"): {str: vol.All([_NUM], vol.Length(min=2, max=2))},

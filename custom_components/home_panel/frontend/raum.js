@@ -369,11 +369,15 @@ export const ITEMS = {
   zipscreen: ["Senkrechtmarkise", .35, 10, "dark", zipScreen],
   pergola: ["Pergola mit Lamellen", 8, 20, "dark", pergola],      // 2,4 x 6 m
   panel: ["Solarmodul", 3.6, 3.6, "panel", [[0, 0, .2, 3.6, 3.6, .4, "*"]]],
+  /* Flachdach: PV-Reihe aus liegenden Modulen (gezeichnet von pvRow), Ablauf im Kiesbett, Luefterrohr */
+  pvrow: ["PV-Reihe, geneigt", 3.8, 11.74, "dark", (D) => [[0, 0, .3, 3.8, D, 1.1, "*"]]],
+  gully: ["Dachablauf im Kies", 3, 3, "white", [[0, 0, 0, 3, 3, .06, "stone"], [1, 1, .06, 1, 1, .1, "*"], [1.3, 1.3, .16, .4, .4, .02, "grey"]]],
+  vent: ["Lüfterrohr", .7, .7, "dark", [[.1, .1, 0, .5, .5, .75, "*"], [0, 0, .75, .7, .7, .14, "*"]]],
   bike: ["Fahrrad", .5, 5.4, "blue", [[0, 0, 0, .5, 1.7, 1.7, "dark"], [0, 3.7, 0, .5, 1.7, 1.7, "dark"], [.1, 1.2, 1, .3, 3, .5, "*"], [.1, 1.8, 1.5, .3, .8, .7, "dark"]]],
   car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
-export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "cabinbed", "tvpanel", "cordsofa", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen"];      // Moebel mit einstellbarer Laenge
+export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "cabinbed", "tvpanel", "cordsofa", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen", "pvrow"];      // Moebel mit einstellbarer Laenge
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
  * Teil des Moebels: Das Licht erscheint hinter dem Bildschirm in ihrer Farbe. */
 export const TVS = ["tv", "tva", "tvw", "tvwa"], AMBI = ["tva", "tvwa"];
@@ -409,11 +413,11 @@ export const ITEM_GROUPS = {
   Licht: LIGHTS,
   Lautsprecher: SPEAKERS,
   Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "towerfan", "cfan"],
-  Draußen: ["gtable", "glasstable", "gchair", "highchair", "grill", "gasgrill", "raisedbed", "slatfence", "zipscreen", "battery", "lantern", "pergola", "tree", "bike", "car", "panel"],
+  Draußen: ["gtable", "glasstable", "gchair", "highchair", "grill", "gasgrill", "raisedbed", "slatfence", "zipscreen", "battery", "lantern", "pergola", "tree", "bike", "car", "panel", "pvrow", "gully", "vent"],
 };
 export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Ziegel", brown: "Dunkelbraun", blue: "Blau", plant: "Grün", grey: "Grau", stone: "Beige Fliesen", dark: "Dunkel" };
-// Boden: Name, Muster (1 = Dielen, 2 = Fliesen, 3 = Dielen mit versetzten Stoessen und Maserung, 0 = glatt). Farben stehen im CSS (--fl-...).
-export const FLOORS = { holz: ["Holz", 1], hell: ["Helles Holz", 1], eiche: ["Graue Eiche", 3], dunkel: ["Dunkles Holz", 1], fliese: ["Helle Fliesen", 2], sand: ["Beige Fliesen", 2], anthrazit: ["Dunkle Fliesen", 2], teppich: ["Teppichboden", 0], deck: ["Terrassendielen", 1], rasen: ["Rasen", 0] };
+// Boden: Name, Muster (1 = Dielen, 2 = Fliesen, 3 = Dielen mit versetzten Stoessen und Maserung, 4 = Gruendach, 0 = glatt). Farben stehen im CSS (--fl-...).
+export const FLOORS = { holz: ["Holz", 1], hell: ["Helles Holz", 1], eiche: ["Graue Eiche", 3], dunkel: ["Dunkles Holz", 1], fliese: ["Helle Fliesen", 2], sand: ["Beige Fliesen", 2], anthrazit: ["Dunkle Fliesen", 2], teppich: ["Teppichboden", 0], deck: ["Terrassendielen", 1], rasen: ["Rasen", 0], gruendach: ["Gründach mit Kiesrand", 4] };
 export const WALLS = { creme: "Creme", weiss: "Weiß", grau: "Grau", salbei: "Salbei", himmel: "Himmelblau", rose: "Rosé", ocker: "Ocker", keine: "Keine Wände (im Freien)" };
 // Oeffnungen in der Wand: Name, Breite, unten, oben, Art der Fuellung, Farbe (Tuerblatt oder Rahmen)
 export const OPS = { win: ["Fenster", 4, 1.9, 4.6, "glass", "white"], french: ["Balkontür", 11 / 3, 0, 4.7, "glass", "white"], exit: ["Haustür", 8 / 3, 0, 4.4, "wood", "wood"], door: ["Zimmertür", 2, 0, 4.2, "white", "white"], gap: ["Durchgang", 3, 0, 4.4, "none", "white"], rad: ["Heizkörper", 8 / 3, .63, 2.3, "rad", "white"] };
@@ -462,6 +466,8 @@ export const TEMPLATES = {
   dining2: ["Esszimmer mit Holztisch", [{ ...I("guitars", 0, 3), l: 4.8 }, { ...I("bench", .1, 2.6), l: 5.4 }, I("ttable", 4, 4.4), I("shell", 4.5, 2.7, 1), I("shell", 6.9, 2.7, 1), I("shell", 4.5, 7.9, 3), I("shell", 6.9, 7.9, 3), I("shell", 2.6, 5.2), I("shell", 10.9, 5.2, 2), I("pendbar", 5.5, 5.9)], { w: 13.5, d: 11.5, floor: "eiche", wall: "weiss" }],
   sofa2: ["Wohnzimmer mit Ledersofas", [{ ...I("woodsofa", .3, .4, 1), l: 5 }, { ...I("woodsofa", 6.4, 1.6, 2), l: 6.9 }, I("coffee", 2.6, 4.6), I("bigplant", .4, 7), I("lamp", 5.6, .3), { ...I("picture", 1.6, 0, 1), l: 2.4 }, { ...I("picture", 0, 3), l: 2.4 }, { ...I("lowbooks", 4.2, 12.8, 3), l: 9 }, I("cfan", 4.4, 5.4), I("spot", 1.6, 3.4), I("spot", 9.6, 8.6), I("tv", 13, 4.4, 2)], { w: 14, d: 14, floor: "eiche", wall: "weiss" }],
   wc2: ["Gäste-WC mit Vorwand", [{ ...I("guestwc", 0, 0), l: 4.6 }, I("qpanel", 2, 1.8)], { w: 5.4, d: 5, floor: "sand", wall: "weiss" }],
+  /* Die lange Reihe liegt an der vorderen Kante, das Paar an der linken Stirnseite; beide fallen nach aussen ab */
+  roof2: ["Flachdach mit PV", [{ ...I("pvrow", 2.4, 2.2, 2), l: 11.74 }, { ...I("pvrow", 6.6, 22.7, 1), l: 35.22 }, I("gully", 9.4, 13.4), I("gully", 32, 8.6), I("vent", 9, .9), I("vent", 24, .9)], { w: 45, d: 30, floor: "gruendach", wall: "keine", rail: 3 }],
 };
 const RULES = [
   [/bed|schlaf/, "bed"], [/sofa|wohn/, "sofa"], [/chair-rolling|desk|b(ü|u)ro|studio|arbeit/, "desk"],
@@ -589,6 +595,38 @@ export function backToFront(list) {
   }
   return out;
 }
+/* Gruendach: roetliches Substrat mit Bewuchs, am Rand und entlang der Waende (walls) ein Kiesstreifen.
+ * Die Tupfen haengen nur von der Lage ab (kein Zufall), damit das Bild beim Neuzeichnen gleich bleibt. */
+const GRAVEL = 1.8;                     // Breite des Kiesstreifens, rund 50 cm. Vorn breiter, weil die Blechkante einen Teil verdeckt
+const MODULE = 5.87;                    // Laenge eines PV-Moduls, 1,76 m
+function greenRoof(P, rects, walls, low) {
+  const hash = (i, k) => { const n = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return n - Math.floor(n); }, one = Math.hypot(P(1, 0)[0] - P(0, 0)[0], P(1, 0)[1] - P(0, 0)[1]), step = low ? 1.5 : 1;
+  const strip = (q, e = 0) => { const G = GRAVEL + (q.back ? 0 : 1.1), c0 = q.back ? q.c : q.c - G, a = q.a + e, b = q.b - e; return q.ax === "x" ? { x: c0, y: a, w: G, d: b - a } : { x: a, y: c0, w: b - a, d: G }; };
+  const dots = (r, tones, s) => { const out = tones.map(() => ""); for (let i = 0; i * s < r.w; i++) for (let k = 0; k * s < r.d; k++) { const u = hash(i + r.x, k + r.y), v = hash(k + 31, i + 17), x = r.x + Math.min(r.w - .1, (i + u) * s), y = r.y + Math.min(r.d - .1, (k + v) * s); out[Math.floor(hash(i * 3 + 5, k * 7 + 2) * tones.length)] += `M${pts([P(x, y)])}h.01`; }
+    return out.map((d, n) => (d ? `<path d="${d}" class="speck" style="stroke:${tones[n][0]};stroke-width:${(tones[n][1] * one).toFixed(2)}"/>` : "")).join(""); };
+  return rects.map((r) => dots(r, [["#b0735680", 1], ["#7a523c80", .85], ["#b97f62a0", .55], ["#6d4a3699", .45], ["#87904f99", .4]], step * .85)).join("") +
+    walls.map((q) => { const r = strip(q); return poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], "var(--fl-kies)") + dots(r, [["#efe9da", .42], ["#a59d8b", .36], ["#8b8577", .28]], step * .6); }).join("");
+}
+/* PV-Reihe: liegende Module nebeneinander, leicht geneigt. r = 0 faellt nach vorn rechts, 1 nach vorn links,
+ * 2 nach hinten links, 3 nach hinten rechts. Die Zahl der Module folgt aus der Laenge. */
+export const pvCount = (it) => Math.max(1, Math.round((it.l || ITEMS.pvrow[2]) / MODULE));
+export const pvLength = (n) => Math.round(n * MODULE * 100) / 100;
+function pvRow(P, it, low) {
+  const [w, d] = sizeOf(it), r = it.r % 4, along = r % 2 ? "x" : "y", n = pvCount(it), L = r % 2 ? w : d, W = r % 2 ? d : w, hi = low ? 1.15 : 1.35, lo = .4;
+  // t = entlang der Reihe, u = quer (0 = hinten, 1 = vorn), Hoehe nach der Neigung
+  const z = (u) => (r < 2 ? hi + (lo - hi) * u : lo + (hi - lo) * u), at = (t, u, k = null) => (along === "x" ? P(it.x + t, it.y + u * W, k ?? z(u)) : P(it.x + u * W, it.y + t, k ?? z(u))), line = (a, b, c, s = .5) => `<polyline points="${pts([a, b])}" style="fill:none;stroke:${c};stroke-width:${s}"/>`;
+  let g = poly([at(-.1, 0, 0), at(L + .1, 0, 0), at(L + .1, 1.06, 0), at(-.1, 1.06, 0)], "#0000004d");
+  for (let i = 0; i <= n; i++) { const t = L * i / n; g += line(at(t, .08, 0), at(t, .08), "#15171b", 1) + line(at(t, .94, 0), at(t, .94), "#15171b", 1); }
+  g += poly([at(0, 1, r < 2 ? 0 : .15), at(L, 1, r < 2 ? 0 : .15), at(L, 1), at(0, 1)], r < 2 ? "#0b0d1266" : "#0b0d12a6");      // Luft oder Rueckseite unter der vorderen Kante
+  g += poly([at(L, 0, .15), at(L, 1, .15), at(L, 1), at(L, 0)], "#0b0d1259");
+  for (let i = 0; i < n; i++) {
+    const a = L * i / n + .05, b = L * (i + 1) / n - .05, m = (a + b) / 2;
+    g += poly([at(a, 0), at(b, 0), at(b, 1), at(a, 1)], "var(--f-pv-1)", ' stroke="#0a0c11" stroke-width="1"') + poly([at(a, 0), at(m, 0), at(a, 1)], "#ffffff12");
+    for (const u of low ? [.5] : [1 / 6, 1 / 3, .5, 2 / 3, 5 / 6]) g += line(at(a, u), at(b, u), "#ffffff1f", .4);
+    if (!low) g += line(at(m, 0), at(m, 1), "#ffffff30", .6);
+  }
+  return g;
+}
 /* Dielenboden mit versetzten Stoessen. Jede Diele ist etwas heller oder dunkler, ein Teil hat Maserung.
  * Die Werte haengen nur von der Lage ab, nicht vom Zufall: Das Bild bleibt bei jedem Zeichnen gleich. */
 function boards(P, r, low) {
@@ -652,6 +690,7 @@ function solidOrder(list) {
 // light = Farbe [r,g,b], wenn die Leuchte brennt. Der Schirm wird hell und bekommt einen Schein.
 const tint = (rgb, k) => `rgb(${rgb.map((v) => Math.round(v + (255 - v) * k)).join(",")})`;
 function itemSvg(P, it, cap, light, low, on) {
+  if (it.t === "pvrow") return pvRow(P, it, low);
   const list = itemBoxes(it, cap, low), mid = (b) => P(b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2).map((n) => n.toFixed(1)), lv = light?.level ?? 1, hid = light && "halo" + light.join("_") + "_" + Math.round(lv * 10); let g = "", halo = "";
   if (it.t === "fairy") { const p = list.map((b) => mid(b).join(" ")).join(" "); g += `<polyline points="${p}" class="wire"/><polyline points="${p}" class="hit"/>`; }
   for (const b of list) {
@@ -784,14 +823,16 @@ function roomParts(l, info, o) {
   let edge = "", ground = "";
   for (const q of G.walls) if (!q.back) {        // Kante in der Farbe des Bodens, abgedunkelt
     const f = [line(q, q.a, 0), line(q, q.b, 0), line(q, q.b, -.7), line(q, q.a, -.7)];
-    edge += poly(f, `var(--fl-${floor})`) + poly(f, q.ax === "x" ? "#1c140c70" : "#1c140c48");
+    edge += poly(f, out && l.rail === 3 ? "var(--f-zinc-2)" : `var(--fl-${floor})`) + poly(f, q.ax === "x" ? "#1c140c70" : "#1c140c48");
   }
   for (const r of G.rects) {
     ground += poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], `var(--fl-${floor})`, ` stroke="var(--fl-${floor})" stroke-width=".5"`);
     if (pat === 3) { ground += boards(P, r, low); continue; }
+    if (pat === 4) continue;
     if (pat) for (let i = 1; i < seg(w); i++) { const x = i * w / seg(w); if (x > r.x && x < r.x + r.w) ground += `<polyline points="${pts([P(x, r.y), P(x, r.y + r.d)])}" class="plank"/>`; }
     if (pat === 2) for (let i = 1; i < seg(d); i++) { const y = i * d / seg(d); if (y > r.y && y < r.y + r.d) ground += `<polyline points="${pts([P(r.x, y), P(r.x + r.w, y)])}" class="plank"/>`; }
   }
+  if (pat === 4) ground += greenRoof(P, G.rects, G.walls, low);
   if (o.bare) edge = ground = "";      // steht auf dem Dach: das Dach zeichnet floorPicture
   const parts = [], part = (x, y, pw, pd, svg) => parts.push({ x: x + ox, y: y + oy, w: pw, d: pd, svg });
 
@@ -873,7 +914,11 @@ function roomParts(l, info, o) {
 
   /* Gelaender um Balkon oder Terrasse, 1 m hoch. Es fehlt, wo das Haus anschliesst: im Haus an den
    * Nachbarraeumen (o.near), im einzelnen Bild am Ausschnitt der Form. */
-  if (out && l.rail) {
+  if (out && l.rail === 3) for (const q of G.walls) {      // Attika: flache Blechkante rundum, auch am Nachbarn
+    const t = .8, c0 = q.back ? q.c : q.c - t, h = low ? .7 : .9, g = boxSvg(P, q.ax === "x" ? [c0, q.a, 0, t, q.b - q.a, h, "zinc"] : [q.a, c0, 0, q.b - q.a, t, h, "zinc"]);
+    q.ax === "x" ? part(q.c, q.a, 0, q.b - q.a, g) : part(q.a, q.c, q.b - q.a, 0, g);
+  }
+  else if (out && l.rail) {
     const top = (1 / VUNIT) * (low ? Math.max(.62, H / WALL) : .8), next = o.near || G.cuts.map(([x, y, w2, d2]) => ({ x, y, w: w2, d: d2 }));
     for (const q of G.walls) {
       let free = [[q.a, q.b]];

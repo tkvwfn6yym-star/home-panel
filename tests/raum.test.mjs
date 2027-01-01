@@ -35,3 +35,11 @@ test("Lamellenwand an einer vorderen Wand laesst den Blick frei", () => {
   for (const l of [front, back]) { assert.equal(of(l, "!"), 2); assert.equal(of(l, "%"), 1); }
   assert.ok(R.LAMPED.includes("tvpanel") && R.LAMPED.includes("cabinbed"));
 });
+
+test("Flachdach: acht Module, alles liegt auf dem Dach, Zahl der Module folgt der Laenge", async () => {
+  const { TEMPLATES, pvCount, pvLength, sizeOf, templateLook, FLOORS } = await import("../custom_components/home_panel/frontend/raum.js");
+  const [, items, big] = TEMPLATES.roof2, pv = items.filter((i) => i.t === "pvrow");
+  assert.deepEqual(pv.map(pvCount), [2, 6]); for (let n = 1; n < 9; n++) assert.equal(pvCount({ l: pvLength(n) }), n);
+  for (const i of items) { const [w, h] = sizeOf(i); assert.ok(i.x >= 0 && i.y >= 0 && i.x + w <= big.w && i.y + h <= big.d, i.t); }
+  assert.equal(templateLook("roof2").rail, 3); assert.ok(FLOORS[big.floor]);
+});

@@ -314,7 +314,8 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   const found = (a) => a._enSrc;
   const U = H.makeUsage({ ...H, S, split, stats, power, watt, money, haPrice, now });
   const wide = (a) => shown(a) && !!st(a).page && a._enSrc.devices.length > 0;      // Geraete: ganze Breite, keine rechte Spalte
-  return { wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
+  const sun = (a) => { const s = a._enSrc ? now(a).s : null; return s == null ? "" : watt(pos(s)); };      // fuer das Namensschild eines Dachs mit PV
+  return { sun, wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
 }
 
 /* Farben fuer Netz, Solar und Akku sind auf Unterscheidbarkeit bei Farbsehschwaeche geprueft,

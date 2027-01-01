@@ -53,7 +53,7 @@ export function makeEditor(H, UI) {
       tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", "Drehen", `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", "Kopieren", `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", "Entfernen", `data-id="${e}"`)}`;
       const lamp = R.LIGHTS.includes(it.t);
       if (lamp) extra += select("Art", "", "ia-" + id, R.LIGHTS.map((k) => [k, R.ITEMS[k][0]]), it.t, `data-act="eart" data-id="${e}"`);
-      extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
+      if (it.t !== "pvrow") extra += swatch(lamp ? "Farbe der Leuchte" : "Farbe", lamp ? "Zu sehen, solange sie aus ist" : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
       if (R.canSize(it.t)) { const m = R.itemMeters(it), own = ["iw", "id", "ih", "iz"].some((k) => it[k] != null);
         extra += measure(e, "iw", "Breite", "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", "Tiefe", "", m.id, .1, 6, "eown", "eownm")) + measure(e, "ih", "Höhe", "2,5 m entspricht der Raumhöhe", m.ih, .1, 2.5, "eown", "eownm") +
           measure(e, "iz", "Abstand zum Boden", "0 = steht auf dem Boden", m.iz, 0, 2.3, "eown", "eownm") + (own ? `<button class="sr go2" data-act="eown0" data-id="${e}">${text("Normale Größe", "Eigene Maße entfernen")}${ico("mdi:restore")}</button>` : ""); }
@@ -81,7 +81,8 @@ export function makeEditor(H, UI) {
           select("Lichtband", "Antippen im geöffneten Raum schaltet es", "pl-" + id, [["", "Ohne"], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [q !== r, i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`])).sort((x, y) => x[0] - y[0]).map((x) => [x[1], x[2]])], it.e || "", `data-act="ilight" data-id="${e}"`) +
           swatch("Lichtfarbe", "", "ig-" + id, [["", "Wie die Lampe", "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`) + extra;
       }
-      if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
+      if (it.t === "pvrow") extra += pick("Module in der Reihe", "Je 1,76 m lang und quer montiert", "ip-" + id, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)]), R.pvCount(it), `data-act="epv" data-id="${e}"`);
+      else if (R.LONG.includes(it.t)) extra += measure(e, "l", "Länge", "", toM(it.l || R.ITEMS[it.t][2]), .3, 9, "elong", "elm");
       if (lamp && !R.LONG.includes(it.t)) extra += pick("Größe", "", "iz-" + id, [[.7, "Klein"], [1, "Normal"], [1.4, "Groß"], [1.8, "Sehr groß"]], it.s || 1, `data-act="esz" data-id="${e}"`);
       if (it.t === "stairs") { const turn = it.f === "l" || it.f === "r", put = (k) => `data-act="stair" data-id="${e}" data-k="${k}"`;
         extra += pick("Richtung", "", "sd-" + id, [["0", "Nach oben"], ["1", "Nach unten"]], it.dn ? "1" : "0", put("dn")) + pick("Form", "", "sf-" + id, [["g", "Gerade"], ["l", "Kehre links"], ["r", "Kehre rechts"]], it.f || "g", put("f")) +
@@ -138,7 +139,7 @@ export function makeEditor(H, UI) {
         <div class="picks">${R.ITEM_GROUPS[cat].map((t) => `<button data-key="pk-${t}" data-act="eadd" data-id="${e}" data-v="${t}">${R.itemPreview(t)}<span>${esc(R.ITEMS[t][0])}</span></button>`).join("")}</div>`) +
       grp("Boden und Wände", swatch("Boden", "", "ef-" + id, Object.entries(R.FLOORS).map(([k, v]) => [k, v[0], `var(--fl-${k})`, ["", "pl", "ti", "pl"][v[1]]]), l.floor, `data-act="elook" data-id="${e}" data-k="floor"`) +
         swatch("Wandfarbe", "", "ew-" + id, [...walls, ["keine", R.WALLS.keine, "var(--bg2)", "", "mdi:tree-outline"]], l.wall, `data-act="elook" data-id="${e}" data-k="wall"`), none ? "" : "Einzelne Wände im Bild antippen, um Höhe und Farbe zu ändern.") +
-      (none ? grp("Geländer", pick("Geländer", "Im Haus fehlt es dort, wo ein Raum anschließt", "er-" + id, [[0, "Keins"], [1, "Glas"], [2, "Gemauerte Brüstung"]], l.rail || 0, `data-act="erail" data-id="${e}"`)) : "") +
+      (none ? grp("Geländer", pick("Geländer", "Ein Geländer fehlt im Haus dort, wo ein Raum anschließt", "er-" + id, [[0, "Keins"], [1, "Glas"], [2, "Gemauerte Brüstung"], [3, "Blechkante (Flachdach)"]], l.rail || 0, `data-act="erail" data-id="${e}"`)) : "") +
       grp("Vorlage", pick("Einrichtung übernehmen", "Ersetzt Möbel, Boden und Wandfarbe", "et-" + id, Object.entries(R.TEMPLATES).map(([k, v]) => [k, v[0]]), null, `data-act="etpl" data-id="${e}"`)) +
       (a._cfg.looks[id] ? `<button class="wide" data-act="ereset" data-id="${e}">Auf Vorgabe zurücksetzen</button>` : "")];
   }
@@ -314,6 +315,7 @@ export function makeEditor(H, UI) {
         if (wall !== i.t.startsWith("tvw")) for (const k of ["iw", "id", "ih", "iz", "c"]) delete m[k];      // andere Bauart, andere Masse
         return R.clampItem(m, l); }) })); return true;
     }
+    if (act === "epv") { const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => (n === a._sel ? R.clampItem({ ...i, l: R.pvLength(Number(value)) }, l) : i)) })); return true; }      // Zahl der PV-Module
     if (act === "eart" || act === "esz" || act === "eglow") {      // Art, Groesse und Lichtfarbe einer Leuchte
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
         const m = { ...i }; if (act === "eart") { m.t = value; delete m.h; delete m.l; delete m.s; delete m.c; } else if (act === "esz") { if (Number(value) === 1) delete m.s; else m.s = Number(value); } else if (value) m.g = value; else delete m.g;
@@ -348,7 +350,7 @@ export function makeEditor(H, UI) {
     if (act === "etpl") {
       if (!value) return true;
       const t = R.templateLook(value), o = look(a, d.id); a._sel = null;
-      a._save(withLook(a, d.id, { floor: t.floor, wall: t.wall, items: t.items.map((i) => {      // in groesseren und kleineren Raeumen den Abstand zu beiden Waenden im Verhaeltnis halten
+      a._save(withLook(a, d.id, { floor: t.floor, wall: t.wall, ...(t.rail != null ? { rail: t.rail } : {}), items: t.items.map((i) => {      // in groesseren und kleineren Raeumen den Abstand zu beiden Waenden im Verhaeltnis halten
         const big = R.TEMPLATES[value][2]; if (big && i.l) { const [now, plan] = i.r % 2 ? [o.w, big.w] : [o.d, big.d]; i = { ...i, l: Math.max(1, Math.floor(i.l * Math.min(1, now / plan) * 10) / 10) }; }   // lange Moebel in kleineren Raeumen kuerzen
         const [w, h] = R.sizeOf(i), at = (p, size, from, to) => (from - size > .1 ? Math.round(p / (from - size) * Math.max(0, to - size) * 100) / 100 : p);
         return R.clampItem(big ? { ...i, x: at(i.x, w, big.w, o.w), y: at(i.y, h, big.d, o.d) } : i, o); }) })); return true;

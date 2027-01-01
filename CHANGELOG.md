@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.45.0 (01.01.2027)
+
+- Neu: Vorlage „Flachdach mit PV“ für einen Bereich wie „Dach“: Gründach mit Kiesrand, Blechkante rundum, geneigte PV-Reihen, Dachabläufe und Lüfterrohre. Alles lässt sich auch einzeln einfügen und verschieben.
+- Neu: PV-Reihe mit 1 bis 8 Modulen, die Neigung folgt der Drehung.
+- Neu: Ein Raum mit PV-Modulen zeigt im Namensschild die aktuelle Solarleistung, wenn dort Werte eingeschaltet sind.
+- Geändert: Die Seite „Räume“ in den Einstellungen weist darauf hin, dass man einen Raum antippen kann, und zeigt je Raum „Einstellen“.
+- Geändert: Eine Vorlage im Freien setzt auch das Geländer oder die Dachkante.
+
 ## 0.44.0 (01.01.2027)
 
 - Geändert: Die Ansicht „Medien“ ist ein großer Player: links Cover, Titel, Fortschritt, Wiedergabe und Lautstärke, rechts „Als Nächstes“, „Musik“ und „Lautsprecher“. Der Hintergrund nimmt die Farben des Covers an. Oben wählst du den Raum. Ein Tipp auf das Cover öffnet ihn bildschirmfüllend.

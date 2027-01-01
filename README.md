@@ -214,6 +214,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Geschaltet wird nichts.
 
 ## Haus mit Balkon und Dach
+- Ein Bereich „Dach“ mit Etage (z. B. „Außen“) lässt sich wie ein Raum zeichnen: Einstellungen > Grundriss und Einrichtung > Räume > Dach > Vorlage „Flachdach mit PV“. Die Größe bleibt, danach Module antippen, verschieben, drehen oder ihre Zahl ändern.
 - Einstellungen > Grundriss und Einrichtung > Ebenen: je Raum die Etage wählen, „Dach“ oder „Nicht zeigen“. Danach unter „Grundriss“ verschieben.
 - Eine Solaranlage auf dem Dach zeigt ihre aktuelle Leistung, wenn dem Bereich ein passender Sensor zugeordnet ist.
 
