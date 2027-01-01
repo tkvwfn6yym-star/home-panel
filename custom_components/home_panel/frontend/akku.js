@@ -4,7 +4,7 @@
  * Einstellungen und Anzeige. Erscheint nur mit einer steuerbaren Anker Solarbank.
  * Tasten "ba...", gespeichert unter "battery".
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.56.0";
+import { tr } from "./texte.js?v=0.57.0";
 export function makeBattery(H, UI) {
   const { esc, ico, num } = H, { grp, text, pick } = UI;
   const rule = (a) => a._cfg.battery, live = (a) => a._cfg.battery_state || {};

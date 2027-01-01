@@ -4,7 +4,7 @@
  * Assistant (shades.py), hier stehen nur Einstellungen und Anzeige. Alles erscheint nur,
  * wenn es passende Geraete gibt (Melder, Steckdosen mit Leistungsmessung, Szenen).
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.56.0";
+import { tr, LOC } from "./texte.js?v=0.57.0";
 const COMPASS = [[0, tr("Nord")], [45, tr("Nordost")], [90, tr("Ost")], [135, tr("Südost")], [180, tr("Süd")], [225, tr("Südwest")], [270, tr("West")], [315, tr("Nordwest")]];
 const nearest = (deg) => COMPASS[Math.round(deg / 45) % 8][1];
 

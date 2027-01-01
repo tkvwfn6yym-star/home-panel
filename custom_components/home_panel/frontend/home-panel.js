@@ -6,30 +6,30 @@
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.56.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.57.0";
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.56.0";
-import * as R from "./raum.js?v=0.56.0";
-import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.56.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.56.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.56.0";
-import { makeAutomations } from "./automationen.js?v=0.56.0";
-import { makeBattery } from "./akku.js?v=0.56.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.56.0";
-import { makeRules } from "./regeln.js?v=0.56.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.56.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.56.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.56.0";
-import { makeTablet } from "./tablet.js?v=0.56.0";
-import { makeBackup } from "./sicherung.js?v=0.56.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.56.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.56.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.56.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.56.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.56.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.56.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.57.0";
+import * as R from "./raum.js?v=0.57.0";
+import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.57.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.57.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.57.0";
+import { makeAutomations } from "./automationen.js?v=0.57.0";
+import { makeBattery } from "./akku.js?v=0.57.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.57.0";
+import { makeRules } from "./regeln.js?v=0.57.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.57.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.57.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.57.0";
+import { makeTablet } from "./tablet.js?v=0.57.0";
+import { makeBackup } from "./sicherung.js?v=0.57.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.57.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.57.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.57.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.57.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.57.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.57.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -944,8 +944,9 @@ class HomePanelApp extends HTMLElement {
       g.push(["todo", "mdi:cart-outline", n === 1 ? tr("1 Eintrag") : n ? tr("{0} Einträge", n) : tr("Alles erledigt"), one || tr("Listen"), n, []]);
     }
     const order = this._cfg.cards;     // Auswahl und Reihenfolge aus den Einstellungen
-    const list = g.filter((x) => order.includes(x[0])).sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])), sm = SM.card(this);
-    return !sm ? list : sm[4] ? [sm, ...list] : [...list, sm];      // Rauchmelder immer dabei, bei einem Mangel ganz oben
+    const sm = SM.card(this); if (sm && !sm[4]) g.push(sm);      // Rauchmelder in Ordnung: eine Karte wie jede andere
+    const list = g.filter((x) => order.includes(x[0])).sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
+    return sm?.[4] ? [sm, ...list] : list;                       // Rauch oder Mangel: immer und ganz oben, auch wenn abgewaehlt
   }
   /* Rechte Spalte einer Etage: nur die Bedienung ihrer eigenen Geraete statt der Statuskarten des Hauses.
      Welche Arten, steht in floor_side. Ohne eigene Wahl im Freien Beschattung und Licht. */

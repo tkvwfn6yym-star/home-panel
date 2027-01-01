@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.57.0 (01.01.2027)
+
+- Neu: Die Statuskarte „Rauchmelder“ lässt sich ausblenden und verschieben, getrennt für Tablet und iPhone: Einstellungen > Endgeräte > Seitenleiste (iPhone: Status). Ausgeblendet erscheint sie nur bei Rauch, schwacher Batterie oder einem nicht erreichbaren Melder, dann ganz oben. Alarmbild, Meldungen, Sirenen und Durchsage sind davon unabhängig. Nach dem Update bleibt sie zunächst sichtbar.
+- Technik: Stand der Einstellungen 6.
+
 ## 0.56.0 (01.01.2027)
 
 - Neu: Einrichtungs-Assistent in acht Schritten: Willkommen, Prüfung der Voraussetzungen, Räume auswählen, Grundriss, Aussehen, Personen und Inhalte, Sicherheit und Automationen, Abschluss. Er startet bei einer neuen Einrichtung von selbst (nur für Administratoren) und lässt sich jederzeit unter Einstellungen > System > Einrichtung öffnen. Wer Home-Panel schon nutzt, sieht ihn nicht ungefragt.

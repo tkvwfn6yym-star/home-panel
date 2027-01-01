@@ -5,7 +5,7 @@
  * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.56.0";
+import { tr, LOC } from "./texte.js?v=0.57.0";
 export const TILE_INFO = { picture: tr("Raumbild"), temp: tr("Temperatur"), humidity: tr("Luftfeuchte"), motion: tr("Bewegung und Präsenz"), lights: tr("Licht"),
   covers: tr("Beschattung"), openings: tr("Offene Fenster und Türen"), climate: tr("Heizung"), media: tr("Laufende Musik"), sensors: tr("Messwerte"), camera: tr("Kamerabild statt Raumbild") };
 export const TILE_BUTTONS = { b_light: tr("Licht schalten"), b_clean: tr("Schnellreinigung"), b_cover: tr("Beschattung öffnen und schließen") };
@@ -15,7 +15,7 @@ export const SIGN_ICONS = { light: tr("Licht"), motion: tr("Anwesenheit"), media
 export const DETAIL = { picture: tr("Raumbild und Haushaltsgeräte"), solar: tr("Solaranlage"), camera: tr("Kamera"), light: tr("Licht"), clean: tr("Reinigung"), cover: tr("Beschattung"), climate: tr("Heizung"), motion: tr("Bewegung und Präsenz"),
   binary_sensor: tr("Fenster und Türen"), sensor: tr("Messwerte"), scene: tr("Szenen"), media_player: tr("Medien"), lock: tr("Schloss"), vacuum: tr("Saugroboter"), switch: tr("Schalter und Steckdosen") };
 export const CARDS = { light: tr("Beleuchtung"), cover: tr("Beschattung"), climate: tr("Heizung"), motion: tr("Bewegung und Präsenz"), binary_sensor: tr("Fenster und Türen"), media_player: tr("Medien"),
-  camera: tr("Kameras"), vacuum: tr("Saugroboter"), events: tr("Termine"), todo: tr("Listen") };
+  camera: tr("Kameras"), vacuum: tr("Saugroboter"), events: tr("Termine"), todo: tr("Listen"), smoke: tr("Rauchmelder") };
 // Rechte Spalte einer Etage (Tablet, PC), Reihenfolge wie dort
 export const SIDE = { cover: tr("Beschattung"), light: tr("Licht"), climate: tr("Heizung"), switch: tr("Schalter und Steckdosen"), media_player: tr("Medien"), binary_sensor: tr("Fenster und Türen"), motion: tr("Bewegung und Präsenz"), lock: tr("Schloss"), camera: tr("Kamera"), solar: tr("Solaranlage") };
 // Was ein Schalter bewirkt, in einem Satz
@@ -27,7 +27,7 @@ const HINT = {
     b_light: tr("Schaltet alle Lampen des Raums"), b_clean: tr("Reinigt den Raum sofort, Werte unter Automationen > „Reinigung“"), b_cover: tr("Öffnet oder schließt alle Rollläden des Raums") },
   detail: { picture: tr("Am iPhone mit großem Raumbild, am Tablet nur die Haushaltsgeräte"), solar: tr("Leistung, Ertrag und Prognose"), camera: tr("Aktuelles Kamerabild"), light: tr("Alle Lampen mit Helligkeit, ein Tipp öffnet Farben und Effekte"), clean: tr("Schnellreinigung, Art, Saugstufe und weitere Räume"), cover: tr("Öffnen, schließen und Position"), climate: tr("Thermostat mit Zieltemperatur"),
     motion: tr("Belegt oder frei, mit Uhrzeit"), binary_sensor: tr("Offen oder geschlossen, mit Uhrzeit"), sensor: tr("Welche, wählst du beim Raum unter „Messwerte“"), scene: tr("Ausgewählte Lichtszenen"), media_player: tr("Lautsprecher und Fernseher mit Bedienung"), lock: tr("Lässt sich nur abschließen, nicht öffnen"), vacuum: tr("Roboter, deren Station in diesem Raum steht"), switch: tr("Ausschalten erst nach Rückfrage") },
-  cards: { light: tr("Anzahl der eingeschalteten Lichter"), cover: tr("Anzahl der offenen Rollläden"), climate: tr("Anzahl der beheizten Räume"), motion: tr("Belegte Räume"), binary_sensor: tr("Was gerade offen ist"), media_player: tr("Laufende Musik und Fernseher"), camera: tr("Aktuelle Bilder aller Kameras"), vacuum: tr("In der Station oder unterwegs"), events: tr("Nächster Termin aus deinen Kalendern"), todo: tr("Offene Einträge deiner Listen") } };
+  cards: { light: tr("Anzahl der eingeschalteten Lichter"), cover: tr("Anzahl der offenen Rollläden"), climate: tr("Anzahl der beheizten Räume"), motion: tr("Belegte Räume"), binary_sensor: tr("Was gerade offen ist"), media_player: tr("Laufende Musik und Fernseher"), camera: tr("Aktuelle Bilder aller Kameras"), vacuum: tr("In der Station oder unterwegs"), events: tr("Nächster Termin aus deinen Kalendern"), todo: tr("Offene Einträge deiner Listen"), smoke: tr("Ausgeschaltet erscheint die Karte nur bei Rauch oder einer Störung") } };
 
 // Derselbe Text wie in der Datei LICENSE (durch Test abgesichert)
 const LICENSE = [
@@ -192,7 +192,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
         grp("", pick(tr("Label"), { wert: tr("Raumname, darunter die ausgewählten Angaben"), name: tr("Nur der Raumname, das Bild wirkt ruhiger"), keine: tr("Keine Raumlabel") }[a._cfg.sign_text], k + "-sign", [["wert", tr("Name und Angaben")], ["name", tr("Nur Name")], ["keine", tr("Nichts")]], a._cfg.sign_text, cfg("sign_text")) +
           pick(tr("Anwesenheit"), a._cfg.presence === "figur" ? tr("Figur im Raumbild") : tr("Personensymbol im Raumlabel"), k + "-pres", [["schild", tr("Im Label")], ["figur", tr("Als Figur")]], a._cfg.presence, cfg("presence")), tr("Ein Rauchalarm erscheint auch ohne Raumlabel.")) +
         signAll(a, k, "") + grp(tr("Lage der Raumlabel"), a._m.floors.map((f) => editor.level(a, f.floor_id)).filter((f) => f.rooms.length).map((f) => `<button class="sr go2" data-act="splace" data-id="${esc(f.floor_id)}"><span class="ic">${ico("mdi:cursor-move")}</span>${text(f.name)}${ico("mdi:chevron-right")}</button>`).join(""), tr("Öffne eine Etage, um Raumlabel zu verschieben oder einem Raum eigene Angaben zu geben. Die Lage ist auf allen Endgeräten gleich."))]),
-      put("leiste", (a) => [phone ? tr("Status") : tr("Seitenleiste"), phone ? tr("Welche Karten der Reiter „Status“ zeigt.") : tr("Was rechts neben dem Bild steht, solange kein Raum geöffnet ist."), grp(phone ? tr("Statuskarten") : tr("Statuskarten"), ordered(CARDS, a._cfg.cards, "cards", HINT.cards), tr("Karten ohne passende Geräte entfallen. Die Rauchmelder erscheinen immer.")) +
+      put("leiste", (a) => [phone ? tr("Status") : tr("Seitenleiste"), phone ? tr("Welche Karten der Reiter „Status“ zeigt.") : tr("Was rechts neben dem Bild steht, solange kein Raum geöffnet ist."), grp(phone ? tr("Statuskarten") : tr("Statuskarten"), ordered(CARDS, a._cfg.cards, "cards", HINT.cards), tr("Karten ohne passende Geräte entfallen. Rauch, eine schwache Batterie oder ein fehlender Rauchmelder erscheinen immer ganz oben.")) +
         (phone ? "" : a._m.floors.map((f) => { const own = a._sideKinds(f), all = a._sideItems(f, true), e = esc(f.floor_id);
           return grp(tr("Etage {0}", f.name), pick(tr("Inhalt"), "", "fs-" + f.floor_id, [["haus", tr("Statuskarten")], ["etage", tr("Geräte dieser Etage")]], own.length ? "etage" : "haus", `data-act="fsmode" data-id="${e}"`) +
             (own.length ? all.map(([x]) => toggle(SIDE[x], "", own.includes(x), `data-act="fskind" data-id="${e}" data-k="${x}"`)).join("") : ""), own.length ? (all.some(([x]) => own.includes(x)) ? tr("Diese Geräte bedienst du direkt in der Seitenleiste.") : tr("Auf dieser Etage gibt es keines der gewählten Geräte, deshalb erscheinen die Statuskarten.")) : ""); }).join(""))]),

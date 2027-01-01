@@ -32,6 +32,12 @@ def upgrade_solar(config: dict[str, Any]) -> None:
             keys.insert(keys.index("picture") + 1 if "picture" in keys else 0, "solar")
 
 
+def upgrade_smoke(config: dict[str, Any]) -> None:
+    """Neu in 0.57.0: Die Karte "Rauchmelder" ist abwaehlbar. Bisher stand sie immer da, das bleibt so."""
+    if "cards" in config and "smoke" not in config["cards"]:
+        config["cards"] = [*config["cards"], "smoke"]
+
+
 def upgrade_devices(devices: dict[str, Any], level: int) -> None:
     """Dasselbe fuer die eigenen Werte einzelner Geraete."""
     for device in devices.values():
@@ -39,6 +45,8 @@ def upgrade_devices(devices: dict[str, Any], level: int) -> None:
             upgrade_signs(device.get("config", {}))
         if level < 4:
             upgrade_solar(device.get("config", {}))
+        if level < 6:
+            upgrade_smoke(device.get("config", {}))
 
 
 def upgrade(saved: dict[str, Any]) -> None:
@@ -68,9 +76,12 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.get("level", 0) < 4:
         for config in (saved, saved.get("phone", {})):
             upgrade_solar(config)
-    # Neu in 0.56.0: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
+    # Neu in 0.57.0: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
     if saved.get("level", 0) < 5 and any(key != "level" for key in saved):
         saved["setup"] = True
+    if saved.get("level", 0) < 6:
+        for config in (saved, saved.get("phone", {})):
+            upgrade_smoke(config)
 
 
 def share_home(config: dict[str, Any], devices: dict[str, Any]) -> bool:

@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.56.0"
+VERSION = "0.57.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-start"      # Name des Elements in start.js
@@ -26,7 +26,7 @@ SIGNAL_CONFIG = f"{DOMAIN}_config_updated"
 
 # Stand der gespeicherten Auswahl-Listen. Kommt ein neuer Baustein dazu, wird er einmalig
 # ergaenzt (siehe __init__.py), damit er auch bei eigener Auswahl erscheint.
-LEVEL = 5                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone, 3 = Angaben auf Namensschildern, 4 = Solaranlage im Raum, 5 = Einrichtungs-Assistent
+LEVEL = 6                             # 1 = Kamera, 2 = Medien und eigene Werte fuer das iPhone, 3 = Angaben auf Namensschildern, 4 = Solaranlage im Raum, 5 = Einrichtungs-Assistent, 6 = Karte Rauchmelder abwaehlbar
 
 # Das iPhone-Dashboard hat hierfuer eigene Werte (Einstellung "phone"). Was dort fehlt, steht auf
 # der Vorgabe und nicht auf dem Wert von Tablet und PC. So aendert sich das eine nie mit dem anderen.
@@ -105,7 +105,7 @@ DEFAULT_CONFIG = {
                     "switch"],
     "cards": ["light", "cover", "climate", "motion", "binary_sensor", "media_player", "camera",
               "vacuum", "events",
-              "todo"],
+              "todo", "smoke"],
     "rooms": {},                      # eigene Auswahl je Raum: {area_id: {"tile": [...]}}
     "sensors": {},                    # zusaetzliche Werte: {entity_id: "raum" | "kachel"}
     "quiet_entities": [],             # nur in der Raumansicht (z. B. Zimmertueren)

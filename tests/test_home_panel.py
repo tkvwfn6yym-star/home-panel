@@ -148,7 +148,7 @@ async def test_camera_added_once(hass, hass_ws_client, hass_storage, level, expe
     await ws.send_json({"id": 1, "type": "home_panel/config/subscribe"})
     await ws.receive_json()
     event = (await ws.receive_json())["event"]
-    cards = [*expected, "media_player"] if level < 2 else expected          # Medien kamen mit Stand 2 dazu
+    cards = [*expected, *(["media_player"] if level < 2 else []), "smoke"]          # Medien kamen mit Stand 2 dazu
     assert event["cards"] == cards and event["rooms"]["flur"]["detail"] == ["solar", *expected]      # Solaranlage kam mit Stand 4 dazu
     # Das iPhone startet mit denselben Werten und ist ab da unabhaengig
     assert event["phone"] == ({"cards": cards} if level < 2 else {})
@@ -595,3 +595,18 @@ async def test_setup_flag(hass, hass_ws_client, hass_storage):
     await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"setup": True}})
     got = [await ws.receive_json(), await ws.receive_json()]
     assert any(m.get("event", {}).get("setup") is True for m in got)
+
+
+def test_smoke_card_upgrade():
+    """Die Karte der Rauchmelder bleibt nach dem Update sichtbar und danach abgewaehlt, wenn man sie abwaehlt."""
+    from custom_components.home_panel.backup import upgrade, upgrade_devices
+
+    saved = {"level": 5, "cards": ["light"], "phone": {"cards": ["cover"]}}
+    upgrade(saved)
+    assert saved["cards"] == ["light", "smoke"] and saved["phone"]["cards"] == ["cover", "smoke"]
+    devices = {"a": {"config": {"cards": []}}, "b": {"config": {"title": "x"}}}
+    upgrade_devices(devices, 5)
+    assert devices == {"a": {"config": {"cards": ["smoke"]}}, "b": {"config": {"title": "x"}}}
+    off = {"level": 6, "cards": ["light"]}
+    upgrade(off)
+    assert off["cards"] == ["light"]
