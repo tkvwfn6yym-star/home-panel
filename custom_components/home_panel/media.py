@@ -68,7 +68,7 @@ async def async_queue(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | N
             "from": ", ".join(s.name for s in sources[:2]),
         }
     except Exception as err:             # Verbindung weg oder in dieser HA-Version anders aufgebaut
-        _LOGGER.debug("Warteschlange nicht gelesen", exc_info=True)
+        _LOGGER.debug("Could not read the queue", exc_info=True)
         raise HomeAssistantError(tr("Die Warteschlange lässt sich nicht lesen")) from err
 
 

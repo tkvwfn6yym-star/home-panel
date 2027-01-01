@@ -239,7 +239,7 @@ class TabletManager:
             async with asyncio.timeout(20):
                 await self.hass.services.async_call(domain, service, data, blocking=True)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Wandpanel: %s.%s für %s fehlgeschlagen: %s", domain, service, data["entity_id"], err or type(err).__name__)
+            _LOGGER.warning("Wall panel: %s.%s failed for %s: %s", domain, service, data["entity_id"], err or type(err).__name__)
             return False
         return True
 

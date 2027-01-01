@@ -6,7 +6,7 @@
  * ("map_tiles", ab 2026.12). Aeltere Versionen zeigen die Ansicht ohne Karte.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.58.0";
+import { tr } from "./texte.js?v=0.59.0";
 const EMPTY = ["unknown", "unavailable", "none", "", "--", "not connected"];
 const FIND = {                       // Ende der Entity-ID -> Angabe
   level: /_battery_level$/, charge: /_battery_state$/, net: /_(connection|network)_type$/, wifi: /_(ssid|wi_?fi_connection)$/,

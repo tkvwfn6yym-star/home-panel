@@ -20,7 +20,7 @@ def _custom(enable_custom_integrations):
 @pytest.fixture
 async def haus(hass, freezer, hass_storage):
     assert await async_setup_component(hass, "http", {})
-    z2m, phone = MockConfigEntry(domain="mqtt"), MockConfigEntry(domain="mobile_app", data={"device_name": "iPhone von T"})
+    z2m, phone = MockConfigEntry(domain="mqtt"), MockConfigEntry(domain="mobile_app", data={"device_name": "Phone A"})
     z2m.add_to_hass(hass)
     phone.add_to_hass(hass)
     floor = fr.async_get(hass).async_create("EG")
@@ -69,7 +69,7 @@ async def haus(hass, freezer, hass_storage):
                 raise ValueError("kaputt")
         return run
 
-    for dom, srv in (("notify", "mobile_app_iphone_von_t"), ("siren", "turn_on"), ("siren", "turn_off"), ("light", "turn_on"), ("cover", "open_cover")):
+    for dom, srv in (("notify", "mobile_app_phone_a"), ("siren", "turn_on"), ("siren", "turn_off"), ("light", "turn_on"), ("cover", "open_cover")):
         hass.services.async_register(dom, srv, record(f"{dom}.{srv}"))
     for key in ("buero", "kind"):
         h.melder(key)
@@ -81,7 +81,7 @@ async def haus(hass, freezer, hass_storage):
     return h
 
 
-ALL = {"phones": ["mobile_app_iphone_von_t"], "sirens": True, "lights": True, "covers": ["cover.a"]}
+ALL = {"phones": ["mobile_app_phone_a"], "sirens": True, "lights": True, "covers": ["cover.a"]}
 
 
 async def test_defaults_only_show(haus):
@@ -89,7 +89,7 @@ async def test_defaults_only_show(haus):
     haus.rauch("buero")
     await haus.wait(300)
     assert haus.log == [] and list(haus.state()["alarms"]) == ["binary_sensor.buero_smoke"]
-    assert haus.state()["phones"] == {"mobile_app_iphone_von_t": "iPhone von T"} and len(haus.state()["detectors"]) == 3
+    assert haus.state()["phones"] == {"mobile_app_phone_a": "Phone A"} and len(haus.state()["detectors"]) == 3
 
 
 async def test_full_alarm(hass, haus):
@@ -100,7 +100,7 @@ async def test_full_alarm(hass, haus):
     haus.rule(**ALL)
     haus.rauch("buero")
     await haus.wait()
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert len(push) == 1 and push[0]["title"] == "Rauch erkannt!" and push[0]["message"] == "buero, EG"
     assert push[0]["data"]["push"]["sound"]["critical"] == 1
     # der ausloesende Melder heult von selbst, nur die anderen werden eingeschaltet
@@ -108,11 +108,11 @@ async def test_full_alarm(hass, haus):
     assert all(d["tone"] == "smoke" for d in haus.calls("siren.turn_on"))
     assert haus.calls("light.turn_on") == [{"entity_id": "light.a", "brightness_pct": 100}] and haus.calls("cover.open_cover") == [{"entity_id": "cover.a"}]
     await haus.wait(270)                                  # wiederholt alle zwei Minuten
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 3
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 3
     haus.rauch("buero", "off")
     await haus.wait(300)
     assert {d["entity_id"] for d in haus.calls("siren.turn_off")} == {"siren.kind_siren", "siren.keller_siren"}
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert len(push) == 4 and push[-1]["title"] == "Entwarnung" and "push" not in push[-1]["data"]
     assert haus.state()["alarms"] == {} and haus.state()["log"][0]["place"] == "buero, EG"
 
@@ -121,7 +121,7 @@ async def test_detector_without_area(haus):
     haus.rule(**ALL)
     haus.rauch("keller")
     await haus.wait()
-    assert "ohne Raum" in haus.calls("notify.mobile_app_iphone_von_t")[0]["message"]
+    assert "ohne Raum" in haus.calls("notify.mobile_app_phone_a")[0]["message"]
 
 
 async def test_ack(hass, haus):
@@ -131,10 +131,10 @@ async def test_ack(hass, haus):
     await haus.wait()
     hass.data[DOMAIN]["smoke"].async_ack()
     await haus.wait(600)
-    assert haus.state()["ack"] and len(haus.calls("notify.mobile_app_iphone_von_t")) == 1 and len(haus.calls("siren.turn_off")) == 2
+    assert haus.state()["ack"] and len(haus.calls("notify.mobile_app_phone_a")) == 1 and len(haus.calls("siren.turn_off")) == 2
     haus.rauch("kind")
     await haus.wait()
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert not haus.state()["ack"] and len(push) == 2 and push[-1]["message"] == "buero, EG; kind, EG"
 
 
@@ -145,7 +145,7 @@ async def test_lost_detector_keeps_alarm(haus):
     await haus.wait()
     haus.rauch("buero", "unavailable")
     await haus.wait(150)
-    assert haus.state()["alarms"] and len(haus.calls("notify.mobile_app_iphone_von_t")) == 2 and haus.calls("siren.turn_off") == []
+    assert haus.state()["alarms"] and len(haus.calls("notify.mobile_app_phone_a")) == 2 and haus.calls("siren.turn_off") == []
 
 
 async def test_siren_echo_does_not_latch(haus):
@@ -164,7 +164,7 @@ async def test_siren_echo_does_not_latch(haus):
 
 
 async def test_one_failure_does_not_stop_the_rest(haus):
-    haus.broken = {"notify.mobile_app_iphone_von_t", "siren.turn_on"}
+    haus.broken = {"notify.mobile_app_phone_a", "siren.turn_on"}
     haus.rule(**ALL)
     haus.rauch("buero")
     await haus.wait()
@@ -174,19 +174,19 @@ async def test_one_failure_does_not_stop_the_rest(haus):
 async def test_retries_until_reached(hass, haus):
     """Der Dienst des Handys kommt erst spaeter: Die Meldung wird nachgeholt."""
     haus.rule(**ALL)
-    hass.services.async_remove("notify", "mobile_app_iphone_von_t")
+    hass.services.async_remove("notify", "mobile_app_phone_a")
     haus.rauch("buero")
     await haus.wait(60)
-    assert haus.calls("notify.mobile_app_iphone_von_t") == [] and haus.calls("cover.open_cover")
+    assert haus.calls("notify.mobile_app_phone_a") == [] and haus.calls("cover.open_cover")
 
     async def late(call):
-        haus.log.append(("notify.mobile_app_iphone_von_t", dict(call.data)))
+        haus.log.append(("notify.mobile_app_phone_a", dict(call.data)))
 
-    hass.services.async_register("notify", "mobile_app_iphone_von_t", late)
+    hass.services.async_register("notify", "mobile_app_phone_a", late)
     await haus.wait(30)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 1
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 1
     await haus.wait(60)                                   # danach wieder im ruhigen Takt
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) <= 2
+    assert len(haus.calls("notify.mobile_app_phone_a")) <= 2
 
 
 async def test_retry_only_the_missing(haus):
@@ -194,9 +194,9 @@ async def test_retry_only_the_missing(haus):
     haus.rule(phones=[*ALL["phones"], "mobile_app_alt"])
     haus.rauch("buero")
     await haus.wait(90)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 1
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 1
     await haus.wait(60)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 2
 
 
 async def test_sirens_again_after_ack(hass, haus):
@@ -219,7 +219,7 @@ async def test_burning_at_start(hass, haus):
     assert haus.log == []
     assert await hass.config_entries.async_setup(haus.entry.entry_id)
     await haus.wait()
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 1
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 1
 
 
 async def test_service(hass, haus):
@@ -228,14 +228,14 @@ async def test_service(hass, haus):
     hass.states.async_set("binary_sensor.kind_low", "on", {"device_class": "battery"})
     haus.rauch("buero", "unavailable")
     await haus.wait(600)
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert [p["title"] for p in push] == ["Rauchmelder: Batterie schwach"] and push[0]["message"] == "kind, EG"
     await haus.wait(3300)
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert len(push) == 2 and "nicht erreichbar" in push[1]["title"]
     haus.rauch("buero", "off")
     await haus.wait(120)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 2
 
 
 async def test_probe(hass, haus, hass_ws_client, monkeypatch):
@@ -277,15 +277,15 @@ async def test_sirens_without_smoke(hass, haus, freezer):
     assert haus.state()["siren"] is None                       # erst kurz auf "Rauch" warten
     await _soon(hass, freezer, 4)
     assert haus.state()["siren"]["places"][:2] == ["buero, EG", "kind, EG"] and not haus.state()["alarms"]
-    push = haus.calls("notify.mobile_app_iphone_von_t")
+    push = haus.calls("notify.mobile_app_phone_a")
     assert len(push) == 1 and push[0]["title"] == "Rauchmelder heulen!" and push[0]["data"]["push"]["interruption-level"] == "critical"
     assert not haus.calls("light.turn_on") and not haus.calls("cover.open_cover") and not haus.calls("siren.turn_on")
     await haus.wait(120)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2          # wiederholt, bis jemand reagiert
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 2          # wiederholt, bis jemand reagiert
     mgr = hass.data[DOMAIN]["smoke"]
     mgr.async_ack()
     await haus.wait(240)
-    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2 and haus.state()["ack"]
+    assert len(haus.calls("notify.mobile_app_phone_a")) == 2 and haus.state()["ack"]
     await mgr.async_silence()
     assert len(haus.calls("siren.turn_off")) == 3
     for key in ("buero", "kind", "keller"):
@@ -293,7 +293,7 @@ async def test_sirens_without_smoke(hass, haus, freezer):
     await haus.wait()
     state = haus.state()
     assert state["siren"] is None and not state["ack"] and state["log"][0]["kind"] == "Sirene"
-    assert haus.calls("notify.mobile_app_iphone_von_t")[-1]["title"] == "Sirenen sind aus"
+    assert haus.calls("notify.mobile_app_phone_a")[-1]["title"] == "Sirenen sind aus"
 
 
 async def test_smoke_beats_siren(hass, haus, freezer):
@@ -306,7 +306,7 @@ async def test_smoke_beats_siren(hass, haus, freezer):
     await haus.wait()
     state = haus.state()
     assert state["siren"] is None and list(state["alarms"]) == ["binary_sensor.buero_smoke"]
-    assert haus.calls("notify.mobile_app_iphone_von_t")[-1]["title"] == "Rauch erkannt!"
+    assert haus.calls("notify.mobile_app_phone_a")[-1]["title"] == "Rauch erkannt!"
     # Rauch zuerst, Sirene kurz darauf: kein zweiter Alarm
     await hass.data[DOMAIN]["smoke"].async_silence()
     assert not haus.calls("siren.turn_off")                    # bei Rauch schaltet die Taste nichts aus
@@ -356,7 +356,7 @@ async def test_probe_everywhere(hass, haus, freezer):
     hass.states.async_set(knopf, "off")
     hass.states.async_set(knopf, "on")
     await haus.wait()
-    assert haus.state()["probe"]["place"] == "buero, EG" and "Prüftaste" in haus.calls("notify.mobile_app_iphone_von_t")[-1]["message"]
+    assert haus.state()["probe"]["place"] == "buero, EG" and "Prüftaste" in haus.calls("notify.mobile_app_phone_a")[-1]["message"]
     mgr.async_ack()
     assert haus.state()["probe"] is None and not haus.state()["ack"]
     hass.states.async_set(knopf, "off")
@@ -541,7 +541,7 @@ def stumm(hass, haus):
     return add
 
 
-TEL = "notify.mobile_app_iphone_von_t"
+TEL = "notify.mobile_app_phone_a"
 
 
 async def test_silenced_is_no_all_clear(hass, haus, ton, stumm, freezer):

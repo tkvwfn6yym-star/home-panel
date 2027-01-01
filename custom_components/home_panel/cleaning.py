@@ -283,7 +283,7 @@ class CleaningManager:
             now = time.monotonic()
             if not started:
                 if now - begin > START_TIMEOUT:
-                    _LOGGER.warning("%s ist nicht losgefahren", vacuum)
+                    _LOGGER.warning("%s did not start cleaning", vacuum)
                     break
                 continue
             calm_since = calm_since or now
@@ -302,7 +302,7 @@ class CleaningManager:
             try:
                 await self._apply(vacuum, info["entities"], job["before"], None)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("Einstellungen von %s nicht zurückgesetzt: %s", vacuum, err)
+                _LOGGER.warning("Could not restore the settings of %s: %s", vacuum, err)
         self.jobs.pop(vacuum, None)
         await self._changed()
 

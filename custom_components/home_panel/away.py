@@ -184,6 +184,6 @@ class AwayManager:
             try:
                 await self.hass.services.async_call("light", service, {"entity_id": lamp}, blocking=True)
             except Exception as err:             # eine gestoerte Lampe haelt die anderen nicht auf
-                _LOGGER.warning("Anwesenheit: %s nicht geschaltet: %s", lamp, err)
+                _LOGGER.warning("Presence simulation: could not switch %s: %s", lamp, err)
 
         self.hass.async_create_task(call(), f"{DOMAIN} away")

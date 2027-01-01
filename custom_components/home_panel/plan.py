@@ -128,7 +128,7 @@ class PlanManager:
                 if (run := self._run.get(key)) is not None:
                     await self._check(key, plan, run)
         except Exception:
-            _LOGGER.exception("Reinigungsplan nicht ausgewertet")
+            _LOGGER.exception("Could not evaluate the cleaning schedule")
         finally:
             self._busy = False
 

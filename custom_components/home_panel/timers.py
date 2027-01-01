@@ -169,7 +169,7 @@ class TimerManager:
                 domain, "turn_off", {"entity_id": entities}, blocking=True
             )
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Ausschalt-Timer für %s nicht ausgeführt: %s", entities, err)
+            _LOGGER.warning("Switch-off timer failed for %s: %s", entities, err)
 
     @callback
     def describe(self) -> dict[str, str]:

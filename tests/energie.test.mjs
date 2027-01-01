@@ -13,7 +13,7 @@ test("Aufteilung geht in allen Faellen auf", () => {
     for (const v of Object.values(p)) assert.ok(v >= -1e-9);
   }
 });
-test("Echter Tag des Nutzers: 3,7 kWh Verbrauch, 27 % Autarkie", () => {      // 30.12.2026, 0 bis 14 Uhr
+test("Echter Tag: 3,7 kWh Verbrauch, 27 % Autarkie", () => {      // 30.12.2026, 0 bis 14 Uhr
   const imp = [.2, .5, .4, .3, .1, .3, .2, .3, .1, .1, 0, 0, .1, .1], sol = [0, 0, 0, 0, 0, 0, 0, 0, .1, .5, .7, .9, .5, .5], chg = [0, 0, 0, 0, 0, 0, 0, 0, .1, .2, .6, .7, .3, .3];
   const s = imp.map((x, i) => split({ imp: x, sol: sol[i], chg: chg[i] })).reduce((n, p) => ({ t: n.t + p.total, g: n.g + p.grid }), { t: 0, g: 0 });
   near(s.t, 3.7); assert.equal(Math.round((1 - s.g / s.t) * 100), 27);

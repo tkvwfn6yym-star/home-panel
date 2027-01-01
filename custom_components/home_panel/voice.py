@@ -99,7 +99,7 @@ class Announcer:
                     self._good = entity
                     return source
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Sprachausgabe %s: %s", entity, err or type(err).__name__)
+                _LOGGER.debug("Text-to-speech %s: %s", entity, err or type(err).__name__)
         return None
 
     async def async_prepare(self, texts: list[str], wanted: str) -> bool:
@@ -147,7 +147,7 @@ class Announcer:
         if not source:
             from homeassistant.components.media_player import async_process_play_media_url
 
-            _LOGGER.error("Keine Sprachausgabe möglich, es läuft der Alarmton")
+            _LOGGER.error("No text-to-speech available, playing the alarm tone instead")
             source = async_process_play_media_url(self.hass, TONE)
         done = await asyncio.gather(*(self._play(t, source, rule["volume"]) for t in targets))
         return sum(done)
@@ -166,7 +166,7 @@ class Announcer:
             # Music Assistant meldet sich erst, wenn die Durchsage zu Ende ist
             return True
         except Exception as err:  # noqa: BLE001
-            _LOGGER.error("Durchsage auf %s fehlgeschlagen: %s", entity, err or type(err).__name__)
+            _LOGGER.error("Announcement on %s failed: %s", entity, err or type(err).__name__)
             return False
         finally:
             if set_volume and before is not None and (entity in self._levels or abs(before - volume / 100) > 0.01):
@@ -185,7 +185,7 @@ class Announcer:
             try:
                 await self._call("volume_set", {"entity_id": entity, "volume_level": level})
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Lautstärke von %s nicht zurückgestellt: %s", entity, err)
+                _LOGGER.debug("Could not restore the volume of %s: %s", entity, err)
 
         self._levels[entity] = async_call_later(self.hass, BACK, restore), level
 

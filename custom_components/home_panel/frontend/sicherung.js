@@ -4,7 +4,7 @@
  * kommt von Home Assistant mit (cfg.parts). Hier stehen Namen und Bedienung.
  * Tasten "bk...", die gelesene Datei liegt in a._imp, die Auswahl zum Export in a._exp.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.58.0";
+import { tr, LOC } from "./texte.js?v=0.59.0";
 export const OWN = "geraete_eigen";
 // Teil: Symbol, Name, Erklaerung. Reihenfolge = Reihenfolge auf der Seite
 export const PART_INFO = {

@@ -197,7 +197,7 @@ class LightManager:
                 elif (entity in rule["lights"] or entity in rule["night_lights"]) and not self.hass.data[DOMAIN]["smoke"].holds(entity):
                     self._touched(area, entity, old, new)
             except Exception:              # eine fehlerhafte Regel darf die anderen nicht anhalten
-                _LOGGER.exception("Lichtregel für %s nicht ausgewertet", area)
+                _LOGGER.exception("Could not evaluate the light rule for %s", area)
         self._tick()
 
     @callback
@@ -347,7 +347,7 @@ class LightManager:
             try:
                 await self.hass.services.async_call("light", service, data, blocking=True)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("light.%s für %s nicht ausgeführt: %s", service, data["entity_id"], err)
+                _LOGGER.warning("light.%s failed for %s: %s", service, data["entity_id"], err)
 
         self.hass.async_create_task(run(), f"{DOMAIN} light.{service}")
 

@@ -275,7 +275,7 @@ class SmokeManager:
         if entity in self._muted:
             return
         self._muted.add(entity)
-        _LOGGER.warning("Melder stummgeschaltet, keine Entwarnung: %s", self._place(entity))
+        _LOGGER.warning("Detector silenced, this is not an all-clear: %s", self._place(entity))
         if self._muted >= set(self._alarms):           # schlaegt kein anderer mehr an, zaehlt es wie "Gesehen"
             self._ack = True
             self._stop()
@@ -292,11 +292,11 @@ class SmokeManager:
         if self._alarms and self._related(entity).get("siren") in self._sounding:
             # Meldet nur, weil wir seine Sirene eingeschaltet haben? Manche Anbindungen tun das.
             # Als weiterer Ort melden, aber der Alarm haengt nicht von ihm ab.
-            _LOGGER.warning("Rauchmelder %s meldet, während seine Sirene mitläuft", entity)
+            _LOGGER.warning("Smoke detector %s reports an alarm while its own siren is sounding along", entity)
         self._alarms[entity] = dt_util.utcnow().isoformat()
         self._ack = False
         self._count = self._fails = 0
-        _LOGGER.warning("%s erkannt: %s", self._kind(entity), self._place(entity))
+        _LOGGER.warning("%s detected: %s", state.attributes.get("device_class", "smoke"), self._place(entity))
         self._note()
         self._plan()
         self._run(self._alert())
@@ -471,7 +471,7 @@ class SmokeManager:
         self._probe, self._ack = None, False
         self._forget()
         self._count = self._fails = 0
-        _LOGGER.warning("Sirene läuft ohne Rauchmeldung: %s", "; ".join(self._place(e) for e in self._wailing))
+        _LOGGER.warning("Siren is sounding without a smoke alarm: %s", "; ".join(self._place(e) for e in self._wailing))
         self._note()
         self._plan()
         self._run(self._alert())
@@ -604,7 +604,7 @@ class SmokeManager:
                         async with asyncio.timeout(30):
                             await async_reproduce_state(self.hass, states)
                     except Exception as err:  # noqa: BLE001
-                        _LOGGER.warning("Nach der Probe nicht alles zurückgestellt: %s", err or type(err).__name__)
+                        _LOGGER.warning("Not everything was restored after the test: %s", err or type(err).__name__)
 
         self._run(work())
         self._release(0)
@@ -670,7 +670,7 @@ class SmokeManager:
             try:
                 await job
             except Exception:
-                _LOGGER.exception("Rauchmelder: Maßnahme fehlgeschlagen")
+                _LOGGER.exception("Smoke alarm: action failed")
 
         self.hass.async_create_task(safe(), f"{DOMAIN} smoke")
 
@@ -680,7 +680,7 @@ class SmokeManager:
             async with asyncio.timeout(20):
                 await self.hass.services.async_call(domain, service, data, blocking=True)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.error("Rauchmelder: %s.%s für %s fehlgeschlagen: %s", domain, service, data.get("entity_id", ""), err or type(err).__name__)
+            _LOGGER.error("Smoke alarm: %s.%s failed for %s: %s", domain, service, data.get("entity_id", ""), err or type(err).__name__)
             return str(err) or type(err).__name__
         return None
 

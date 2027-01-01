@@ -161,7 +161,7 @@ class BatteryManager:
         try:
             await self._check()
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Akku-Regel nicht ausgeführt: %s", err)
+            _LOGGER.warning("Battery rule failed: %s", err)
             self._note(error=str(err) or type(err).__name__)
         finally:
             self._busy = False

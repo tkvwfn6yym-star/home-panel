@@ -1,0 +1,21 @@
+# Vorlage fuer Korrekturen an Uebersetzungen
+name: Improve a translation
+description: A text sounds wrong or odd in your language.
+labels: [translation]
+body:
+  - type: dropdown
+    id: lang
+    attributes:
+      label: Language
+      options: [English, French, Dutch, Spanish, Italian, German]
+    validations: {required: true}
+  - type: textarea
+    id: now
+    attributes:
+      label: Current text, and where you saw it
+    validations: {required: true}
+  - type: textarea
+    id: better
+    attributes:
+      label: Better wording
+    validations: {required: true}

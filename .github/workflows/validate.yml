@@ -1,0 +1,41 @@
+# Pruefungen, die der Marketplace (HACS) vor der Aufnahme verlangt, dazu die eigenen Tests der Oberflaeche.
+# Solange das Repository privat ist, laufen die beiden offiziellen Pruefungen nicht.
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:          # von Hand starten: Actions > Validate > Run workflow
+  schedule:
+    - cron: "23 4 * * 1"      # montags, um Aenderungen von Home Assistant frueh zu bemerken
+
+permissions:
+  contents: read              # nur lesen, die Pruefungen aendern nichts
+
+jobs:
+  hacs:                       # Aufbau des Repositorys
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  hassfest:                   # Regeln von Home Assistant fuer Integrationen
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  frontend:                   # Syntax und Rechenlogik der Oberflaeche
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: for f in custom_components/home_panel/frontend/*.js; do node --check "$f" || exit 1; done
+      - run: node --test tests/*.test.mjs

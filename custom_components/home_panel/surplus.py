@@ -142,7 +142,7 @@ class SurplusManager:
         try:
             show = await self._check()
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("PV-Überschuss nicht berechnet: %s", err)
+            _LOGGER.warning("Could not calculate the solar surplus: %s", err)
             show = {}
             self._good = self._since = None
         finally:
@@ -164,7 +164,7 @@ class SurplusManager:
         try:
             need = own["use"] or (await battery.read_average(own["days"]))[0]
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Durchschnittsverbrauch nicht verfügbar: %s", err)
+            _LOGGER.debug("Average consumption not available: %s", err)
             need = None               # die Prognose bleibt trotzdem sichtbar
         left, power = rest_of_day(sun, now)
         show: dict[str, Any] = {"days": by_day(sun, now.date()), "left": round(left, 1), "need": need}
@@ -242,7 +242,7 @@ class SurplusManager:
                     "data": {"tag": f"{DOMAIN}_surplus", "url": "/home-panel-mobil", "clickAction": "/home-panel-mobil"},
                 }, blocking=True)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("Meldung an %s fehlgeschlagen: %s", phone, err)
+                _LOGGER.warning("Could not notify %s: %s", phone, err)
 
     def _number(self, entity: str) -> float | None:
         state = self.hass.states.get(entity)

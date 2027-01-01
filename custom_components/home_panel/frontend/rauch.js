@@ -3,7 +3,7 @@
  * Gemeldet und geschaltet wird in Home Assistant (smoke.py). Der Alarm hier haengt nur vom
  * Zustand der Melder ab, damit er auch ohne diesen Teil erscheint. Tasten "sm...".
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.58.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.59.0";
 const TYPES = { smoke: tr("Rauch"), gas: tr("Gas"), carbon_monoxide: tr("Kohlenmonoxid") };
 
 export function makeSmoke(H) {

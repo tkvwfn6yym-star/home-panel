@@ -33,7 +33,7 @@ def upgrade_solar(config: dict[str, Any]) -> None:
 
 
 def upgrade_smoke(config: dict[str, Any]) -> None:
-    """Neu in 0.58.0: Die Karte "Rauchmelder" ist abwaehlbar. Bisher stand sie immer da, das bleibt so."""
+    """Neu in 0.59.0: Die Karte "Rauchmelder" ist abwaehlbar. Bisher stand sie immer da, das bleibt so."""
     if "cards" in config and "smoke" not in config["cards"]:
         config["cards"] = [*config["cards"], "smoke"]
 
@@ -76,7 +76,7 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.get("level", 0) < 4:
         for config in (saved, saved.get("phone", {})):
             upgrade_solar(config)
-    # Neu in 0.58.0: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
+    # Neu in 0.59.0: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
     if saved.get("level", 0) < 5 and any(key != "level" for key in saved):
         saved["setup"] = True
     if saved.get("level", 0) < 6:

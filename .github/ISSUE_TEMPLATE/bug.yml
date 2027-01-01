@@ -1,0 +1,42 @@
+# Vorlage fuer Fehlermeldungen (Formular auf GitHub)
+name: Something does not work
+description: Report a problem. English or German is fine.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove names, addresses, IP addresses and tokens from text and screenshots.
+        Do not attach the Home-Panel export file here: it contains your rooms and device names.
+  - type: input
+    id: version
+    attributes:
+      label: Home-Panel version
+      description: Settings > System > About Home-Panel
+    validations: {required: true}
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+    validations: {required: true}
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPad, Home Assistant app / Android tablet, Fully Kiosk Browser
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be reproduced?
+  - type: textarea
+    id: log
+    attributes:
+      label: Log messages
+      description: Settings > System > Logs in Home Assistant, search for "home_panel"
+      render: text

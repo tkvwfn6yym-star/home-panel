@@ -193,7 +193,7 @@ class ShadeManager:
             try:
                 self._evaluate(cover, rule)
             except Exception:              # eine fehlerhafte Regel darf die anderen nicht anhalten
-                _LOGGER.exception("Regel für %s nicht ausgewertet", cover)
+                _LOGGER.exception("Could not evaluate the shading rule for %s", cover)
         self._publish()
 
     # ---- Messwerte ------------------------------------------------------------
@@ -431,7 +431,7 @@ class ShadeManager:
             try:
                 await self.hass.services.async_call(domain, service, data, blocking=True)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("%s.%s für %s nicht ausgeführt: %s", domain, service, data.get("entity_id", ""), err)
+                _LOGGER.warning("%s.%s failed for %s: %s", domain, service, data.get("entity_id", ""), err)
 
         self.hass.async_create_task(run(), f"{DOMAIN} {service}")
 
@@ -470,7 +470,7 @@ class ShadeManager:
                             "scene", "create", {"scene_id": memory, "snapshot_entities": lights}, blocking=True)
                     await self.hass.services.async_call("scene", "turn_on", {"entity_id": rule["scene"]}, blocking=True)
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.warning("Lichtszene %s nicht eingeschaltet: %s", rule["scene"], err)
+                    _LOGGER.warning("Could not activate the light scene %s: %s", rule["scene"], err)
 
             self.hass.async_create_task(switch(), f"{DOMAIN} scene")
         elif not running and run["lights"]:

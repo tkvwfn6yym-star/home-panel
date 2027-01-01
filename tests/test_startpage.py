@@ -35,8 +35,8 @@ async def test_for_everyone_and_back(hass, panel, hass_ws_client):
     """Eigene Startseiten weichen und kommen zurueck, andere Angaben bleiben unberuehrt."""
     system = await async_system_store(hass)
     await system.async_set_item("core", {"default_panel": "lovelace", "x": 1})
-    tamara, frei, mobil = (MockUser(name=n).add_to_hass(hass) for n in ("Tamara", "Frei", "Mobil"))
-    s1, s2, s3 = [await async_user_store(hass, u.id) for u in (tamara, frei, mobil)]
+    anna, frei, mobil = (MockUser(name=n).add_to_hass(hass) for n in ("Anna", "Frei", "Mobil"))
+    s1, s2, s3 = [await async_user_store(hass, u.id) for u in (anna, frei, mobil)]
     await s1.async_set_item("core", {"default_panel": "hauspanel", "showAdvanced": True})
     await s3.async_set_item("core", {"default_panel": "home-panel-mobil"})
     client = await hass_ws_client(hass)
@@ -52,7 +52,7 @@ async def test_for_everyone_and_back(hass, panel, hass_ws_client):
 
 
 async def test_later_choice_stays(hass, panel, hass_ws_client):
-    user = MockUser(name="Tamara").add_to_hass(hass)
+    user = MockUser(name="Anna").add_to_hass(hass)
     store = await async_user_store(hass, user.id)
     await store.async_set_item("core", {"default_panel": "hauspanel"})
     client = await hass_ws_client(hass)

@@ -11,7 +11,7 @@
  * Zustand des Players: a._mp (grosses Fenster) oder a._mv (Ansicht "Medien"), cur() ist der sichtbare.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.58.0";
+import { tr, LOC } from "./texte.js?v=0.59.0";
 export const MEDIA = "__medien";        // Auswahl "Medien" neben den Etagen
 const MA = "music_assistant", DEAD = ["unavailable", "unknown"];
 const F = { seek: 2, volume: 4, mute: 8, prev: 16, next: 32, play_media: 512, browse: 131072, repeat: 262144, group: 524288, shuffle: 32768, search: 4194304 };

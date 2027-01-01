@@ -40,7 +40,7 @@ async def async_load(hass: HomeAssistant) -> None:
         try:
             words = await hass.async_add_executor_job(_read, lang)
         except (OSError, ValueError) as err:
-            _LOGGER.warning("Sprache %s nicht geladen, es bleibt Deutsch: %s", lang, err)
+            _LOGGER.warning("Could not load the language %s, falling back to German: %s", lang, err)
     _lang[0] = lang if words else "de"
     _words.clear()
     _words.update(words)

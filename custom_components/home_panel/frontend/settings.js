@@ -5,7 +5,7 @@
  * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.58.0";
+import { tr, LOC } from "./texte.js?v=0.59.0";
 export const TILE_INFO = { picture: tr("Raumbild"), temp: tr("Temperatur"), humidity: tr("Luftfeuchte"), motion: tr("Bewegung und Präsenz"), lights: tr("Licht"),
   covers: tr("Beschattung"), openings: tr("Offene Fenster und Türen"), climate: tr("Heizung"), media: tr("Laufende Musik"), sensors: tr("Messwerte"), camera: tr("Kamerabild statt Raumbild") };
 export const TILE_BUTTONS = { b_light: tr("Licht schalten"), b_clean: tr("Schnellreinigung"), b_cover: tr("Beschattung öffnen und schließen") };
