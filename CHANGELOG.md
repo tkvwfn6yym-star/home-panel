@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.43.1 (01.01.2027)
+
+- Neu: Sichtbare Szenen je Raum auswählen, einzeln oder eine ganze Gruppe (z. B. „Obergeschoss“) auf einmal. Zu finden unter Räume und Geräte > Raum > „Szenen“ oder über „Auswählen“ neben den Szenen in der Seitenleiste.
+- Geändert: Szenen stehen in der Seitenleiste nach Hue-Raum und Zone getrennt, der Gruppenname steht als Überschrift statt auf jeder Taste.
+
 ## 0.43.0 (01.01.2027)
 
 - Neu: Medien. Eigene Ansicht mit allen Lautsprechern, Karte im Raum, Statuskarte und Fenster mit Wiedergabe, Lautstärke, Quelle und gemeinsamem Abspielen. Mit Music Assistant auch Playlists, Radio, Alben, Künstler, Titel, Podcasts und Suche.

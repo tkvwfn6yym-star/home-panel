@@ -93,6 +93,10 @@ Alles andere liegt in `.storage/home_panel.config`.
 - Das Gerät bleibt in Home Assistant in seinem Bereich. Im Panel zählt es in jedem gewählten Raum, im ganzen Haus nur einmal. „Alle aus“ in einem Raum schaltet es mit aus.
 - Zum Einzeichnen in jedem Raum eine Leuchte einfügen und unter „Leuchtet mit“ das Gerät wählen.
 
+## Szenen
+- Einstellungen > Räume und Geräte > Raum > Szenen: einzelne Szenen oder ganze Gruppen zeigen und ausblenden. Gespeichert unter `hidden_entities`, in Home Assistant und der Hue-App ändert sich nichts.
+- Ausgeblendete Szenen fehlen auch im Fenster der Lampen. Neue Szenen erscheinen von allein.
+
 ## Fernseher mit Ambilight
 
 - Möbel > Wohnen > „Fernseher mit Ambilight“, auf dem Lowboard oder an der Wand. Vorhandene Fernseher unter „Ambilight“ auf „Mit“ stellen.

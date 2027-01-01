@@ -1,7 +1,7 @@
 // Verlauf im Detailfenster: Stufen der Leistung und Zeiten, in denen ein Schalter an war
 import test from "node:test";
 import assert from "node:assert/strict";
-import { steps, spans, scenesFor, effectName, musicFor } from "../custom_components/home_panel/frontend/detail.js";
+import { steps, spans, scenesFor, sceneGroups, effectName, musicFor } from "../custom_components/home_panel/frontend/detail.js";
 
 test("Stufen: kurze Spitze bleibt sichtbar, vor dem ersten Wert keine Daten", () => {
   assert.deepEqual(steps([[20, 3], [41, 19], [42, 3]], 0, 100, 5), [null, 3, 19, 3, 3]);
@@ -42,4 +42,11 @@ test("Musikmodus: Schalter und Auswahl am selben Geraet, auch ueber eine Lampeng
   assert.deepEqual(musicFor(states, reg, "light.a"), [a]);
   assert.deepEqual(musicFor(states, reg, "light.g").map((x) => x.sw), ["switch.a_audio", "switch.b_audio"]);
   assert.deepEqual(musicFor(states, reg, "light.hue"), []);
+});
+
+test("Szenen im Raum: eigene Gruppe zuerst, Zone danach ohne Gruppenname, Rest hinten", () => {
+  const at = (g, n) => ({ attributes: { group_name: g, name: n, friendly_name: `${g} ${n}` } });
+  const states = { "scene.o2": at("Obergeschoss", "Tokio"), "scene.o1": at("Obergeschoss", "Rio"), "scene.w": at("Wohnzimmer", "Tokio"), "scene.x": { attributes: { friendly_name: "Film" } } };
+  assert.deepEqual(sceneGroups(states, [...Object.keys(states), "scene.weg"], "Wohnzimmer", (i) => states[i].attributes.friendly_name), [
+    { name: "Wohnzimmer", scenes: [["scene.w", "Tokio"]] }, { name: "Obergeschoss", scenes: [["scene.o1", "Rio"], ["scene.o2", "Tokio"]] }, { name: "", scenes: [["scene.x", "Film"]] }]);
 });

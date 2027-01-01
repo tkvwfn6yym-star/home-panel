@@ -68,6 +68,19 @@ export function scenesFor(states, entities, id) {
   return [...groups.values()].map((g) => ({ ...g, scenes: g.scenes.sort((a, b) => text(a).localeCompare(text(b), "de")) })).sort((a, b) => a.count - b.count);
 }
 
+/* Szenen eines Raums nach Hue-Raum oder -Zone getrennt: [{ name, scenes: [[Kennung, Anzeigename]] }].
+   Die eigenen Szenen des Raums stehen vorn, Szenen ohne Gruppe hinten. text = Anzeigename ohne Gruppe. */
+export function sceneGroups(states, ids, room, text) {
+  const out = new Map();
+  for (const i of ids) {
+    const at = states[i]?.attributes; if (!at) continue;
+    const g = at.group_name || ""; if (!out.has(g)) out.set(g, { name: g, scenes: [] });
+    out.get(g).scenes.push([i, g && at.name ? String(at.name) : text(i)]);
+  }
+  const rank = (g) => (g.name.toLowerCase() === String(room).toLowerCase() ? 0 : g.name ? 1 : 2);
+  return [...out.values()].map((g) => ({ ...g, scenes: g.scenes.sort((x, y) => x[1].localeCompare(y[1], "de")) })).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, "de"));
+}
+
 export function makeDetail(H) {
   const { esc, ico, num, DEAD, label, HM } = H;
   const S = (a) => a._hass.states, obj = (id) => id.split(".")[1], kind = (id) => id.split(".")[0];

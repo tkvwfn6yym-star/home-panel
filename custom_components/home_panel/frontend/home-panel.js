@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.43.0";
-import * as R from "./raum.js?v=0.43.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.43.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.43.0";
-import { makeAutomations } from "./automationen.js?v=0.43.0";
-import { makeBattery } from "./akku.js?v=0.43.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.43.0";
-import { makeRules } from "./regeln.js?v=0.43.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.43.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.43.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.43.0";
-import { makeTablet } from "./tablet.js?v=0.43.0";
-import { makeBackup } from "./sicherung.js?v=0.43.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.43.0";
-import { makeDetail, DETAIL_CSS } from "./detail.js?v=0.43.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.43.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.43.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.43.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.43.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS } from "./settings.js?v=0.43.1";
+import * as R from "./raum.js?v=0.43.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.43.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.43.1";
+import { makeAutomations } from "./automationen.js?v=0.43.1";
+import { makeBattery } from "./akku.js?v=0.43.1";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.43.1";
+import { makeRules } from "./regeln.js?v=0.43.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.43.1";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.43.1";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.43.1";
+import { makeTablet } from "./tablet.js?v=0.43.1";
+import { makeBackup } from "./sicherung.js?v=0.43.1";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.43.1";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.43.1";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.43.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.43.1";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.43.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.43.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -233,7 +233,7 @@ const WP = makeTablet({ esc, ico, ensureDevice });      // Wandpanel mit Bewegun
 const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
 const SM = makeSmoke({ esc, ico, DEAD });
-const SETTINGS = makeSettings({ SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
+const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });
 const PERSON = makePerson({ esc, ico, num, isoDay, dayText });
@@ -934,8 +934,8 @@ class HomePanelApp extends HTMLElement {
       if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"
       if (!ids.length) continue;
       if (k === "camera") { secs.push(`<section data-key="k-camera"><h3>${ids.length > 1 ? "Kameras" : "Kamera"}</h3>${ids.map((i) => CAMERA.card(this, i, r)).join("")}</section>`); continue; }
-      const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : "";
-      const body = k === "scene" ? `<div class="scenes">${ids.map((i) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${esc(label(this._hass, i, r))}</button>`).join("")}</div>` : this._list(ids, false, k === "sensor" ? null : r);
+      const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : k === "scene" && this._hass.user?.is_admin ? `<button class="link" data-act="redit" data-id="${esc(r.area_id)}" data-v="szenen">Auswählen</button>` : "";
+      const body = k === "scene" ? sceneGroups(S, ids, r.name, (i) => label(this._hass, i, r)).map((g) => `${g.name && g.name.toLowerCase() !== r.name.toLowerCase() ? `<h4 class="scg">${esc(g.name)}</h4>` : ""}<div class="scenes" data-key="sg-${esc(g.name)}">${g.scenes.map(([i, t]) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${esc(t)}</button>`).join("")}</div>`).join("") : this._list(ids, false, k === "sensor" ? null : r);
       secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${body}</section>`);
     }
     secs.push(SM.inRoom(this, r));
@@ -1136,7 +1136,7 @@ class HomePanelApp extends HTMLElement {
         return this._show("room", id);
       }
       case "group": return this._show("group", id);
-      case "redit": this._undo = []; this._from = { view: this._view, focus: this._focus }; return this._show("settings", `raeume/${id}/geraete`);      // danach zurueck in den Raum
+      case "redit": this._undo = []; this._from = { view: this._view, focus: this._focus }; return this._show("settings", `raeume/${id}/${b.dataset.v || "geraete"}`);      // danach zurueck in den Raum
       case "settings": this._undo = []; this._from = null; return this._show("settings", "");
       case "roomcover": { const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("cover")); return ids.length && this._call("cover", b.dataset.v, ids); }
       case "back": return this._back();
@@ -1293,7 +1293,7 @@ h3{font-size:16px;font-weight:680;margin:20px 0 6px;display:flex;justify-content
 input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;touch-action:pan-y;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}input[type=range]::-moz-range-thumb{border:0;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
-.scenes{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}.scenes .chip{background:var(--bg2);box-shadow:none;padding:0 16px;max-width:100%}.side .row .tx b{white-space:normal;overflow-wrap:break-word;hyphens:auto}
+.scg{font-size:14px;font-weight:600;color:var(--mut);margin:10px 0 2px}.scenes{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}.scenes .chip{background:var(--bg2);box-shadow:none;padding:0 16px;max-width:100%}.side .row .tx b{white-space:normal;overflow-wrap:break-word;hyphens:auto}
 .wide{min-height:48px;border-radius:24px;padding:0 18px;background:var(--bg2);font-weight:650;text-align:center;width:100%;margin-bottom:6px}.pair{display:flex;gap:10px}.yes{background:#b3402a;color:#fff}.hint{color:var(--mut);font-size:15px;margin:14px 0}
 .form label,.ents label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}.form label>span,.ents label>span{flex:1;overflow-wrap:anywhere}.ents select{width:138px}.form input,select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:172px}select{appearance:none;-webkit-appearance:none;padding-inline-end:34px!important;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:7px 7px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}select option{background:var(--card);color:var(--ink)}.ents{grid-column:1/-1;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
 /* Rueckfrage und Hinweis */
