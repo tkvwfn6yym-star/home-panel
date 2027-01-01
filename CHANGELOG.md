@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.53.0 (01.01.2027)
+
+- Neu: „Alle ausschalten“ richtet sich danach, wo man gerade ist: geöffneter Raum, Etage oder ganzes Haus. Die Statuskarte „Beleuchtung“, die Lampenliste, die rechte Spalte einer Etage und der geöffnete Raum gehen alle danach. In der Lampenliste lässt sich der Bereich mit einem Tipp umschalten.
+- Neu: Helligkeit, Lichtfarbe und Farbe für alle Lampen eines Bereichs in einem Fenster. Es gilt zuerst nur für die eingeschalteten Lampen, auf Wunsch für alle. Jede Lampe bekommt nur, was sie kann.
+- Geändert: Brennt im Bereich nichts, heißt die Taste „Alle einschalten“. Für das ganze Haus fragt Home-Panel vorher nach. Gesperrte und nicht erreichbare Lampen bleiben außen vor.
+
 ## 0.52.1 (01.01.2027)
 
 - Behoben (wichtig): Wurde ein Rauchmelder während des Alarms am Gerät stummgeschaltet, meldete Home-Panel „Entwarnung“. Jetzt heißt es „Melder stummgeschaltet, keine Entwarnung“, der Hinweis bleibt auf allen Geräten stehen. Entwarnung kommt erst, wenn die Stummschaltung vorbei ist und der Melder keinen Rauch mehr meldet. Meldet er danach wieder Rauch, läuft der volle Alarm erneut.

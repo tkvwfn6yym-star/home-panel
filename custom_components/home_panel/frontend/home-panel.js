@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.52.1";
-import * as R from "./raum.js?v=0.52.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.52.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.52.1";
-import { makeAutomations } from "./automationen.js?v=0.52.1";
-import { makeBattery } from "./akku.js?v=0.52.1";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.52.1";
-import { makeRules } from "./regeln.js?v=0.52.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.52.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.52.1";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.52.1";
-import { makeTablet } from "./tablet.js?v=0.52.1";
-import { makeBackup } from "./sicherung.js?v=0.52.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.52.1";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.52.1";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.52.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.52.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.52.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.52.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.53.0";
+import * as R from "./raum.js?v=0.53.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.53.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.53.0";
+import { makeAutomations } from "./automationen.js?v=0.53.0";
+import { makeBattery } from "./akku.js?v=0.53.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.53.0";
+import { makeRules } from "./regeln.js?v=0.53.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.53.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.53.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.53.0";
+import { makeTablet } from "./tablet.js?v=0.53.0";
+import { makeBackup } from "./sicherung.js?v=0.53.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.53.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.53.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.53.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.53.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.53.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.53.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -882,10 +882,34 @@ class HomePanelApp extends HTMLElement {
     return this._startClean(v, [area], { mode, fan, passes: this._cfg.clean[v].repeat ? this._cfg.quick_passes : 1 });
   }
 
+  /* Fuer welche Lampen gilt "Alle ausschalten"? Es zaehlt der Standpunkt: geoeffneter Raum, Etage oder ganzes Haus.
+     Kennung: "haus", "f:<Etage>" oder "r:<Raum>". In der Liste der Beleuchtung laesst sich umschalten (_lsc),
+     das gilt, bis man woanders hingeht. */
+  _standpoint() {
+    if (this._phone && this._tab === "status") return "haus";
+    return this._focus ? `r:${this._focus}` : this._m.floors.some((f) => f.floor_id === this._floor) ? `f:${this._floor}` : "haus";
+  }
+  _lightScope(key = this._standpoint()) {      // { key, name, ids } = nur Lampen, die auch auf Statuskarten zaehlen
+    const id = key.slice(2), f = key.startsWith("f:") && this._m.floors.find((x) => x.floor_id === id), r = key.startsWith("r:") && this._m.rooms.find((x) => x.area_id === id);
+    const rooms = r ? [r] : f ? [...new Set([...f.rooms, ...SETTINGS.editor.level(this, id).rooms])] : this._m.visible;
+    return { key: r || f ? key : "haus", name: r ? r.name : f ? f.name : "Haus", ids: [...new Set(rooms.flatMap((x) => x.loud("light")))] };
+  }
+  _lampsOf(key) { return this._lightScope(key).ids.filter((i) => !this._dead(i) && !this._cfg.locked_entities.includes(i)); }      // schaltbar
+  _lightButtons(key) {               // Tasten ueber der Lampenliste
+    const l = this._lampsOf(key), lit = l.some((i) => this._isOn(i)); if (!l.length) return "";
+    return `<div class="pair lsb" data-key="lsb"><button class="wide" data-act="lscall" data-id="${esc(key)}">${ico("mdi:power")}${lit ? "Alle ausschalten" : "Alle einschalten"}</button><button class="wide" data-act="lscset" data-id="${esc(key)}">${ico("mdi:tune-variant")}Helligkeit, Farbe</button></div>`;
+  }
+  _lightView() {
+    const here = this._standpoint(), key = this._lsc?.at === here ? this._lsc.key : here, sc = this._lightScope(key), room = here.startsWith("r:") && this._m.rooms.find((r) => `r:${r.area_id}` === here);
+    const opts = [["haus", "Haus"], ...this._m.floors.filter((f) => this._lightScope(`f:${f.floor_id}`).ids.length).map((f) => [`f:${f.floor_id}`, f.name]), ...(room ? [[here, room.name]] : [])];
+    const ids = [...sc.ids].sort((a, b) => this._isOn(b) - this._isOn(a));
+    return this._side("Beleuchtung", "", (opts.length > 2 ? `<div class="seg lsc" data-key="lsc" role="group" aria-label="Bereich">${opts.map(([v, t]) => `<button class="opt${v === sc.key ? " on" : ""}" aria-pressed="${v === sc.key}" data-act="lscope" data-id="${esc(v)}">${esc(t)}</button>`).join("")}</div>` : "")
+      + this._lightButtons(sc.key) + (ids.length ? this._list(ids, !sc.key.startsWith("r:")) : `<p class="hint">Hier gibt es keine Lampen.</p>`), "group-light");
+  }
   _groups() {                        // Statuskarten der Uebersicht
     const S = this._hass.states, all = (k) => [...new Set(this._m.visible.flatMap((r) => r.loud(k)))];      // in mehreren Raeumen: im Haus nur einmal zaehlen
-    const g = [], L = all("light"), lo = L.filter((i) => this._isOn(i));
-    if (L.length) g.push(["light", lo.length ? "mdi:lightbulb-on" : "mdi:lightbulb-outline", lo.length === 1 ? "1 Licht an" : lo.length ? `${lo.length} Lichter an` : "Alle Lichter aus", "Beleuchtung", lo.length, L]);
+    const g = [], sc = this._lightScope(), L = sc.ids, lo = L.filter((i) => this._isOn(i));
+    if (L.length) g.push(["light", lo.length ? "mdi:lightbulb-on" : "mdi:lightbulb-outline", lo.length === 1 ? "1 Licht an" : lo.length ? `${lo.length} Lichter an` : "Alle Lichter aus", sc.key === "haus" ? "Beleuchtung" : `Beleuchtung ${sc.name}`, lo.length, L]);
     const C = all("cover"), co = C.filter((i) => this._open(i)).length;
     if (C.length) g.push(["cover", "mdi:window-shutter", `${co} von ${C.length} offen`, "Beschattung", 0, C]);
     const T = all("climate"), th = T.filter((i) => S[i].attributes.hvac_action === "heating").length;
@@ -923,7 +947,7 @@ class HomePanelApp extends HTMLElement {
     const l = this._sideItems(f); if (!l.length) return "";
     const names = new Set(l.filter(([k]) => k !== "solar").flatMap(([, ids]) => ids).map((i) => this._areaOf(i)));      // Raum nur nennen, wenn es mehrere sind
     return `<div class="side fsd" data-key="fside-${esc(f.floor_id)}"><div class="body">${l.map(([k, ids]) => k === "solar" ? EN.roof(this, ids[0], true)
-      : `<section data-key="k-${k}"><h3>${SIDE[k]}</h3>${k === "media_player" ? ids.map((i) => MP.card(this, i)).join("") : k === "camera" ? ids.map((i) => CAMERA.card(this, i, this._roomOf(i), true)).join("") : this._list(ids, names.size > 1)}</section>`).join("")}</div></div>`;
+      : `<section data-key="k-${k}"><h3>${SIDE[k]}</h3>${k === "media_player" ? ids.map((i) => MP.card(this, i)).join("") : k === "camera" ? ids.map((i) => CAMERA.card(this, i, this._roomOf(i), true)).join("") : (k === "light" && ids.length > 1 ? this._lightButtons(`f:${f.floor_id}`) : "") + this._list(ids, names.size > 1)}</section>`).join("")}</div></div>`;
   }
   _groupCards() {
     return `<div class="cards">${this._groups().map(([k, ic, t, sub, act]) =>
@@ -975,14 +999,15 @@ class HomePanelApp extends HTMLElement {
       if (k === "vacuum") ids = ids.filter((i) => i !== bot);        // steht schon unter "Reinigung"
       if (!ids.length) continue;
       if (k === "camera") { secs.push(`<section data-key="k-camera"><h3>${ids.length > 1 ? "Kameras" : "Kamera"}</h3>${ids.map((i) => CAMERA.card(this, i, r)).join("")}</section>`); continue; }
-      const act = k === "light" && ids.length > 1 ? `<button class="link" data-act="roomlight" data-id="${esc(r.area_id)}">${info.lit ? "Alle aus" : "Alle an"}</button>` : k === "scene" && this._hass.user?.is_admin ? `<button class="link" data-act="redit" data-id="${esc(r.area_id)}" data-v="szenen">Auswählen</button>` : "";
+      const act = k === "scene" && this._hass.user?.is_admin ? `<button class="link" data-act="redit" data-id="${esc(r.area_id)}" data-v="szenen">Auswählen</button>` : "";
       const body = k === "scene" ? sceneGroups(S, ids, r.name, (i) => label(this._hass, i, r)).map((g) => `${g.name && g.name.toLowerCase() !== r.name.toLowerCase() ? `<h4 class="scg">${esc(g.name)}</h4>` : ""}<div class="scenes" data-key="sg-${esc(g.name)}">${g.scenes.map(([i, t]) => `<button class="chip" data-key="s-${esc(i)}" data-act="scene" data-e="${esc(i)}">${esc(t)}</button>`).join("")}</div>`).join("") : this._list(ids, false, k === "sensor" ? null : r);
-      secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${body}</section>`);
+      secs.push(`<section data-key="k-${k}"><h3>${DETAIL[k]}${act}</h3>${k === "light" && ids.length > 1 ? this._lightButtons(`r:${r.area_id}`) : ""}${body}</section>`);
     }
     secs.push(SM.inRoom(this, r));
     return this._side(r.name, [r.temp != null && `${num(r.temp)}°`, r.hum != null && `${num(r.hum, 0)} %`].filter(Boolean).join(", "), secs.join("") || `<p class="hint">Keine steuerbaren Geräte in diesem Raum.</p>`, "room-" + r.area_id, r.area_id);
   }
   _groupView(k) {
+    if (k === "light") return this._lightView();
     const g = this._groups().find((x) => x[0] === k);
     if (!g) return "";
     if (k === "events") return this._eventsView();
@@ -991,8 +1016,7 @@ class HomePanelApp extends HTMLElement {
     if (k === "media_player") return this._side("Medien", "", g[5].map((i) => MP.card(this, i)).join(""), "group-media");
     if (k === "camera") return this._side("Kameras", "", g[5].map((i) => CAMERA.card(this, i, this._roomOf(i), true)).join(""), "group-camera");
     const ids = [...g[5]].sort((a, b) => ["light", "binary_sensor", "motion"].includes(k) ? (k === "motion" ? this._moves(b) - this._moves(a) : this._isOn(b) - this._isOn(a)) : 0);
-    const act = k === "light" && g[4] ? `<button class="wide" data-act="alloff">Alle Lichter ausschalten</button>`
-      : k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
+    const act = k === "cover" ? `<div class="pair"><button class="wide" data-act="allcover" data-id="open_cover">Alle öffnen</button><button class="wide" data-act="allcover" data-id="close_cover">Alle schließen</button></div>` : "";
     return this._side(k === "vacuum" ? "Reinigung" : g[3], "", k === "vacuum" ? ids.map((v) => this._robots().includes(v) ? this._cleanBox(v) : this._list([v], true)).join("") : act + this._list(ids, true), "group-" + k);
   }
   _eventsView() {
@@ -1204,7 +1228,13 @@ class HomePanelApp extends HTMLElement {
         const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("light")), any = ids.some((i) => this._isOn(i));
         return ids.length && this._call("light", any ? "turn_off" : "turn_on", any ? ids.filter((i) => this._isOn(i)) : ids);
       }
-      case "alloff": { const ids = lights([...new Set(this._m.visible.flatMap((r) => r.loud("light")))]).filter((i) => this._isOn(i)); return ids.length && this._call("light", "turn_off", ids); }
+      case "lscope": this._lsc = { at: this._standpoint(), key: id }; return this._queue();
+      case "lscset": return DV.openAll(this, id);
+      case "lscall": {               // alle Lampen des gewaehlten Bereichs
+        const ids = this._lampsOf(id), lit = ids.filter((i) => this._isOn(i)); if (!ids.length) return;
+        if (lit.length) return this._call("light", "turn_off", lit);
+        return id === "haus" ? this._ask(`Alle ${ids.length} Lampen im Haus einschalten?`, "Einschalten", () => this._call("light", "turn_on", ids)) : this._call("light", "turn_on", ids);
+      }
       case "allcover": {
         const ids = lights([...new Set(this._m.visible.flatMap((r) => r.loud("cover")))]);
         return this._ask(id === "open_cover" ? "Alles öffnen?" : "Alles schließen?", id === "open_cover" ? "Öffnen" : "Schließen", () => this._call("cover", id, ids));
@@ -1335,7 +1365,7 @@ input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width
 input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}input[type=range]::-moz-range-thumb{border:0;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
 .scg{font-size:14px;font-weight:600;color:var(--mut);margin:10px 0 2px}.scenes{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}.scenes .chip{background:var(--bg2);box-shadow:none;padding:0 16px;max-width:100%}.side .row .tx b{white-space:normal;overflow-wrap:break-word;hyphens:auto}
-.wide{min-height:48px;border-radius:24px;padding:0 18px;background:var(--bg2);font-weight:650;text-align:center;width:100%;margin-bottom:6px}.pair{display:flex;gap:10px}.yes{background:#b3402a;color:#fff}.hint{color:var(--mut);font-size:15px;margin:14px 0}
+.wide{min-height:48px;border-radius:24px;padding:0 18px;background:var(--bg2);font-weight:650;text-align:center;width:100%;margin-bottom:6px}.pair{display:flex;gap:10px}.lsb{margin:2px 0 8px}.lsb .wide{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;margin:0;--mdc-icon-size:20px;--ha-icon-size:20px;font-size:15px;line-height:1.15}.lsb ha-icon{width:20px;height:20px;flex:none}.lsc{margin:4px 0 12px;gap:6px}.yes{background:#b3402a;color:#fff}.hint{color:var(--mut);font-size:15px;margin:14px 0}
 .form label,.ents label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}.form label>span,.ents label>span{flex:1;overflow-wrap:anywhere}.ents select{width:138px}.form input,select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:172px}select{appearance:none;-webkit-appearance:none;padding-inline-end:34px!important;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:7px 7px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}select option{background:var(--card);color:var(--ink)}.ents{grid-column:1/-1;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
 /* Rueckfrage und Hinweis */
 .ask{display:none;position:absolute;inset:0;background:#0007;z-index:5;place-items:center;padding:20px}.ask.on{display:grid}.ask>div{background:var(--card);border-radius:28px;padding:24px;width:min(420px,100%)}.ask p{font-size:19px;font-weight:650;margin-bottom:18px}

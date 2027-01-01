@@ -1,6 +1,7 @@
 /* ============================================================================
  * Home-Panel - Detailfenster fuer Lampen und Steckdosen
  * Lampe:     Helligkeit, Lichtfarbe, Farben, Effekte, Musikmodus, Szenen, Ausschalt-Timer
+ * Mehrere:   Helligkeit, Lichtfarbe und Farben fuer alle Lampen eines Raums, einer Etage oder des Hauses
  * Steckdose: Ausschalt-Timer, Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden
  * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
  * a = Panel, H = Hilfen aus home-panel.js
@@ -81,6 +82,25 @@ export function sceneGroups(states, ids, room, text) {
   return [...out.values()].map((g) => ({ ...g, scenes: g.scenes.sort((x, y) => x[1].localeCompare(y[1], "de")) })).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, "de"));
 }
 
+/* Gemeinsame Werte mehrerer Lampen fuer ein Fenster. states = Zustaende, ids = Lampen, wanted = "an" | "alle".
+   Von allein gelten die eingeschalteten, damit Dimmen nicht das ganze Haus anmacht. Brennt nichts, gelten alle.
+   last = zuletzt eingeschaltete: wer im Fenster auf 0 zieht und wieder hoch, bekommt dieselben Lampen zurueck. */
+export function lampSet(states, ids, wanted, last = []) {
+  const at = (i) => states[i].attributes, modes = (i) => at(i).supported_color_modes || [], is = (i) => states[i].state === "on", lit = ids.filter(is), some = lit.length ? lit : ids.filter((i) => last.includes(i));
+  const mode = some.length && wanted !== "alle" ? "an" : "alle", use = mode === "an" ? some : ids, on = use.filter(is);
+  const dim = use.filter((i) => modes(i).some((m) => m !== "onoff")), white = use.filter((i) => modes(i).includes("color_temp")), color = use.filter((i) => modes(i).some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)));
+  const mean = (l, f) => { const v = l.map(f).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  return { mode, use, lit, some, dim, white, color, bri: Math.round(mean(dim.filter(is), (i) => (at(i).brightness ?? 255) / 2.55) ?? 0),
+    ct: mean(white.filter((i) => on.includes(i)), (i) => at(i).color_temp_kelvin) ?? 2700,
+    lo: Math.max(2000, Math.min(6500, ...white.map((i) => at(i).min_color_temp_kelvin || 2000))), hi: Math.min(6500, Math.max(2000, ...white.map((i) => at(i).max_color_temp_kelvin || 6500))) };
+}
+// Lichtfarbe je Lampe auf das begrenzen, was sie kann: [[Kelvin, [Lampen]], ...]
+export function kelvinCalls(states, ids, k) {
+  const out = new Map();
+  for (const i of ids) { const a = states[i].attributes, v = Math.round(Math.min(a.max_color_temp_kelvin || 6500, Math.max(a.min_color_temp_kelvin || 2000, k))); out.set(v, [...(out.get(v) || []), i]); }
+  return [...out];
+}
+
 export function makeDetail(H) {
   const { esc, ico, num, DEAD, label, HM } = H;
   const S = (a) => a._hass.states, obj = (id) => id.split(".")[1], kind = (id) => id.split(".")[0];
@@ -112,6 +132,7 @@ export function makeDetail(H) {
     a._dv = { id }; a._dvBack = a.shadowRoot.activeElement; a._queue();
     requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(".pop.on [data-act=dvclose]")?.focus()));
   }
+  function openAll(a, key) { open(a, null); a._dv.all = key; }      // alle Lampen eines Bereichs, key wie in _lightScope
   function close(a) { if (!a._dv) return; a._dv = null; a._dvBack?.focus?.(); a._queue(); }
   const ws = (a, m) => a._hass.callWS(m).catch(() => ({}));
   async function load(a) {
@@ -193,8 +214,23 @@ export function makeDetail(H) {
     return out;
   }
 
+  /* ---- Fenster fuer mehrere Lampen ---- */
+  const group = (a) => { const v = a._dv, n = a._lampsOf(v.all), g = lampSet(S(a), n, v.wanted, v.last); if (g.lit.length) v.last = g.lit; return { sc: a._lightScope(v.all), n, ...g }; };
+  function viewAll(a) {
+    const g = group(a), on = g.lit.length > 0, bri = Math.round(held(a, "bri", g.bri)), ct = Math.min(g.hi, Math.max(g.lo, held(a, "ct", g.ct))), name = `Licht ${g.sc.name}`, rest = g.use.length - g.color.length;
+    const opt = (v, t) => `<button class="opt${g.mode === v ? " on" : ""}" aria-pressed="${g.mode === v}" data-act="dvwho" data-v="${v}">${t}</button>`;
+    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-all" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2><small>${g.lit.length} von ${g.n.length} an</small></div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
+      <div class="dvh${on ? " on" : ""}"><span class="ic"${on ? ' style="background:#f7c04f;color:#2b2114"' : ""}>${ico(on ? "mdi:lightbulb-group" : "mdi:lightbulb-group-outline")}</span><b>${on ? (g.dim.length ? `${bri} %` : "An") : "Aus"}</b><button class="opt pw${on ? "" : " go"}" data-act="lscall" data-id="${esc(g.sc.key)}">${ico("mdi:power")}${on ? "Ausschalten" : "Einschalten"}</button></div>
+      ${g.some.length && g.some.length < g.n.length ? `<div class="seg dvw" data-key="dv-who" role="group" aria-label="Gilt für">${opt("an", on ? `${g.some.length} eingeschaltete` : `${g.some.length} von eben`)}${opt("alle", `Alle ${g.n.length}`)}</div>` : ""}
+      ${g.dim.length ? slide("bri", "up", bri, 0, 100, `${bri} %`, "Helligkeit", "--c:#f7d9a8") : ""}
+      ${g.white.length ? slide("ct", "ct", ct, g.lo, g.hi, `${Math.round(ct)} Kelvin`, "Lichtfarbe, warm bis kühl", "") : ""}
+      ${g.color.length ? `<div class="dvf" role="group" aria-label="Farbe">${COLORS.map(([n, h, l]) => `<button class="sq" data-act="dvcol" data-v="${h}" aria-label="${n}" style="background:hsl(${h} ${l}% 58%)"></button>`).join("")}</div>${rest ? `<p class="hint dvn">${rest === 1 ? "Eine Lampe kann" : `${rest} Lampen können`} keine Farbe und ${rest === 1 ? "bleibt" : "bleiben"} dabei unverändert.</p>` : ""}` : ""}
+      ${g.use.length > g.lit.length ? `<p class="hint dvn">Ausgeschaltete Lampen gehen dabei an.</p>` : ""}</div></div>`;
+  }
+
   /* ---- Fenster ---- */
   function view(a) {
+    if (a._dv?.all) return viewAll(a);
     const id = a._dv?.id, s = id && S(a)[id]; if (!s) return `<div class="pop"></div>`;
     const sw = kind(id) === "switch"; if (sw) load(a);
     const on = s.state === "on", dead = DEAD.includes(s.state), area = a._hass.areas[a._areaOf(id)], name = label(a._hass, id, area), modes = s.attributes.supported_color_modes || [];
@@ -225,6 +261,8 @@ export function makeDetail(H) {
     else if (act === "dvtime") set(a, Number(d.v));
     else if (act === "dvother") { a._dv.other = !a._dv.other; a._queue(); }
     else if (act === "dvstart") { const n = Math.round(Number(a.shadowRoot.getElementById("dv-min")?.value)); if (n >= 1 && n <= 1440) set(a, n); else a._say("Bitte 1 bis 1440 Minuten eingeben"); }
+    else if (act === "dvwho") { a._dv.wanted = d.v; a._queue(); }
+    else if (act === "dvcol" && a._dv.all) a._call("light", "turn_on", group(a).color, { hs_color: [Number(d.v), 100] });
     else if (act === "dvcol") a._call("light", "turn_on", a._dv.id, { hs_color: [Number(d.v), 100] });
     else if (act === "dveff") {
       const at = S(a)[a._dv.id].attributes, all = at.effect_list || [];
@@ -242,9 +280,16 @@ export function makeDetail(H) {
   function put(a, k, v, done) {
     const id = a._dv.id; (a._dv.drag ??= {})[k] = { v, until: done ? Date.now() + HOLD : null };
     if (done) { setTimeout(() => a._queue(), HOLD + 50);
-      if (k === "ct") a._call("light", "turn_on", id, { color_temp_kelvin: Math.round(v) });
+      if (a._dv.all) putAll(a, k, v);
+      else if (k === "ct") a._call("light", "turn_on", id, { color_temp_kelvin: Math.round(v) });
       else if (v < 1) a._call("light", "turn_off", id); else a._call("light", "turn_on", id, { brightness_pct: Math.round(v) }); }
     a._queue();
+  }
+  function putAll(a, k, v) {
+    const g = group(a);
+    if (k === "ct") kelvinCalls(S(a), g.white, v).forEach(([t, ids]) => a._call("light", "turn_on", ids, { color_temp_kelvin: t }));
+    else if (v < 1) { const l = g.dim.filter((i) => S(a)[i].state === "on"); if (l.length) a._call("light", "turn_off", l); }
+    else a._call("light", "turn_on", g.dim, { brightness_pct: Math.round(v) });
   }
   const at = (el, ev) => { const r = el.getBoundingClientRect(), f = el.classList.contains("up") ? (r.bottom - ev.clientY) / r.height : (ev.clientX - r.left) / r.width, lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); return lo + Math.min(1, Math.max(0, f)) * (hi - lo); };
   function down(a, ev) {
@@ -262,8 +307,8 @@ export function makeDetail(H) {
     const el = a._dv && ev.target.closest?.("[data-sl]"), dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!el || !dir) return;
     ev.preventDefault(); const lo = Number(el.dataset.lo), hi = Number(el.dataset.hi); put(a, el.dataset.sl, Math.min(hi, Math.max(lo, Number(el.getAttribute("aria-valuenow")) + dir * (hi - lo) / 20)), true);
   }
-  const watch = (a) => (a._dv ? [a._dv.id, power(a, a._dv.id), ...strips(a, a._dv.id).flatMap((x) => Object.values(x))] : []);
-  return { can, open, close, view, click, down, move, up, key, watch, switchOf, switchFor };
+  const watch = (a) => (a._dv?.all ? a._lightScope(a._dv.all).ids : a._dv ? [a._dv.id, power(a, a._dv.id), ...strips(a, a._dv.id).flatMap((x) => Object.values(x))] : []);
+  return { can, open, openAll, close, view, click, down, move, up, key, watch, switchOf, switchFor };
 }
 
 export const DETAIL_CSS = `
@@ -278,5 +323,5 @@ export const DETAIL_CSS = `
 .now1{display:flex;align-items:center;gap:14px}.now1>ha-icon{color:var(--acc)}.dv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dv3 .dvc{padding:12px 13px}.dv3 b{font-size:18px}
 .dvb{display:flex;align-items:flex-end;gap:3px;height:92px;margin-top:10px;border-bottom:1px solid var(--line)}.dvb i{flex:1;background:var(--acc);border-radius:3px 3px 0 0}.dvx{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--mut)}
 .dvl{height:92px;margin-top:10px;overflow:hidden}.dvl path{fill:none;stroke:var(--e-sol);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.dvl .ar{fill:var(--e-sol);stroke:none;opacity:.18}.dvo{position:relative;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden;margin-top:8px}.dvo i{position:absolute;top:0;bottom:0;background:var(--acc)}
-.phone .dv3{gap:8px}.phone .dv3 .dvc{padding:10px}.phone .dv3 b{font-size:16px}.phone .sl.up{height:min(240px,32vh)}
+.dvw{justify-content:center;gap:8px}.dvn{margin:0;text-align:center}.phone .dv3{gap:8px}.phone .dv3 .dvc{padding:10px}.phone .dv3 b{font-size:16px}.phone .sl.up{height:min(240px,32vh)}
 `;

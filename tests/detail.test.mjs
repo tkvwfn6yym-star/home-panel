@@ -1,7 +1,7 @@
 // Verlauf im Detailfenster: Stufen der Leistung und Zeiten, in denen ein Schalter an war
 import test from "node:test";
 import assert from "node:assert/strict";
-import { steps, spans, scenesFor, sceneGroups, effectName, musicFor } from "../custom_components/home_panel/frontend/detail.js";
+import { steps, spans, scenesFor, sceneGroups, effectName, musicFor, lampSet, kelvinCalls } from "../custom_components/home_panel/frontend/detail.js";
 
 test("Stufen: kurze Spitze bleibt sichtbar, vor dem ersten Wert keine Daten", () => {
   assert.deepEqual(steps([[20, 3], [41, 19], [42, 3]], 0, 100, 5), [null, 3, 19, 3, 3]);
@@ -49,4 +49,28 @@ test("Szenen im Raum: eigene Gruppe zuerst, Zone danach ohne Gruppenname, Rest h
   const states = { "scene.o2": at("Obergeschoss", "Tokio"), "scene.o1": at("Obergeschoss", "Rio"), "scene.w": at("Wohnzimmer", "Tokio"), "scene.x": { attributes: { friendly_name: "Film" } } };
   assert.deepEqual(sceneGroups(states, [...Object.keys(states), "scene.weg"], "Wohnzimmer", (i) => states[i].attributes.friendly_name), [
     { name: "Wohnzimmer", scenes: [["scene.w", "Tokio"]] }, { name: "Obergeschoss", scenes: [["scene.o1", "Rio"], ["scene.o2", "Tokio"]] }, { name: "", scenes: [["scene.x", "Film"]] }]);
+});
+
+// Mehrere Lampen auf einmal: welche gemeint sind und was jede davon kann
+const LAMPS = {
+  "light.farbe": { state: "on", attributes: { supported_color_modes: ["color_temp", "xy"], brightness: 255, color_temp_kelvin: 3000, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 } },
+  "light.weiss": { state: "on", attributes: { supported_color_modes: ["color_temp"], brightness: 51, color_temp_kelvin: 2500, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 4000 } },
+  "light.dimm": { state: "off", attributes: { supported_color_modes: ["brightness"] } },
+  "light.schalter": { state: "on", attributes: { supported_color_modes: ["onoff"] } },
+};
+const ALL = Object.keys(LAMPS);
+test("Lampengruppe: von allein gelten nur die eingeschalteten", () => {
+  const g = lampSet(LAMPS, ALL);
+  assert.equal(g.mode, "an"); assert.deepEqual(g.use, ["light.farbe", "light.weiss", "light.schalter"]);
+  assert.deepEqual(g.dim, ["light.farbe", "light.weiss"]); assert.deepEqual(g.color, ["light.farbe"]);
+  assert.equal(g.bri, 60); assert.equal(g.ct, 2750); assert.deepEqual([g.lo, g.hi], [2000, 6500]);
+  assert.deepEqual(lampSet(LAMPS, ALL, "alle").dim, ["light.farbe", "light.weiss", "light.dimm"]);
+  const off = lampSet(LAMPS, ["light.dimm"], "an");      // brennt nichts, gelten alle
+  assert.equal(off.mode, "alle"); assert.deepEqual(off.use, ["light.dimm"]); assert.equal(off.bri, 0);
+  const back = lampSet({ a: { ...LAMPS["light.farbe"], state: "off" }, "light.dimm": LAMPS["light.dimm"] }, ["a", "light.dimm"], undefined, ["a"]);      // eben auf 0 gezogen
+  assert.equal(back.mode, "an"); assert.deepEqual(back.dim, ["a"]);
+});
+test("Lichtfarbe wird je Lampe auf ihren Bereich begrenzt", () => {
+  assert.deepEqual(kelvinCalls(LAMPS, ["light.farbe", "light.weiss"], 5000), [[5000, ["light.farbe"]], [4000, ["light.weiss"]]]);
+  assert.deepEqual(kelvinCalls(LAMPS, ["light.farbe", "light.weiss"], 3000), [[3000, ["light.farbe", "light.weiss"]]]);
 });
