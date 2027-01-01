@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.52.1 (01.01.2027)
+
+- Behoben (wichtig): Wurde ein Rauchmelder während des Alarms am Gerät stummgeschaltet, meldete Home-Panel „Entwarnung“. Jetzt heißt es „Melder stummgeschaltet, keine Entwarnung“, der Hinweis bleibt auf allen Geräten stehen. Entwarnung kommt erst, wenn die Stummschaltung vorbei ist und der Melder keinen Rauch mehr meldet. Meldet er danach wieder Rauch, läuft der volle Alarm erneut.
+
 ## 0.52.0 (01.01.2027)
 
 - Neu: Gesprochene Durchsage bei Rauchalarm auf den gewählten Lautsprechern, mit Raum und Etage, alle 30 Sekunden bis „Gesehen“, danach Entwarnung. Einstellbar: Lautsprecher, Lautstärke, Stimme, dazu eine Testdurchsage. Anfangs aus.

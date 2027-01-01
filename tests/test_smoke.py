@@ -528,3 +528,84 @@ async def test_voice_settings(hass, haus, hass_ws_client):
     assert await save(voice=True, speakers=SPK, volume=50, engine="tts.piper", scope=["voice", "covers"])
     for bad in ({"volume": 5}, {"speakers": ["light.x"]}, {"scope": ["sirens"]}, {"engine": "x"}):
         assert not await save(**bad)
+
+
+@pytest.fixture
+def stumm(hass, haus):
+    """Melder mit "stummgeschaltet" wie der Bosch BSD-2."""
+    def add(key):
+        device = er.async_get(hass).async_get(f"binary_sensor.{key}_smoke").device_id
+        e = er.async_get(hass).async_get_or_create("binary_sensor", "mqtt", f"0x{key}_smoke_alarm_silenced_zigbee2mqtt", device_id=device, suggested_object_id=f"{key}_silenced")
+        hass.states.async_set(e.entity_id, "off")
+        return lambda state: hass.states.async_set(e.entity_id, state)
+    return add
+
+
+TEL = "notify.mobile_app_iphone_von_t"
+
+
+async def test_silenced_is_no_all_clear(hass, haus, ton, stumm, freezer):
+    """01.01.2027 mit Pruefspray: erst "kein Rauch", 16 ms spaeter "stummgeschaltet". Keine Entwarnung!"""
+    haus.rule(**ALL, **VOICE)
+    still = stumm("buero")
+    haus.rauch("buero")
+    await haus.wait()
+    haus.rauch("buero", "off")
+    still("on")
+    await _soon(hass, freezer, 4)
+    state = haus.state()
+    assert state["alarms"] and state["muted"] == ["binary_sensor.buero_smoke"] and state["ack"]
+    assert haus.calls(TEL)[-1]["title"] == "Melder stummgeschaltet" and "keine Entwarnung" in haus.calls("media_player.play_media")[-1]["media_content_id"]
+    n = len(haus.calls(TEL)), len(haus.calls("media_player.play_media"))
+    await haus.wait(300)                                       # leise, aber nicht vorbei
+    assert (len(haus.calls(TEL)), len(haus.calls("media_player.play_media"))) == n and haus.state()["alarms"]
+    still("unavailable")
+    await _soon(hass, freezer, 4)
+    assert haus.state()["alarms"]                              # nicht erreichbar ist auch keine Entwarnung
+    still("off")
+    await _soon(hass, freezer, 4)
+    assert not haus.state()["alarms"] and not haus.state()["muted"] and haus.calls(TEL)[-1]["title"] == "Entwarnung"
+
+
+async def test_smoke_again_after_silence(hass, haus, stumm, freezer):
+    """Nach der Stummschaltung immer noch Rauch: voller Alarm, auch Licht und Rolllaeden."""
+    haus.rule(**ALL)
+    still = stumm("buero")
+    haus.rauch("buero")
+    await haus.wait()
+    haus.rauch("buero", "off")
+    still("on")
+    await _soon(hass, freezer, 4)
+    covers = len(haus.calls("cover.open_cover"))
+    still("off")
+    haus.rauch("buero")
+    await _soon(hass, freezer, 4)
+    state = haus.state()
+    assert state["alarms"] and not state["muted"] and not state["ack"]
+    assert haus.calls(TEL)[-1]["title"] == "Rauch erkannt!" and len(haus.calls("cover.open_cover")) == covers + 1
+
+
+async def test_silence_one_of_two(hass, haus, stumm, freezer):
+    """Schlaegt ein zweiter Melder weiter an, bleibt der Alarm laut."""
+    haus.rule(phones=ALL["phones"])
+    still = stumm("buero")
+    haus.rauch("buero")
+    haus.rauch("kind")
+    await haus.wait()
+    haus.rauch("buero", "off")
+    still("on")
+    await _soon(hass, freezer, 4)
+    assert not haus.state()["ack"] and haus.state()["muted"] and not [c for c in haus.calls(TEL) if "stumm" in c["title"]]
+    n = len(haus.calls(TEL))
+    await haus.wait(150)
+    assert len(haus.calls(TEL)) > n
+
+
+async def test_normal_all_clear_with_silence_sensor(hass, haus, stumm, freezer):
+    haus.rule(phones=ALL["phones"])
+    stumm("buero")
+    haus.rauch("buero")
+    await haus.wait()
+    haus.rauch("buero", "off")
+    await _soon(hass, freezer, 4)
+    assert not haus.state()["alarms"] and haus.calls(TEL)[-1]["title"] == "Entwarnung"

@@ -11,6 +11,9 @@ Grundsaetze:
   - Den ausloesenden Melder kann Home Assistant nicht stummschalten, das geht nur am Geraet.
   - Heult die Sirene eines Melders, ohne dass Home-Panel sie eingeschaltet hat und ohne dass ein Melder
     Rauch meldet, ist das ebenfalls ein Alarm ("siren"): Bild und Meldung, aber kein Licht, keine Rolllaeden.
+  - Wird ein Melder am Geraet stummgeschaltet, meldet er sofort "kein Rauch" (Bosch BSD-2, beobachtet am
+    01.01.2027). Das ist KEINE Entwarnung: Der Alarm bleibt leise stehen ("muted"), bis die Stummschaltung
+    endet und der Melder dann immer noch keinen Rauch meldet.
   - Durchsage auf Lautsprechern (voice.py): wiederholt, bis jemand "Gesehen" tippt.
   - Licht, Rolllaeden und Durchsage laufen bei einer Probe nur mit, wenn es gewaehlt ist ("scope"). Danach
     steht alles wieder wie vorher, und die Regeln fuer Licht und Rolllaeden halten so lange still.
@@ -65,6 +68,7 @@ MAX_SPEAK = 40                        # hoechstens so oft
 BACK = 10                             # nach einer Probe: so oft pruefen, ob alles zurueck ist (s)
 MAX_BACK = 9                          # danach gilt es als erledigt
 WARM = 45                             # Durchsagen so lange nach dem Start im Voraus erzeugen (s)
+SILENCED = "alarm_silenced"           # "stummgeschaltet" am Melder, erkannt an der unique_id (Zigbee2MQTT)
 PROBES = ("button_pushed", "test_mode")      # Prueftaste und Testmodus, erkannt an der unique_id (Zigbee2MQTT)
 NOTE = f"{DOMAIN}_smoke"
 
@@ -82,6 +86,8 @@ class SmokeManager:
         self._sounding: set[str] = set()       # von hier eingeschaltete Sirenen
         self._later: CALLBACK_TYPE | None = None
         self._retry: CALLBACK_TYPE | None = None
+        self._muted: set[str] = set()          # Alarme, deren Melder am Geraet stummgeschaltet wurden
+        self._clear_later: dict[str, CALLBACK_TYPE] = {}
         self._wail: str | None = None          # Sirenen heulen von selbst, seit (UTC, ISO)
         self._wailing: list[str] = []          # Melder, deren Sirenen das sind oder waren
         self._siren_later: CALLBACK_TYPE | None = None
@@ -121,6 +127,9 @@ class SmokeManager:
     @callback
     def _cancel_looks(self) -> None:
         self.voice.async_stop()
+        for later in self._clear_later.values():
+            later()
+        self._clear_later = {}
         for later in (self._siren_later, self._probe_later, self._warm_later, self._back_later):
             if later:
                 later()
@@ -158,6 +167,8 @@ class SmokeManager:
             kind = e.device_class or e.original_device_class
             if e.domain == "siren":
                 out["siren"] = e.entity_id
+            elif e.domain == "binary_sensor" and SILENCED in e.unique_id:
+                out["silenced"] = e.entity_id
             elif kind == "battery" and e.domain == "binary_sensor":
                 out["low"] = e.entity_id
             elif kind == "battery" and e.domain == "sensor":
@@ -201,6 +212,7 @@ class SmokeManager:
         return {
             "alarms": dict(self._alarms),
             "ack": self._ack,
+            "muted": sorted(self._muted),
             "siren": {"at": self._wail, "places": [self._place(e) for e in self._wailing]} if self._wail else None,
             "probe": self._probe,
             "detectors": self._known,
@@ -219,14 +231,57 @@ class SmokeManager:
             self._siren_event(new)
             return
         if new.domain == "switch" or new.attributes.get("device_class") not in KINDS:
+            for entity in [e for e in self._alarms if self._related(e).get("silenced") == new.entity_id]:
+                self._settle(entity)
             old: State | None = event.data["old_state"]
             if new.state == STATE_ON and old is not None and old.state == STATE_OFF:
                 self._button(new.entity_id)
             return
+        if new.state == STATE_ON and new.entity_id in self._muted:
+            self._alarms.pop(new.entity_id, None)      # nach der Stummschaltung immer noch Rauch: wieder voller Alarm
+            self._muted.discard(new.entity_id)
         if new.state == STATE_ON and new.entity_id not in self._alarms:
             self._raise(new)
         elif new.state == STATE_OFF and new.entity_id in self._alarms:
-            self._clear(new.entity_id)
+            if self._related(new.entity_id).get("silenced"):
+                self._settle(new.entity_id)
+            else:
+                self._clear(new.entity_id)
+
+    # ---- Ende eines Alarms: wirklich vorbei oder nur stummgeschaltet? ------------------
+    @callback
+    def _settle(self, entity: str) -> None:
+        """Kurz warten: "kein Rauch" kommt einen Moment vor "stummgeschaltet"."""
+        if later := self._clear_later.pop(entity, None):
+            later()
+
+        @callback
+        def check(_now: datetime) -> None:
+            self._clear_later.pop(entity, None)
+            if entity not in self._alarms or not self.hass.states.is_state(entity, STATE_OFF):
+                return
+            silenced = self.hass.states.get(self._related(entity).get("silenced", ""))
+            if silenced is not None and silenced.state == STATE_ON:
+                self._mute(entity)
+            elif silenced is None or silenced.state == STATE_OFF:
+                self._clear(entity)
+
+        self._clear_later[entity] = async_call_later(self.hass, SETTLE, check)
+
+    @callback
+    def _mute(self, entity: str) -> None:
+        """Am Melder stummgeschaltet: Jemand ist dort. Leise weiter warnen, aber nicht entwarnen."""
+        if entity in self._muted:
+            return
+        self._muted.add(entity)
+        _LOGGER.warning("Melder stummgeschaltet, keine Entwarnung: %s", self._place(entity))
+        if self._muted >= set(self._alarms):           # schlaegt kein anderer mehr an, zaehlt es wie "Gesehen"
+            self._ack = True
+            self._stop()
+            self._run(self._sirens(False))
+            self._run(self._send("Melder stummgeschaltet", f"{self._place(entity)}. Das ist keine Entwarnung, bitte selbst nachsehen.", critical=False))
+            self._run(self._say(f"Der Rauchmelder wurde stummgeschaltet. {self._place(entity)}. Das ist keine Entwarnung. Bitte selbst nachsehen."))
+        self._changed()
 
     @callback
     def _raise(self, state: State) -> None:
@@ -256,6 +311,7 @@ class SmokeManager:
     @callback
     def _clear(self, entity: str) -> None:
         since = self._alarms.pop(entity)
+        self._muted.discard(entity)
         log = [{"place": self._place(entity), "kind": self._kind(entity), "from": since, "to": dt_util.utcnow().isoformat()}]
         self._data["log"] = (log + self._data.get("log", []))[:10]
         self._save()
