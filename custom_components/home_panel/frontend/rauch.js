@@ -31,7 +31,7 @@ export function makeSmoke(H) {
   /* ---- Alarm ueber alles ---- */
   const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const screen = (tag, title, places, text, buttons, note) => `<div class="smoke" data-key="smoke" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><div>
-      ${tag ? `<p class="probe">${esc(tag)}</p>` : ""}${ico("mdi:smoke-detector-variant-alert")}<h1>${esc(title)}</h1><ul>${places.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      ${tag ? `<p class="probe">${esc(tag)}</p>` : ""}${ico("mdi:smoke-detector-variant")}<h1>${esc(title)}</h1><ul>${places.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       <p>${esc(text)}</p><div class="smb">${buttons}</div><small>${esc(note)}</small></div></div>`;
   function sirens(a, w) {                // Sirene laeuft, aber kein Melder meldet Rauch
     if (live(a).ack && !a._smOpen) return `<button class="smbar" data-key="smbar" data-act="smopen" role="alert">${ico("mdi:smoke-detector-variant-alert")}<b>Rauchmelder heulen: ${esc(w.places.join("; "))}</b></button>`;
@@ -45,7 +45,7 @@ export function makeSmoke(H) {
     if (!demo && seen(a, l) && !a._smOpen) return `<button class="smbar" data-key="smbar" data-act="smopen" role="alert">${ico("mdi:smoke-detector-variant-alert")}<b>${esc(kinds)}: ${esc(rooms.join("; "))}</b></button>`;
     const at = new Date(l[0].at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
     return `<div class="smoke" data-key="smoke" role="alertdialog" aria-modal="true" aria-label="${esc(kinds)} erkannt"><div>
-      ${demo ? `<p class="probe">Probe, kein echter Alarm</p>` : ""}${ico("mdi:smoke-detector-variant-alert")}<h1>${esc(kinds)} erkannt!</h1><ul>${rooms.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      ${demo ? `<p class="probe">Probe, kein echter Alarm</p>` : ""}${ico("mdi:smoke-detector-variant")}<h1>${esc(kinds)} erkannt!</h1><ul>${rooms.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       <p>Seit ${at} Uhr. Alle warnen, Haus verlassen, Notruf 112.</p>
       <div class="smb">${a._phone && !demo ? `<a class="wide" href="tel:112">${ico("mdi:phone")}112 anrufen</a>` : ""}<button class="wide" data-act="${demo ? "smdemo" : seen(a, l) ? "smclose" : "smack"}">${demo ? "Probe beenden" : seen(a, l) ? "Verkleinern" : "Gesehen"}</button></div>
       <small>${seen(a, l) && !demo ? "Der Alarm endet, sobald kein Melder mehr anschlägt." : `„Gesehen“ beendet die Wiederholung auf den Handys und die mitlaufenden Sirenen.`} Der auslösende Melder lässt sich nur am Gerät stummschalten.</small></div></div>`;
@@ -63,7 +63,7 @@ export function makeSmoke(H) {
   const hot = (a, r) => { const i = active(a).find((x) => a._areaOf(x.id) === r.area_id); return i ? `${TYPES[S(a)[i.id]?.attributes.device_class] || "Rauch"} erkannt!` : ""; };
 
   /* ---- Einstellungen > Sicherheit ---- */
-  function page(a, { grp, text, toggle }) {
+  function page(a, { grp, text, toggle, pick, select }) {
     const r = rule(a), s = live(a), l = all(a), ready = "phones" in r, lost = l.filter((i) => !area(a, i)), nm = (i) => S(a)[i]?.attributes.friendly_name || i;
     const phones = [...new Set([...Object.keys(s.phones || {}), ...(r.phones || [])])], covers = Object.keys(S(a)).filter((i) => i.startsWith("cover.") && !a._hass.entities[i]?.hidden && a._areaOf(i) && !Array.isArray(S(a)[i].attributes.entity_id)).sort((x, y) => nm(x).localeCompare(nm(y), "de"));
     const siren = (s.detectors || []).some((d) => d.siren), on = (k, v) => `data-act="smset" data-k="${k}"${v ? ` data-id="${esc(v)}"` : ""}`;
@@ -76,12 +76,38 @@ export function makeSmoke(H) {
         grp("Meldung aufs Handy", phones.map((p) => toggle(s.phones?.[p] || p, s.phones?.[p] ? "" : "Zurzeit nicht vorhanden", r.phones.includes(p), on("phones", p))).join("") || "", phones.length ? `Laut, auch bei „Nicht stören“. Wiederholt alle zwei Minuten, bis jemand auf „Gesehen“ tippt. Auf dem iPhone müssen kritische Hinweise in der App von Home Assistant erlaubt sein.${r.phones.length ? "" : " <b>Zurzeit bekommt niemand eine Meldung.</b>"}` : "Kein Handy mit der App von Home Assistant gefunden.") +
         grp("Im Alarmfall", (siren ? toggle("Alle Rauchmelder mitheulen lassen", "Damit man den Alarm im ganzen Haus hört", r.sirens, on("sirens")) : "") + toggle("Alle Lampen hell einschalten", "Nur Lampen, die einem Raum zugeordnet sind", r.lights, on("lights"))) +
         (covers.length ? grp("Im Alarmfall öffnen", covers.map((c) => toggle(nm(c), area(a, c)?.name || "", r.covers.includes(c), on("covers", c))).join(""), "Als Fluchtweg und damit man von außen hineinsieht. Danach bleiben sie offen, bis die Beschattung sie wieder fährt.") : "") +
+        ("voice" in r ? voicePage(a, r, s, { grp, toggle, pick, select, on }) : "") +
+        grp("Probealarm prüft mit", toggle("Durchsage", r.voice ? "" : "Zurzeit ausgeschaltet, siehe oben", (r.scope || []).includes("voice"), on("scope", "voice"), !r.voice) +
+          toggle("Lampen", r.lights ? "Alle Lampen gehen hell an" : "Oben bei „Im Alarmfall“ ausgeschaltet", (r.scope || []).includes("lights"), on("scope", "lights"), !r.lights) +
+          toggle("Rollläden", r.covers.length ? `${r.covers.length === 1 ? "Der gewählte fährt" : `Die ${r.covers.length} gewählten fahren`} hoch` : "Oben ist keiner gewählt", (r.scope || []).includes("covers"), on("scope", "covers"), !r.covers.length),
+          "Alarmbild und Handymeldung prüft jede Probe. Nach der Probe stehen Lampen und Rollläden wieder wie vorher. Gilt auch, wenn du die Prüftaste an einem Melder drückst.") +
         grp("Wartung", toggle("Mängel melden", "Schwache Batterie oder über eine Stunde nicht erreichbar", r.service, on("service"))) +
-        `<section class="sg" data-key="sm-test"><h3>Probe</h3><div class="smt"><button class="wide" data-act="smdemo">Alarmbild nur hier ansehen</button><button class="wide" data-act="smtest" data-id="push"${r.phones.length ? "" : " disabled"}>Probealarm auf allen Geräten</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">Sirenen testen</button>` : ""}</div><p class="hint">Der Probealarm zeigt das Alarmbild auf jedem Gerät mit geöffnetem Panel und schickt die Meldung an die gewählten Handys. Dasselbe passiert, wenn du die Prüftaste an einem Melder etwa drei Sekunden drückst. Teste so regelmäßig jeden Melder. Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht.</p></section>` +
+        `<section class="sg" data-key="sm-test"><h3>Probe</h3><div class="smt"><button class="wide" data-act="smdemo">Alarmbild nur hier ansehen</button><button class="wide" data-act="smtest" data-id="push">Probealarm auf allen Geräten</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">Sirenen testen</button>` : ""}</div><p class="hint">Der Probealarm zeigt das Alarmbild auf jedem Gerät mit geöffnetem Panel und schickt die Meldung an die gewählten Handys. Dasselbe passiert, wenn du die Prüftaste an einem Melder etwa drei Sekunden drückst. Teste so regelmäßig jeden Melder. Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht.</p></section>` +
         (s.log?.length ? grp("Letzte Alarme", s.log.map((x) => `<div class="sr">${text(x.place, x.kind)}<span class="val">${esc(day(x.from))}</span></div>`).join("")) : ""))];
+  }
+  /* Durchsage auf Lautsprechern. Beim ersten Einschalten sind alle echten Lautsprecher gewaehlt */
+  function voicePage(a, r, s, { grp, toggle, pick, select, on }) {
+    const list = H.media().speakers(a), lost = r.speakers.filter((i) => !list.some(([e]) => e === i)).map((i) => [i, S(a)[i]?.attributes.friendly_name || i, "Zurzeit nicht erreichbar"]), eng = Object.entries(s.engines || {});
+    if (!eng.length) return grp("Durchsage", "", "Dafür braucht Home Assistant eine Sprachausgabe, zum Beispiel Piper, Home Assistant Cloud oder Google Übersetzer.");
+    return grp("Durchsage", toggle("Alarm auf Lautsprechern ansagen", "Mit Raum und Etage, wiederholt alle 30 Sekunden bis „Gesehen“", r.voice, 'data-act="smvoice"') +
+        (r.voice ? pick("Lautstärke", "Nur für die Durchsage", "sm-vol", [[30, "30 %"], [50, "50 %"], [70, "70 %"], [100, "100 %"]], r.volume, 'data-act="smval" data-k="volume"') +
+          (eng.length > 1 ? select("Stimme", "Fällt sie aus, spricht die nächste", "sm-eng", [["", "Automatisch"], ...eng], r.engine, 'data-act="smval" data-k="engine"') : "") : ""),
+        r.voice ? "Laufende Musik geht danach weiter. Die Texte liegen gespeichert bereit, damit die Durchsage auch ohne Internet funktioniert." : "") +
+      (r.voice ? grp("Lautsprecher", [...list, ...lost].map(([i, n, sub]) => toggle(n, sub, r.speakers.includes(i), on("speakers", i))).join("") + `<button class="sr go2" data-act="smtest" data-id="voice"${r.speakers.length ? "" : " disabled"}><span class="tx"><b>Durchsage testen</b><small>Kurzer Satz auf allen gewählten Lautsprechern</small></span>${ico("mdi:volume-high")}</button>`, r.speakers.length ? "" : "<b>Zurzeit ist kein Lautsprecher gewählt.</b>") : "");
   }
   const status = (a) => { const c = card(a); return c ? (c[4] ? "Prüfen" : `${c[5].length} in Ordnung`) : ""; };
 
+  // Was ein Probealarm alles tut, fuer die Rueckfrage
+  function also(a) {
+    const r = rule(a), sc = r.scope || [], l = ["Alarmbild auf allen Geräten"];
+    if (r.phones.length) l.push("laute Meldung auf die gewählten Handys"); if (r.voice && r.speakers.length && sc.includes("voice")) l.push("Durchsage"); if (r.lights && sc.includes("lights")) l.push("alle Lampen hell"); if (r.covers.length && sc.includes("covers")) l.push("Rollläden hoch");
+    return `Eine Minute lang: ${l.join(", ")}.`;
+  }
+  // Auswahlfelder: Lautstaerke und Stimme
+  function change(a, act, d, v) {
+    if (act !== "smval") return false;
+    a._save({ smoke: { ...rule(a), [d.k]: d.k === "volume" ? Number(v) : v } }); return true;
+  }
   function click(a, act, d) {
     const ws = (m, ok) => a._hass.callWS(m).then(ok).catch((e) => a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`));
     if (act === "smack") { a._smSeen = active(a).map((x) => x.id).join(); a._smOpen = false; a._queue(); ws({ type: "home_panel/smoke/ack" }); return true; }
@@ -89,14 +115,16 @@ export function makeSmoke(H) {
     if (act === "smopen" || act === "smclose") { a._smOpen = act === "smopen"; a._queue(); return true; }
     if (act === "smdemo") { a._smDemo = a._smDemo ? 0 : Date.now(); a._queue(); return true; }
     if (act === "smtest") {
-      const push = d.id === "push", go = () => { a._say(push ? "Meldung wird gesendet" : "Sirenen laufen fünf Sekunden"); ws({ type: "home_panel/smoke/test", what: d.id }, (r) => a._say(push ? `An ${r.done === 1 ? "ein Gerät" : `${r.done} Geräte`} gesendet` : `${r.done === 1 ? "Eine Sirene" : `${r.done} Sirenen`} angesprochen`)); };
-      a._ask(push ? "Alarmbild für eine Minute auf allen Geräten zeigen und die gewählten Handys alarmieren? Das ist laut, auch bei „Nicht stören“." : "Alle Rauchmelder für fünf Sekunden heulen lassen? Das ist sehr laut.", push ? "Senden" : "Testen", go); return true;
+      if (d.id === "voice") { a._ask("Testdurchsage auf allen gewählten Lautsprechern abspielen?", "Abspielen", () => { a._say("Durchsage wird gestartet"); ws({ type: "home_panel/smoke/test", what: "voice" }, (r) => a._say(`Auf ${r.done === 1 ? "einem Lautsprecher" : `${r.done} Lautsprechern`} gestartet`)); }); return true; }
+      const push = d.id === "push", go = () => { a._say(push ? "Probealarm startet" : "Sirenen laufen fünf Sekunden"); ws({ type: "home_panel/smoke/test", what: d.id }, (r) => a._say(push && !r.done ? "Probealarm läuft, kein Handy gewählt" : push ? `An ${r.done === 1 ? "ein Gerät" : `${r.done} Geräte`} gesendet` : `${r.done === 1 ? "Eine Sirene" : `${r.done} Sirenen`} angesprochen`)); };
+      a._ask(push ? `Probealarm starten? ${also(a)}` : "Alle Rauchmelder für fünf Sekunden heulen lassen? Das ist sehr laut.", push ? "Starten" : "Testen", go); return true;
     }
+    if (act === "smvoice") { const r = rule(a), on = !r.voice; a._save({ smoke: { ...r, voice: on, ...(on && !r.speakers.length ? { speakers: H.media().speakers(a).filter((x) => x[3]).map((x) => x[0]) } : {}) } }); return true; }
     if (act === "smset") { const r = rule(a), v = r[d.k]; a._save({ smoke: { ...r, [d.k]: Array.isArray(v) ? (v.includes(d.id) ? v.filter((x) => x !== d.id) : [...v, d.id]) : !v } }); return true; }
     return false;
   }
   const watch = (a) => (live(a).detectors || []).flatMap((d) => [d.level, d.low]);
-  return { overlay, active, loud, card, rows, inRoom, hot, page, status, click, watch, has: (a) => all(a).length > 0 };
+  return { change, overlay, active, loud, card, rows, inRoom, hot, page, status, click, watch, has: (a) => all(a).length > 0 };
 }
 
 export const SMOKE_CSS = `

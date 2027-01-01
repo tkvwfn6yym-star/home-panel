@@ -11,6 +11,9 @@ Grundsaetze:
   - Den ausloesenden Melder kann Home Assistant nicht stummschalten, das geht nur am Geraet.
   - Heult die Sirene eines Melders, ohne dass Home-Panel sie eingeschaltet hat und ohne dass ein Melder
     Rauch meldet, ist das ebenfalls ein Alarm ("siren"): Bild und Meldung, aber kein Licht, keine Rolllaeden.
+  - Durchsage auf Lautsprechern (voice.py): wiederholt, bis jemand "Gesehen" tippt.
+  - Licht, Rolllaeden und Durchsage laufen bei einer Probe nur mit, wenn es gewaehlt ist ("scope"). Danach
+    steht alles wieder wie vorher, und die Regeln fuer Licht und Rolllaeden halten so lange still.
   - Proben (Meldung, Sirenen, Prueftaste am Melder) zeigen das Alarmbild auf allen Geraeten, klar als
     Probe gekennzeichnet. Ein echter Alarm verdraengt jede Probe.
 """
@@ -29,17 +32,19 @@ from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UN
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     TrackStates,
     async_call_later,
     async_track_state_change_filtered,
     async_track_time_interval,
 )
+from homeassistant.helpers.state import async_reproduce_state
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util, slugify
 
 from .const import DOMAIN, SIGNAL_CONFIG, SMOKE_DEFAULTS, STORAGE_VERSION
+from .voice import Announcer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +60,11 @@ SIREN_TEST = 5                        # Dauer der Sirenenprobe (s)
 SETTLE = 3                            # Sirene laeuft: so lange auf "Rauch" desselben Alarms warten (s)
 QUIET = 15                            # nach eigenen Sirenen: so lange duerfen Rueckmeldungen nachlaufen (s)
 PROBE = 60                            # Probealarm so lange anzeigen (s)
+SPEAK = 30                            # Durchsage wiederholen, bis jemand reagiert (s)
+MAX_SPEAK = 40                        # hoechstens so oft
+BACK = 10                             # nach einer Probe: so oft pruefen, ob alles zurueck ist (s)
+MAX_BACK = 9                          # danach gilt es als erledigt
+WARM = 45                             # Durchsagen so lange nach dem Start im Voraus erzeugen (s)
 PROBES = ("button_pushed", "test_mode")      # Prueftaste und Testmodus, erkannt an der unique_id (Zigbee2MQTT)
 NOTE = f"{DOMAIN}_smoke"
 
@@ -80,6 +90,14 @@ class SmokeManager:
         self._testing = False                  # Sirenenprobe laeuft
         self._probe: dict[str, str] | None = None
         self._probe_later: CALLBACK_TYPE | None = None
+        self.voice = Announcer(hass)
+        self._speak_later: CALLBACK_TYPE | None = None
+        self._spoken = 0
+        self._warm_later: CALLBACK_TYPE | None = None
+        self._warm = ""                        # dafuer liegen die Durchsagen bereit
+        self._before: list[State] = []         # Stand vor einer Probe
+        self._held: set[str] = set()           # Geraete, die eine Probe gerade bewegt
+        self._back_later: CALLBACK_TYPE | None = None
         self._count = self._fails = 0
         self._known: list[dict[str, Any]] = []
         self._reach: dict[str, str] = {}
@@ -97,20 +115,24 @@ class SmokeManager:
         if self._loud():
             self._look(SETTLE)
         entry.async_on_unload(self._cancel_looks)
+        entry.async_on_unload(async_dispatcher_connect(self.hass, SIGNAL_CONFIG, self._rule_changed))
+        self._prepare(WARM)
 
     @callback
     def _cancel_looks(self) -> None:
-        for later in (self._siren_later, self._probe_later):
+        self.voice.async_stop()
+        for later in (self._siren_later, self._probe_later, self._warm_later, self._back_later):
             if later:
                 later()
-        self._siren_later = self._probe_later = None
+        self._siren_later = self._probe_later = self._warm_later = self._back_later = None
 
     @callback
     def _stop(self) -> None:
-        self._cancel_retry()
-        if self._later:
-            self._later()
-            self._later = None
+        """Meldungen und Durchsagen beenden."""
+        self._cancel_plan()
+        if self._speak_later:
+            self._speak_later()
+            self._speak_later = None
 
     async def async_remove(self) -> None:
         self._data, self._alarms = {"told": {}, "log": []}, {}
@@ -183,6 +205,7 @@ class SmokeManager:
             "probe": self._probe,
             "detectors": self._known,
             "phones": self._reach,
+            "engines": self.voice.engines(),
             "log": self._data.get("log", []),
         }
 
@@ -208,6 +231,7 @@ class SmokeManager:
     @callback
     def _raise(self, state: State) -> None:
         self._wail, self._probe = None, None   # Rauch geht vor
+        self._forget()
         entity, rule, first = state.entity_id, self.rule(), not self._alarms or self._ack      # nach "Gesehen" ein neuer Ort: wieder alles
         if self._alarms and self._related(entity).get("siren") in self._sounding:
             # Meldet nur, weil wir seine Sirene eingeschaltet haben? Manche Anbindungen tun das.
@@ -220,6 +244,7 @@ class SmokeManager:
         self._note()
         self._plan()
         self._run(self._alert())
+        self._announce()
         if first and rule["sirens"]:
             self._run(self._sirens(True))
         if first and rule["lights"]:
@@ -243,6 +268,7 @@ class SmokeManager:
             self._look(QUIET)                  # heult danach noch etwas?
             persistent_notification.async_dismiss(self.hass, NOTE)
             self._run(self._send("Entwarnung", f"Kein Melder erkennt mehr {log[0]['kind']}. Zuletzt: {log[0]['place']}", critical=False))
+            self._run(self._say(f"Entwarnung. Kein Melder erkennt mehr {log[0]['kind']}."))
         else:
             self._note()
         self._changed()
@@ -299,9 +325,16 @@ class SmokeManager:
             self._retry = None
 
     @callback
+    def _cancel_plan(self) -> None:
+        self._cancel_retry()
+        if self._later:
+            self._later()
+            self._later = None
+
+    @callback
     def _plan(self) -> None:
         """Meldung an alle wiederholen, solange niemand reagiert."""
-        self._stop()
+        self._cancel_plan()
 
         @callback
         def again(_now: datetime) -> None:
@@ -379,11 +412,13 @@ class SmokeManager:
         self._wailing = [*(self._wailing if self._wail else []), *new]
         self._wail = self._wail or dt_util.utcnow().isoformat()
         self._probe, self._ack = None, False
+        self._forget()
         self._count = self._fails = 0
         _LOGGER.warning("Sirene läuft ohne Rauchmeldung: %s", "; ".join(self._place(e) for e in self._wailing))
         self._note()
         self._plan()
         self._run(self._alert())
+        self._announce()
         self._changed()
 
     async def _silence(self, sirens: list[str]) -> None:
@@ -393,6 +428,147 @@ class SmokeManager:
         """Taste im Alarmbild: Sirenen aus, die ohne Rauchmeldung heulen. Bei Rauch bleibt alles an."""
         if self._wail and not self._alarms:
             await self._silence(list(self._loud()))
+
+    # ---- Durchsage ---------------------------------------------------------------------
+    @callback
+    def _text(self, place: str = "", kind: str = "Rauch") -> str:
+        """Kurz und eindeutig, der Ort kommt frueh."""
+        if place or self._alarms:
+            kinds = kind if place else " und ".join(sorted({self._kind(e) for e in self._alarms}))
+            return f"Achtung! {kinds} erkannt. {place or ' und '.join(dict.fromkeys(self._place(e) for e in self._alarms))}. Alle sofort das Haus verlassen!"
+        return f"Achtung! Die Rauchmelder heulen. {' und '.join(self._place(e) for e in self._wailing)}. Bitte sofort nachsehen!"
+
+    async def _say(self, text: str, fallback: str = "") -> int:
+        rule = self.rule()
+        return await self.voice.async_say(text, rule, fallback) if rule["voice"] and rule["speakers"] else 0
+
+    @callback
+    def _announce(self) -> None:
+        """Gleich ansagen und wiederholen, solange niemand reagiert hat."""
+        if self._speak_later:
+            self._speak_later()
+            self._speak_later = None
+        self._spoken = 0
+
+        @callback
+        def speak(_now: datetime | None = None) -> None:
+            self._speak_later = None
+            if not self._hot or self._ack or self._spoken >= MAX_SPEAK or not self.rule()["voice"]:
+                return
+            self._spoken += 1
+            first = next(iter(self._alarms), None)
+            self._run(self._say(self._text(), self._text(self._place(first), self._kind(first)) if first else ""))
+            self._speak_later = async_call_later(self.hass, SPEAK, speak)
+
+        speak()
+
+    @callback
+    def _rule_changed(self) -> None:
+        self._prepare(5)
+
+    @callback
+    def _prepare(self, seconds: float) -> None:
+        """Durchsagen fuer jeden Melder im Voraus erzeugen lassen."""
+        if self._warm_later:
+            self._warm_later()
+
+        @callback
+        def warm(_now: datetime) -> None:
+            self._warm_later = None
+            rule = self.rule()
+            texts = [self._text(self._place(s.entity_id), self._kind(s.entity_id)) for s in self._detectors()]
+            key = repr((texts, rule["engine"]))
+            if not rule["voice"] or not texts or key == self._warm:
+                return
+
+            async def work() -> None:
+                from .voice import spoken
+
+                if await self.voice.async_prepare([spoken(t) for t in texts], rule["engine"]):
+                    self._warm = key
+
+            self.hass.async_create_background_task(work(), f"{DOMAIN} voice")
+
+        self._warm_later = async_call_later(self.hass, seconds, warm)
+
+    # ---- Umfang einer Probe: Licht, Rolllaeden, danach alles zurueck ------------------
+    @callback
+    def holds(self, entity: str) -> bool:
+        """Bewegt eine Probe dieses Geraet? Dann mischen sich die Regeln nicht ein und werten es nicht als Handbedienung."""
+        return entity in self._held or (entity.startswith("light.") and "light" in self._held)
+
+    @callback
+    def _rehearse(self, text: str) -> None:
+        """Was ein echter Alarm tun wuerde, soweit es fuer Proben gewaehlt ist."""
+        rule = self.rule()
+        scope = rule["scope"]
+        if "voice" in scope:
+            self._run(self._say(text))
+        if self._held:
+            return                             # eine fruehere Probe stellt noch zurueck
+        lamps = self._targets("light") if "lights" in scope and rule["lights"] else []
+        covers = [c for c in rule["covers"] if (s := self.hass.states.get(c)) and s.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)] if "covers" in scope else []
+        self._before = [s for e in (*lamps, *covers) if (s := self.hass.states.get(e)) and s.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)]
+        if lamps:
+            self._held |= {"light", *lamps}
+            self._run(self._lights())
+        if covers:
+            self._held |= set(covers)
+            self._run(self._covers())
+
+    @callback
+    def _forget(self) -> None:
+        """Echter Alarm: nichts mehr zurueckstellen, Licht und Fluchtweg bleiben."""
+        self._before, self._held = [], set()
+        if self._back_later:
+            self._back_later()
+            self._back_later = None
+
+    @callback
+    def _restore(self) -> None:
+        """Nach der Probe alles wie vorher. Ist inzwischen ein Fenster oder eine Tuer offen, bleibt der Rollladen oben."""
+        if not self._held:
+            return
+        rules, back = self.hass.data[DOMAIN]["shades"].rules(), []
+        for state in self._before:
+            window = rules.get(state.entity_id, {}).get("window")
+            if state.domain == "cover" and window and self.hass.states.is_state(window, STATE_ON):
+                self._held.discard(state.entity_id)
+                continue
+            back.append(state)
+        self._before = back
+
+        async def work() -> None:
+            # Lampen und Rolllaeden getrennt: Klemmt das eine, laeuft das andere trotzdem
+            for domain in ("light", "cover"):
+                if states := [s for s in back if s.domain == domain]:
+                    try:
+                        async with asyncio.timeout(30):
+                            await async_reproduce_state(self.hass, states)
+                    except Exception as err:  # noqa: BLE001
+                        _LOGGER.warning("Nach der Probe nicht alles zurückgestellt: %s", err or type(err).__name__)
+
+        self._run(work())
+        self._release(0)
+
+    @callback
+    def _release(self, tries: int) -> None:
+        """Regeln erst wieder freigeben, wenn die Rolllaeden wirklich zurueck sind."""
+        @callback
+        def check(_now: datetime) -> None:
+            self._back_later = None
+            self._held -= {e for e in self._held if not e.startswith("cover.")}
+            for state in self._before:
+                now = self.hass.states.get(state.entity_id)
+                want, have = state.attributes.get("current_position"), now.attributes.get("current_position") if now else None
+                if now is None or (now.state not in ("opening", "closing") and (want is None or have is None or abs(want - have) <= 3)):
+                    self._held.discard(state.entity_id)
+            if self._held and tries < MAX_BACK:
+                self._release(tries + 1)
+            else:
+                self._before, self._held = [], set()
+
+        self._back_later = async_call_later(self.hass, BACK, check)
 
     # ---- Probealarm auf allen Geraeten -----------------------------------------------
     @callback
@@ -412,6 +588,7 @@ class SmokeManager:
             self._probe_later = None
         if self._probe:
             self._probe = None
+            self._restore()
             self._changed()
 
     @callback
@@ -425,6 +602,7 @@ class SmokeManager:
             if (e := registry.async_get(state.entity_id)) and e.device_id == entry.device_id:
                 self._show_probe(place := self._place(state.entity_id))
                 self._run(self._send("Probealarm", f"Prüftaste oder Testmodus am Melder: {place}", critical=True))
+                self._rehearse(f"Dies ist eine Probe, kein echter Alarm. Rauchmelder {place}.")
                 return
 
     # ---- Massnahmen -------------------------------------------------------------
@@ -516,13 +694,21 @@ class SmokeManager:
         if self._hot:
             raise HomeAssistantError("Während eines Alarms ist keine Probe möglich")
         if what == "push":
-            if not self.rule()["phones"]:
-                raise HomeAssistantError("Es ist noch kein Gerät für Meldungen gewählt")
+            phones = self.rule()["phones"]
             done = await self._send("Probealarm", "Das ist nur ein Test der Rauchmelder-Meldung.", critical=True)
-            if not done:
+            if phones and not done:
                 raise HomeAssistantError("Die Meldung wurde von keinem Gerät angenommen")
             self._show_probe("Testmeldung")
+            self._rehearse("Dies ist eine Probe, kein echter Alarm. Bei Rauch hörst du hier, in welchem Raum es brennt.")
             return len(done)
+        if what == "voice":
+            rule = self.rule()
+            if not rule["speakers"]:
+                raise HomeAssistantError("Es ist noch kein Lautsprecher gewählt")
+            done = await self.voice.async_say("Dies ist ein Test der Durchsage, kein echter Alarm.", rule)
+            if not done:
+                raise HomeAssistantError("Kein Lautsprecher hat die Durchsage angenommen")
+            return done
         sirens = [s for d in self._detectors() if (s := self._related(d.entity_id).get("siren"))]
         if not sirens:
             raise HomeAssistantError("Keine Sirene gefunden")

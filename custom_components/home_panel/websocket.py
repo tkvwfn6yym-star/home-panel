@@ -224,6 +224,11 @@ _SMOKE = {                                              # Rauchmelder (smoke.py)
     vol.Optional("lights"): bool,
     vol.Optional("covers"): vol.All([vol.Match(r"^cover\.[a-z0-9_]+$")], vol.Length(max=40)),
     vol.Optional("service"): bool,
+    vol.Optional("voice"): bool,
+    vol.Optional("speakers"): vol.All([vol.Match(r"^media_player\.[a-z0-9_]+$")], vol.Length(max=40)),
+    vol.Optional("volume"): vol.All(int, vol.Range(min=10, max=100)),
+    vol.Optional("engine"): vol.Any("", vol.Match(r"^tts\.[a-z0-9_]+$")),
+    vol.Optional("scope"): vol.All([vol.In(["voice", "lights", "covers"])], vol.Length(max=3)),
 }
 
 _SURPLUS = {                                            # Hinweis bei PV-Ueberschuss (surplus.py)
@@ -734,7 +739,7 @@ async def ws_smoke_silence(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "home_panel/smoke/test", vol.Required("what"): vol.In(["push", "siren"])}
+    {vol.Required("type"): "home_panel/smoke/test", vol.Required("what"): vol.In(["push", "siren", "voice"])}
 )
 @websocket_api.require_admin
 @websocket_api.async_response

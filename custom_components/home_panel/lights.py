@@ -194,7 +194,7 @@ class LightManager:
                         self._arrive(area, rule)
                     elif entity in rule["motion"] and area in self._run:
                         self._run[area]["last"] = dt_util.utcnow().isoformat()   # Nachlauf beginnt jetzt
-                elif entity in rule["lights"] or entity in rule["night_lights"]:
+                elif (entity in rule["lights"] or entity in rule["night_lights"]) and not self.hass.data[DOMAIN]["smoke"].holds(entity):
                     self._touched(area, entity, old, new)
             except Exception:              # eine fehlerhafte Regel darf die anderen nicht anhalten
                 _LOGGER.exception("Lichtregel für %s nicht ausgewertet", area)
@@ -313,6 +313,9 @@ class LightManager:
                 continue
             if any(self._is_on(i) for i in rule["motion"]):
                 run["last"] = dt_util.utcnow().isoformat()
+                continue
+            if any(self.hass.data[DOMAIN]["smoke"].holds(i) for i in run["set"]):
+                self._wake(area, 30)           # Probealarm laeuft: erst danach ausschalten
                 continue
             rest = rule["after"] - (self._ago(run["last"]) if run["last"] else rule["after"])
             if rest > 0:

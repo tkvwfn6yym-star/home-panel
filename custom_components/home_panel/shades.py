@@ -340,6 +340,8 @@ class ShadeManager:
 
     @callback
     def _evaluate(self, cover: str, rule: dict[str, Any]) -> None:
+        if self.hass.data[DOMAIN]["smoke"].holds(cover):
+            return                             # ein Probealarm bewegt ihn gerade und stellt ihn zurueck
         now = dt_util.utcnow()
         state = self.hass.states.get(cover)
         current = state.attributes.get("current_position") if state else None

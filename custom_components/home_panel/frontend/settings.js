@@ -228,7 +228,7 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
     }).join("") + grp("", "", "Neue Räume und Geräte aus Home Assistant erscheinen automatisch. Bereiche ohne Etage werden nicht angezeigt.")],
 
     wandpanel: (a) => H.WP.page(a, { grp, text, toggle, pick, drop, select }),
-    rauch: (a) => H.SM.page(a, { grp, text, toggle }),
+    rauch: (a) => H.SM.page(a, { grp, text, toggle, pick, select }),
     speicher: (a) => ["Speicher", "Wie viel die Solarbank abgibt. Die Regel läuft in Home Assistant, auch wenn kein Panel geöffnet ist.", akku.section(a) || grp("", "", "Keine steuerbare Solarbank gefunden.")],
     ueberschuss: (a) => H.SU.page(a, { grp, text, toggle }),
     preis: (a) => { const s = H.energy(a), n = (l) => [...new Set(l)].map((i) => name(a, i)).join(", ") || "Nicht eingerichtet";
@@ -376,7 +376,7 @@ allgemein: (a) => ["Titel und Wetter", "Gilt für beide Dashboards.", grp("", `<
   }
   function change(a, act, d, value) {
     if (act === "eprice") { const v = Number(String(value).replace(",", ".")); if (value !== "" && !(v >= 0 && v <= 200)) a._queue(); else a._save({ energy_price: Math.round(v * 100) / 10000 }); return true; }
-    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value) || H.SU.change(a, act, d, value) || H.WP.change(a, act, d, value)) return true;
+    if (editor.change(a, act, d, value) || dev.change(a, act, d, value) || auto.change(a, act, d, value) || rules.change(a, act, d, value) || akku.change(a, act, d, value) || H.SU.change(a, act, d, value) || H.SM.change(a, act, d, value) || H.WP.change(a, act, d, value)) return true;
     if (act === "mode") {                // wo ein Geraet erscheint: an | raum | sperre | aus
       const w = (k) => a._cfg[k].filter((i) => i !== d.e), part = { hidden_entities: w("hidden_entities"), shown_entities: w("shown_entities"), locked_entities: w("locked_entities"), quiet_entities: w("quiet_entities") }, extra = a._m.extra.has(d.e) || a._cfg.shown_entities.includes(d.e);
       if (value === "aus") { if (!extra) part.hidden_entities.push(d.e); } else { if (extra) part.shown_entities.push(d.e); if (value === "raum") part.quiet_entities.push(d.e); if (value === "sperre") part.locked_entities.push(d.e); }

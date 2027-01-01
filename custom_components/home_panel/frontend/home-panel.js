@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.51.0";
-import * as R from "./raum.js?v=0.51.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.51.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.51.0";
-import { makeAutomations } from "./automationen.js?v=0.51.0";
-import { makeBattery } from "./akku.js?v=0.51.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.51.0";
-import { makeRules } from "./regeln.js?v=0.51.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.51.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.51.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.51.0";
-import { makeTablet } from "./tablet.js?v=0.51.0";
-import { makeBackup } from "./sicherung.js?v=0.51.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.51.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.51.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.51.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.51.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.51.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.51.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.52.0";
+import * as R from "./raum.js?v=0.52.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.52.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.52.0";
+import { makeAutomations } from "./automationen.js?v=0.52.0";
+import { makeBattery } from "./akku.js?v=0.52.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.52.0";
+import { makeRules } from "./regeln.js?v=0.52.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.52.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.52.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.52.0";
+import { makeTablet } from "./tablet.js?v=0.52.0";
+import { makeBackup } from "./sicherung.js?v=0.52.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.52.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.52.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.52.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.52.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.52.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.52.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -234,7 +234,7 @@ const SU = makeSolar({ esc, ico, num, found: (a) => EN.found(a) });      // Sola
 const WP = makeTablet({ esc, ico, ensureDevice });      // Wandpanel mit Bewegungsmelder
 const EN = makeEnergy({ SU, esc, ico, num, DEAD, makeUsage, switchOf: (a, rate) => (rate ? DV.switchOf(a, rate) : null), switchFor: (a, rate) => DV.switchFor(a, rate),
   roomOf: (a, d) => { const id = a._areaOf(DV.switchFor(a, d.rate) || "") || a._areaOf(d.rate || "") || a._areaOf(d.id); return a._m.visible.find((r) => r.area_id === id); } });
-const SM = makeSmoke({ esc, ico, DEAD });
+const SM = makeSmoke({ esc, ico, DEAD, media: () => MP });
 const SETTINGS = makeSettings({ sceneGroups, SM, SU, WP, media: () => MP, esc, ico, num, label, kindOf, KINDS, DEAD, CLEAN_DE, SAVER_COLORS, SAVER_PARTS, VERSION, GUEST_KINDS, DEFAULTS, isoDay, dayText, openKind, OPEN_KINDS, R, makeEditor, makeBattery, makeDevices, makeBackup, makeAutomations, makeRules, energy: (a) => EN.found(a), haPrice: (a) => EN.haPrice(a), solarIn: (a, r) => EN.areas(a).includes(r.area_id), ACCENTS, TONES, palette });
 const WX = makeWeather({ esc, ico, num, WEATHER, HM });
 const CAMERA = makeCamera({ esc, ico, label });

@@ -246,7 +246,8 @@ async def test_probe(hass, haus, hass_ws_client, monkeypatch):
         await ws.send_json_auto_id(msg)
         return await ws.receive_json()
 
-    assert not (await ask(type="home_panel/smoke/test", what="push"))["success"]          # noch kein Handy gewaehlt
+    assert (await ask(type="home_panel/smoke/test", what="push"))["result"] == {"done": 0}          # noch kein Handy gewaehlt: nur das Bild
+    assert not (await ask(type="home_panel/smoke/test", what="voice"))["success"]                   # kein Lautsprecher gewaehlt
     assert (await ask(type="home_panel/config/save", config={"smoke": {"phones": ALL["phones"]}}))["success"]
     assert not (await ask(type="home_panel/config/save", config={"smoke": {"phones": ["turn_off"]}}))["success"]
     assert (await ask(type="home_panel/smoke/test", what="push"))["result"] == {"done": 1}
@@ -364,3 +365,166 @@ async def test_probe_everywhere(hass, haus, freezer):
     haus.rauch("kind")
     await haus.wait()
     assert haus.state()["probe"] is None and haus.state()["alarms"]
+
+
+SPK = ["media_player.bad", "media_player.flur"]
+
+
+@pytest.fixture
+def ton(hass, haus, monkeypatch):
+    """Zwei Lautsprecher: einer ueber Music Assistant, einer ohne eigene Durchsage."""
+    from homeassistant.components.media_player import MediaPlayerEntityFeature as Can
+    area = ar.async_get(hass).async_get_or_create("bad").id
+    for key, platform, where in (("bad", "music_assistant", area), ("bad_original", "sonos", area), ("flur", "fully_kiosk", None)):
+        e = er.async_get(hass).async_get_or_create("media_player", platform, key, suggested_object_id=key)
+        er.async_get(hass).async_update_entity(e.entity_id, area_id=where)
+        hass.states.async_set(f"media_player.{key}", "idle", {"volume_level": 0.2, "supported_features": int(Can.PLAY_MEDIA | Can.VOLUME_SET)})
+    made = []
+
+    async def make(self, text, wanted):
+        made.append(text)
+        return None if "kaputt" in wanted else f"media-source://tts/{text}"
+
+    monkeypatch.setattr("custom_components.home_panel.voice.Announcer._make", make)
+
+    async def record(call):
+        haus.log.append((f"media_player.{call.service}", dict(call.data)))
+
+    for srv in ("play_media", "volume_set"):
+        hass.services.async_register("media_player", srv, record)
+    return made
+
+
+VOICE = {"voice": True, "speakers": SPK, "volume": 60}
+
+
+async def test_voice_alarm(hass, haus, ton, freezer):
+    """Ansage mit Raum, Wiederholung bis "Gesehen", danach Entwarnung."""
+    haus.rule(**VOICE)
+    haus.rauch("buero")
+    await haus.wait()
+    played = haus.calls("media_player.play_media")
+    assert [p["entity_id"] for p in played] == SPK and all(p["announce"] for p in played)
+    assert "Rauch erkannt. buero, Erdgeschoss." in played[0]["media_content_id"]
+    assert played[0]["extra"] == {"announce_volume": 60, "use_pre_announce": True} and "extra" not in played[1]
+    assert haus.calls("media_player.volume_set")[0] == {"entity_id": "media_player.flur", "volume_level": 0.6}
+    for _ in range(5):                                       # auch ueber die Wiederholung der Handymeldung (120 s) hinweg
+        await _soon(hass, freezer, 31)
+    assert len(haus.calls("media_player.play_media")) == 12
+    hass.data[DOMAIN]["smoke"].async_ack()
+    await haus.wait(120)
+    assert len(haus.calls("media_player.play_media")) == 12
+    haus.rauch("buero", "off")
+    await haus.wait()
+    assert "Entwarnung" in haus.calls("media_player.play_media")[-1]["media_content_id"]
+
+
+async def test_voice_fallbacks(hass, haus, ton):
+    """Music Assistant weg: Original im selben Raum. Keine Sprachausgabe: Alarmton. Aus: nichts."""
+    haus.rule(**VOICE, engine="tts.kaputt")
+    hass.states.async_set("media_player.bad", "unavailable")
+    haus.rauch("buero")
+    await haus.wait()
+    played = haus.calls("media_player.play_media")
+    assert [p["entity_id"] for p in played] == ["media_player.bad_original", "media_player.flur"] and played[0]["extra"] == {"volume": 60}
+    assert all("/home_panel_static/alarm.wav" in p["media_content_id"] for p in played)
+    haus.rauch("buero", "off")
+    await haus.wait()
+    haus.log.clear()
+    haus.rule(speakers=SPK)
+    haus.rauch("buero")
+    await haus.wait(60)
+    assert not haus.calls("media_player.play_media")
+
+
+async def test_voice_for_sirens(hass, haus, ton, freezer):
+    haus.rule(**VOICE)
+    _siren(hass, "kind")
+    await _soon(hass, freezer, 4)
+    assert "heulen. kind, Erdgeschoss." in haus.calls("media_player.play_media")[0]["media_content_id"]
+
+
+@pytest.fixture
+def geraete(hass, haus):
+    """Zwei Lampen und ein Rollladen, die wirklich reagieren."""
+    area = ar.async_get(hass).async_get_or_create("bad").id
+    for key, state in (("an", "on"), ("aus", "off")):
+        e = er.async_get(hass).async_get_or_create("light", "demo", key, suggested_object_id=key)
+        er.async_get(hass).async_update_entity(e.entity_id, area_id=area)
+        hass.states.async_set(f"light.{key}", state, {"supported_color_modes": ["brightness"], **({"brightness": 50, "color_mode": "brightness"} if state == "on" else {})})
+    hass.states.async_set("cover.bad", "open", {"current_position": 30, "supported_features": 15})
+    ids = lambda c: [c.data["entity_id"]] if isinstance(c.data["entity_id"], str) else c.data["entity_id"]  # noqa: E731
+
+    async def licht(call):
+        for i in ids(call):
+            on = call.service == "turn_on"
+            bri = call.data.get("brightness") or round(call.data.get("brightness_pct", 100) * 2.55)
+            hass.states.async_set(i, "on" if on else "off", {"supported_color_modes": ["brightness"], **({"brightness": bri, "color_mode": "brightness"} if on else {})})
+
+    async def fahren(call):
+        pos = call.data.get("position", 100)
+        haus.log.append(("fahrt", pos))
+        for i in ids(call):
+            hass.states.async_set(i, "open" if pos else "closed", {"current_position": pos, "supported_features": 15})
+
+    for dom, srv, run in (("light", "turn_on", licht), ("light", "turn_off", licht), ("cover", "open_cover", fahren), ("cover", "set_cover_position", fahren)):
+        hass.services.async_register(dom, srv, run)
+    return lambda: (hass.states.get("light.an").attributes.get("brightness"), hass.states.get("light.aus").state, hass.states.get("cover.bad").attributes["current_position"])
+
+
+REAL = {"lights": True, "covers": ["cover.bad"], "phones": []}
+
+
+async def test_probe_scope(hass, haus, ton, geraete, freezer):
+    """Licht und Rolllaeden nur, wenn gewaehlt, danach alles wie vorher. Die Regel wertet es nicht als Handbedienung."""
+    data = hass.data[DOMAIN]
+    data["shades"]._run["cover.bad"] = run = {"reason": "tag", "goal": 30, "target": 30, "held": None, "night": None, "storm": False, "sun": False, "lights": False, "src": {}, "cmd": None, "from": None, "tries": 0}
+    mgr = data["smoke"]
+    haus.rule(**REAL, **VOICE, scope=["voice"])
+    await mgr.async_test("push")
+    await haus.wait()
+    assert geraete() == (50, "off", 30) and "Probe, kein echter Alarm" in haus.calls("media_player.play_media")[0]["media_content_id"]
+    await _soon(hass, freezer, 61)
+    data["config"]["shades"] = {"cover.bad": {"on": True}}
+    haus.rule(**REAL, scope=["lights", "covers"])
+    await mgr.async_test("push")
+    await haus.wait()
+    assert geraete() == (255, "on", 100) and mgr.holds("cover.bad") and mgr.holds("light.irgendeine")
+    data["shades"]._evaluate("cover.bad", {})                  # haelt still, sonst gaebe es hier einen Fehler
+    await _soon(hass, freezer, 61)
+    assert geraete() == (50, "off", 30) and mgr.holds("cover.bad") and run["held"] is None
+    await _soon(hass, freezer, 11)
+    assert not mgr.holds("cover.bad") and not mgr.holds("light.an")
+
+
+async def test_probe_keeps_escape_route(hass, haus, geraete, freezer):
+    """Wurde waehrend der Probe die Balkontuer geoeffnet, faehrt der Rollladen nicht herunter."""
+    hass.data[DOMAIN]["config"]["shades"] = {"cover.bad": {"on": True, "window": "binary_sensor.tuer"}}
+    hass.states.async_set("binary_sensor.tuer", "off")
+    haus.rule(**REAL, scope=["lights", "covers"])
+    await hass.data[DOMAIN]["smoke"].async_test("push")
+    await haus.wait()
+    hass.states.async_set("binary_sensor.tuer", "on")
+    await _soon(hass, freezer, 61)
+    assert geraete() == (50, "off", 100) and not hass.data[DOMAIN]["smoke"].holds("cover.bad")
+
+
+async def test_alarm_during_probe(hass, haus, geraete, freezer):
+    """Brennt es waehrend der Probe wirklich, bleibt alles an und offen."""
+    haus.rule(**REAL, scope=["lights", "covers"])
+    await hass.data[DOMAIN]["smoke"].async_test("push")
+    haus.rauch("kind")
+    await haus.wait(90)
+    assert geraete() == (255, "on", 100) and haus.state()["alarms"] and not hass.data[DOMAIN]["smoke"].holds("cover.bad")
+
+
+async def test_voice_settings(hass, haus, hass_ws_client):
+    ws = await hass_ws_client(hass)
+
+    async def save(**values):
+        await ws.send_json_auto_id({"type": "home_panel/config/save", "config": {"smoke": values}})
+        return (await ws.receive_json())["success"]
+
+    assert await save(voice=True, speakers=SPK, volume=50, engine="tts.piper", scope=["voice", "covers"])
+    for bad in ({"volume": 5}, {"speakers": ["light.x"]}, {"scope": ["sirens"]}, {"engine": "x"}):
+        assert not await save(**bad)

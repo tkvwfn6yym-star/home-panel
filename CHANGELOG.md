@@ -1,5 +1,12 @@
 # Verlaufsprotokoll
 
+## 0.52.0 (01.01.2027)
+
+- Neu: Gesprochene Durchsage bei Rauchalarm auf den gewählten Lautsprechern, mit Raum und Etage, alle 30 Sekunden bis „Gesehen“, danach Entwarnung. Einstellbar: Lautsprecher, Lautstärke, Stimme, dazu eine Testdurchsage. Anfangs aus.
+- Neu: Die Texte werden im Voraus erzeugt und gespeichert, damit die Durchsage auch ohne Internet klappt. Fällt eine Sprachausgabe aus, spricht die nächste, sonst läuft ein Alarmton.
+- Neu: Wählbar, was ein Probealarm mitprüft: Durchsage, Lampen, Rollläden. Danach steht alles wieder wie vorher, die Regeln für Licht und Rollläden werten die Probe nicht als Handbedienung. Bei einem offenen Fenster oder einer offenen Balkontür bleibt der Rollladen oben.
+- Geändert: Der Rauchmelder im Alarmbild steht mittig, ohne Ausrufezeichen.
+
 ## 0.51.0 (01.01.2027)
 
 - Behoben: Heulten die Rauchmelder, ohne dass ein Melder „Rauch“ an Home Assistant sendete, blieb das Panel still. Jetzt erscheint auf allen Geräten ein Alarmbild „Rauchmelder heulen!“, und die gewählten Handys bekommen eine kritische Meldung, bis jemand reagiert. Die Sirenen lassen sich dort ausschalten.

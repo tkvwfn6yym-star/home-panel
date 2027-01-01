@@ -266,7 +266,11 @@ export function makeMedia(H) {
   }
   const value = (a) => { const n = all(a).filter((i) => mode(a, i) === "an").length; return n === 1 ? "1 Lautsprecher" : n ? `${n} Lautsprecher` : "Keine"; };
   const playsAt = (a, id) => !!id && playing(S(a)[id]);
-  return { has, shown, main, card, inRoom, group, brief, view, open, close, down, keydown, click, change, submit, page, value, visible, mode, playsAt, all };
+  /* Auswahl fuer Durchsagen bei Rauchalarm: [Entitaet, Name mit Raum, echter Lautsprecher].
+     Doppelte Eintraege und nicht erreichbare Geraete fehlen, auf "Nie" gestellte ebenso. */
+  const speakers = (a) => { const gone = dropped(a._hass); return Object.keys(S(a)).filter((i) => i.startsWith("media_player.") && E(a)[i] && !E(a)[i].hidden && !gone.has(i) && !DEAD.includes(S(a)[i].state) && S(a)[i].attributes.supported_features & 512 && a._cfg.players[i] !== "aus")
+    .map((i) => { const n = S(a)[i].attributes.friendly_name || i, r = a._hass.areas?.[a._areaOf(i)]?.name; return [i, n, r && r !== n ? r : "", auto(a, i) === "an" || E(a)[i].platform === "fully_kiosk"]; }).sort((x, y) => y[3] - x[3] || x[1].localeCompare(y[1], "de")); };
+  return { speakers, has, shown, main, card, inRoom, group, brief, view, open, close, down, keydown, click, change, submit, page, value, visible, mode, playsAt, all };
 }
 
 export const MEDIA_CSS = `

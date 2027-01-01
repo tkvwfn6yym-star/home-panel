@@ -5,7 +5,7 @@ DOMAIN = "home_panel"
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.51.0"
+VERSION = "0.52.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-app"        # Name des Elements in home-panel.js
@@ -244,6 +244,11 @@ SMOKE_DEFAULTS = {
     "lights": False,                  # alle Lampen mit Raum hell einschalten
     "covers": [],                     # diese Rolllaeden oeffnen
     "service": True,                  # schwache Batterie und nicht erreichbare Melder melden
+    "voice": False,                   # gesprochene Durchsage (voice.py)
+    "speakers": [],                   # auf diesen Lautsprechern (media_player.*)
+    "volume": 70,                     # Lautstaerke der Durchsage in %
+    "engine": "",                     # Sprachausgabe (tts.*), leer = automatisch
+    "scope": ["voice"],               # was ein Probealarm mitprueft: voice, lights, covers
 }
 
 # Vorgaben fuer den Akku nach Prognose (battery.py). Gespeichert werden nur Abweichungen.
