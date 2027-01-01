@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.53.0";
-import * as R from "./raum.js?v=0.53.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.53.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.53.0";
-import { makeAutomations } from "./automationen.js?v=0.53.0";
-import { makeBattery } from "./akku.js?v=0.53.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.53.0";
-import { makeRules } from "./regeln.js?v=0.53.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.53.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.53.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.53.0";
-import { makeTablet } from "./tablet.js?v=0.53.0";
-import { makeBackup } from "./sicherung.js?v=0.53.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.53.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.53.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.53.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.53.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.53.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.53.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.53.1";
+import * as R from "./raum.js?v=0.53.1";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.53.1";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.53.1";
+import { makeAutomations } from "./automationen.js?v=0.53.1";
+import { makeBattery } from "./akku.js?v=0.53.1";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.53.1";
+import { makeRules } from "./regeln.js?v=0.53.1";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.53.1";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.53.1";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.53.1";
+import { makeTablet } from "./tablet.js?v=0.53.1";
+import { makeBackup } from "./sicherung.js?v=0.53.1";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.53.1";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.53.1";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.53.1";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.53.1";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.53.1";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.53.1";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -883,8 +883,8 @@ class HomePanelApp extends HTMLElement {
   }
 
   /* Fuer welche Lampen gilt "Alle ausschalten"? Es zaehlt der Standpunkt: geoeffneter Raum, Etage oder ganzes Haus.
-     Kennung: "haus", "f:<Etage>" oder "r:<Raum>". In der Liste der Beleuchtung laesst sich umschalten (_lsc),
-     das gilt, bis man woanders hingeht. */
+     Kennung: "haus", "f:<Etage>" oder "r:<Raum>". Es gibt dafuer keine eigene Auswahl in der Liste (Vorgabe Nutzer).
+     Nur der Status am iPhone hat keine Etagen darueber, dort laesst sich der Bereich in der Liste umschalten (_lsc). */
   _standpoint() {
     if (this._phone && this._tab === "status") return "haus";
     return this._focus ? `r:${this._focus}` : this._m.floors.some((f) => f.floor_id === this._floor) ? `f:${this._floor}` : "haus";
@@ -896,14 +896,15 @@ class HomePanelApp extends HTMLElement {
   }
   _lampsOf(key) { return this._lightScope(key).ids.filter((i) => !this._dead(i) && !this._cfg.locked_entities.includes(i)); }      // schaltbar
   _lightButtons(key) {               // Tasten ueber der Lampenliste
-    const l = this._lampsOf(key), lit = l.some((i) => this._isOn(i)); if (!l.length) return "";
-    return `<div class="pair lsb" data-key="lsb"><button class="wide" data-act="lscall" data-id="${esc(key)}">${ico("mdi:power")}${lit ? "Alle ausschalten" : "Alle einschalten"}</button><button class="wide" data-act="lscset" data-id="${esc(key)}">${ico("mdi:tune-variant")}Helligkeit, Farbe</button></div>`;
+    const l = this._lampsOf(key), n = l.filter((i) => this._isOn(i)).length; if (!l.length) return "";
+    const one = (v, t, off) => `<button class="wide" data-act="lscall" data-id="${esc(key)}" data-v="${v}" aria-label="Lampen ${t.toLowerCase()}schalten"${off ? " disabled" : ""}>${t}</button>`;
+    return `<div class="pair lsb" data-key="lsb">${one("aus", "Aus", !n)}${one("an", "An", n === l.length)}<button class="wide" data-act="lscset" data-id="${esc(key)}" aria-label="Mehr: Helligkeit und Farbe">Mehr…</button></div>`;
   }
   _lightView() {
-    const here = this._standpoint(), key = this._lsc?.at === here ? this._lsc.key : here, sc = this._lightScope(key), room = here.startsWith("r:") && this._m.rooms.find((r) => `r:${r.area_id}` === here);
-    const opts = [["haus", "Haus"], ...this._m.floors.filter((f) => this._lightScope(`f:${f.floor_id}`).ids.length).map((f) => [`f:${f.floor_id}`, f.name]), ...(room ? [[here, room.name]] : [])];
+    const pick = this._phone && this._tab === "status", sc = this._lightScope(pick && this._lsc || this._standpoint());
+    const opts = !pick ? [] : [["haus", "Haus"], ...this._m.floors.filter((f) => this._lightScope(`f:${f.floor_id}`).ids.length).map((f) => [`f:${f.floor_id}`, f.name])];
     const ids = [...sc.ids].sort((a, b) => this._isOn(b) - this._isOn(a));
-    return this._side("Beleuchtung", "", (opts.length > 2 ? `<div class="seg lsc" data-key="lsc" role="group" aria-label="Bereich">${opts.map(([v, t]) => `<button class="opt${v === sc.key ? " on" : ""}" aria-pressed="${v === sc.key}" data-act="lscope" data-id="${esc(v)}">${esc(t)}</button>`).join("")}</div>` : "")
+    return this._side("Beleuchtung", pick ? "" : sc.name, (opts.length > 2 ? `<div class="seg lsc" data-key="lsc" role="group" aria-label="Bereich">${opts.map(([v, t]) => `<button class="opt${v === sc.key ? " on" : ""}" aria-pressed="${v === sc.key}" data-act="lscope" data-id="${esc(v)}">${esc(t)}</button>`).join("")}</div>` : "")
       + this._lightButtons(sc.key) + (ids.length ? this._list(ids, !sc.key.startsWith("r:")) : `<p class="hint">Hier gibt es keine Lampen.</p>`), "group-light");
   }
   _groups() {                        // Statuskarten der Uebersicht
@@ -1228,12 +1229,12 @@ class HomePanelApp extends HTMLElement {
         const ids = lights(this._m.rooms.find((r) => r.area_id === id).loud("light")), any = ids.some((i) => this._isOn(i));
         return ids.length && this._call("light", any ? "turn_off" : "turn_on", any ? ids.filter((i) => this._isOn(i)) : ids);
       }
-      case "lscope": this._lsc = { at: this._standpoint(), key: id }; return this._queue();
+      case "lscope": this._lsc = id; return this._queue();
       case "lscset": return DV.openAll(this, id);
       case "lscall": {               // alle Lampen des gewaehlten Bereichs
-        const ids = this._lampsOf(id), lit = ids.filter((i) => this._isOn(i)); if (!ids.length) return;
-        if (lit.length) return this._call("light", "turn_off", lit);
-        return id === "haus" ? this._ask(`Alle ${ids.length} Lampen im Haus einschalten?`, "Einschalten", () => this._call("light", "turn_on", ids)) : this._call("light", "turn_on", ids);
+        const aus = b.dataset.v === "aus", ids = this._lampsOf(id).filter((i) => this._isOn(i) === aus); if (!ids.length) return;
+        if (aus) return this._call("light", "turn_off", ids);
+        return id === "haus" ? this._ask(ids.length === 1 ? "Eine Lampe im Haus einschalten?" : `${ids.length} Lampen im Haus einschalten?`, "Einschalten", () => this._call("light", "turn_on", ids)) : this._call("light", "turn_on", ids);
       }
       case "allcover": {
         const ids = lights([...new Set(this._m.visible.flatMap((r) => r.loud("cover")))]);
@@ -1365,7 +1366,7 @@ input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width
 input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--acc) var(--v),var(--bg2) var(--v))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}input[type=range]::-moz-range-thumb{border:0;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
 .scg{font-size:14px;font-weight:600;color:var(--mut);margin:10px 0 2px}.scenes{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}.scenes .chip{background:var(--bg2);box-shadow:none;padding:0 16px;max-width:100%}.side .row .tx b{white-space:normal;overflow-wrap:break-word;hyphens:auto}
-.wide{min-height:48px;border-radius:24px;padding:0 18px;background:var(--bg2);font-weight:650;text-align:center;width:100%;margin-bottom:6px}.pair{display:flex;gap:10px}.lsb{margin:2px 0 8px}.lsb .wide{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;margin:0;--mdc-icon-size:20px;--ha-icon-size:20px;font-size:15px;line-height:1.15}.lsb ha-icon{width:20px;height:20px;flex:none}.lsc{margin:4px 0 12px;gap:6px}.yes{background:#b3402a;color:#fff}.hint{color:var(--mut);font-size:15px;margin:14px 0}
+.wide{min-height:48px;border-radius:24px;padding:0 18px;background:var(--bg2);font-weight:650;text-align:center;width:100%;margin-bottom:6px}.pair{display:flex;gap:10px}.lsb{margin:2px 0 8px}.lsb .wide{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;margin:0;--mdc-icon-size:20px;--ha-icon-size:20px;font-size:15px;line-height:1.15}.lsb .wide:disabled{opacity:.45}.lsc{margin:4px 0 12px;gap:6px}.yes{background:#b3402a;color:#fff}.hint{color:var(--mut);font-size:15px;margin:14px 0}
 .form label,.ents label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}.form label>span,.ents label>span{flex:1;overflow-wrap:anywhere}.ents select{width:138px}.form input,select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:172px}select{appearance:none;-webkit-appearance:none;padding-inline-end:34px!important;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:7px 7px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}select option{background:var(--card);color:var(--ink)}.ents{grid-column:1/-1;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
 /* Rueckfrage und Hinweis */
 .ask{display:none;position:absolute;inset:0;background:#0007;z-index:5;place-items:center;padding:20px}.ask.on{display:grid}.ask>div{background:var(--card);border-radius:28px;padding:24px;width:min(420px,100%)}.ask p{font-size:19px;font-weight:650;margin-bottom:18px}

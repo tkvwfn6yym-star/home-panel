@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.53.1 (01.01.2027)
+
+- Geändert: Die Lampenliste hat keine eigene Auswahl des Bereichs mehr. Es gilt, was oben gewählt ist: Haus, Etage oder Raum. Der Bereich steht rechts neben „Beleuchtung“, beim Wechsel der Etage bleibt die Liste offen. Nur im Status am iPhone bleibt die Auswahl, weil es dort keine Etagen darüber gibt.
+- Geändert: Kurze Tasten „Aus“, „An“ und „Mehr…“ (Helligkeit und Farbe). „An“ schaltet auch dann ein, wenn schon einzelne Lampen brennen.
+
 ## 0.53.0 (01.01.2027)
 
 - Neu: „Alle ausschalten“ richtet sich danach, wo man gerade ist: geöffneter Raum, Etage oder ganzes Haus. Die Statuskarte „Beleuchtung“, die Lampenliste, die rechte Spalte einer Etage und der geöffnete Raum gehen alle danach. In der Lampenliste lässt sich der Bereich mit einem Tipp umschalten.
