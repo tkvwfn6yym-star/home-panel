@@ -22,6 +22,7 @@ from homeassistant.helpers.dispatcher import (
 from .backup import async_store, merge, share_home, snapshot, upgrade, upgrade_devices
 from .const import AWAY_DEFAULTS, BATTERY_DEFAULTS, DEFAULT_CONFIG, DEVICE_KEYS, DOMAIN, LEVEL, LIGHT_DEFAULTS, LIGHT_TIMES, OWN_PART, PARTS, PHONE_KEYS, PLAN_DEFAULTS, SHADE_DEFAULTS, SIDE_KINDS, SIGNAL_CONFIG, SMOKE_DEFAULTS, SURPLUS_DEFAULTS, TABLET_DEFAULTS
 from .media import async_queue, async_queue_do
+from .texte import tr
 
 _IDS = vol.All([str], vol.Length(max=2000))
 
@@ -262,7 +263,7 @@ _TABLET = {                                             # Wandpanel (tablet.py, 
 def _battery(rule: dict[str, Any]) -> dict[str, Any]:
     full = {**BATTERY_DEFAULTS, **rule}
     if full["low"] >= full["high"]:
-        raise vol.Invalid("Die untere Grenze muss unter der oberen liegen")
+        raise vol.Invalid(tr("Die untere Grenze muss unter der oberen liegen"))
     return rule
 
 
@@ -390,7 +391,7 @@ _FIELDS = vol.Schema(
 def _phone(values: dict[str, Any]) -> dict[str, Any]:
     """Werte des iPhone-Dashboards: dieselben Regeln, aber nur die Felder aus PHONE_KEYS."""
     if wrong := set(values) - PHONE_KEYS:
-        raise vol.Invalid(f"Gilt nicht eigens fuer das iPhone: {', '.join(sorted(wrong))}")
+        raise vol.Invalid(tr("Gilt nicht eigens für das iPhone: {0}", ', '.join(sorted(wrong))))
     return values
 
 
@@ -402,7 +403,7 @@ _DEVICE = vol.Match(r"^[a-z0-9-]{4,40}$")            # Kennung, die das Geraet s
 def _own(config: dict[str, Any]) -> dict[str, Any]:
     """Eigene Werte eines Geraets: nur Felder, die die Anzeige betreffen."""
     if wrong := set(config) - DEVICE_KEYS:
-        raise vol.Invalid(f"Gilt immer fuer alle Geraete: {', '.join(sorted(wrong))}")
+        raise vol.Invalid(tr("Gilt immer für alle Geräte: {0}", ', '.join(sorted(wrong))))
     return config
 
 
@@ -435,6 +436,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_clean)
     websocket_api.async_register_command(hass, ws_shade)
     websocket_api.async_register_command(hass, ws_timer)
+    websocket_api.async_register_command(hass, ws_timer_group)
     websocket_api.async_register_command(hass, ws_battery)
     websocket_api.async_register_command(hass, ws_smoke_ack)
     websocket_api.async_register_command(hass, ws_smoke_test)
@@ -507,6 +509,7 @@ def ws_subscribe(
         config["tablet"] = {**TABLET_DEFAULTS, **config["tablet"]}
         config["tablet_state"] = hass.data[DOMAIN]["tablet"].describe()   # nur Anzeige
         config["timers"] = hass.data[DOMAIN]["timers"].describe()         # nur Anzeige
+        config["timer_groups"] = hass.data[DOMAIN]["timers"].describe_groups()
         config["start_panel"] = hass.data[DOMAIN]["start"].describe()     # Startseite von HA
         config["parts"] = PARTS                              # Teile einer Sicherung
         config["devices"] = hass.data[DOMAIN]["devices"]     # eigene Werte einzelner Geraete
@@ -542,7 +545,7 @@ async def ws_save(
     data = hass.data[DOMAIN]
     if key := msg.get("device"):
         if (device := data["devices"].get(key)) is None:
-            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Gerät nicht gefunden")
+            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, tr("Gerät nicht gefunden"))
             return
         try:
             own = _own(msg["config"])
@@ -583,7 +586,7 @@ async def ws_device(
     devices = {k: v for k, v in data["devices"].items() if k != msg["device"]}
     if msg["data"] is not None:
         if len(devices) >= 50:
-            connection.send_error(msg["id"], "too_many", "Mehr als 50 Geräte sind nicht möglich")
+            connection.send_error(msg["id"], "too_many", tr("Mehr als 50 Geräte sind nicht möglich"))
             return
         devices[msg["device"]] = msg["data"]
     data["devices"] = devices
@@ -617,7 +620,7 @@ async def ws_replace(
     source = msg
     if msg.get("previous"):
         if (source := data["previous"]) is None:
-            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Kein früherer Stand")
+            connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, tr("Kein früherer Stand"))
             return
     parts = msg.get("parts")
     before = snapshot(hass)
@@ -658,7 +661,7 @@ async def ws_clean(
 ) -> None:
     """Raeume reinigen. Erlaubt fuer alle, die den Roboter auch sonst steuern duerfen."""
     if not connection.user.permissions.check_entity(msg["vacuum"], POLICY_CONTROL):
-        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, tr("Keine Berechtigung"))
         return
     options = {k: msg[k] for k in ("mode", "fan", "water", "route", "passes") if k in msg}
     try:
@@ -682,11 +685,11 @@ def ws_shade(
 ) -> None:
     """Handbedienung beenden: Die Regel des Rollladens gilt sofort wieder."""
     if not connection.user.permissions.check_entity(msg["cover"], POLICY_CONTROL):
-        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, tr("Keine Berechtigung"))
     elif hass.data[DOMAIN]["shades"].async_resume(msg["cover"]):
         connection.send_result(msg["id"])
     else:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Die Regel ist nicht eingeschaltet")
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, tr("Die Regel ist nicht eingeschaltet"))
 
 
 @websocket_api.websocket_command(
@@ -704,10 +707,38 @@ def ws_timer(
 ) -> None:
     """Ausschalt-Timer stellen. Erlaubt fuer alle, die das Geraet auch sonst schalten duerfen."""
     if not connection.user.permissions.check_entity(msg["entity"], POLICY_CONTROL):
-        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Keine Berechtigung")
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, tr("Keine Berechtigung"))
         return
     try:
         hass.data[DOMAIN]["timers"].async_set(msg["entity"], msg["minutes"])
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "timer_failed", str(err))
+        return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "home_panel/timer/group",
+        vol.Required("key"): vol.All(str, vol.Match(r"^(haus|[fr]:.{1,100})$")),      # Haus, Etage oder Raum
+        vol.Required("entities"): vol.All(
+            [vol.Match(r"^light\.[a-z0-9_]+$")], vol.Length(min=1, max=300)
+        ),
+        vol.Required("minutes"): vol.All(int, vol.Range(min=0, max=1440)),   # 0 = abbrechen
+    }
+)
+@callback
+def ws_timer_group(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Ausschalt-Timer fuer alle Lampen eines Bereichs."""
+    if not all(connection.user.permissions.check_entity(e, POLICY_CONTROL) for e in msg["entities"]):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, tr("Keine Berechtigung"))
+        return
+    try:
+        hass.data[DOMAIN]["timers"].async_set_group(msg["key"], msg["entities"], msg["minutes"])
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "timer_failed", str(err))
         return

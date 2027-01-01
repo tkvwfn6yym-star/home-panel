@@ -1,5 +1,13 @@
 # Verlaufsprotokoll
 
+## 0.54.0 (01.01.2027)
+
+- Neu: Home-Panel gibt es auch auf Englisch. Die Oberfläche folgt der Sprache im Benutzerprofil von Home Assistant, auch beim 12- oder 24-Stunden-Format. Handy-Meldungen, Durchsagen und Fehlermeldungen folgen der Sprache der Installation. Andere Sprachen zeigen vorerst Englisch.
+- Neu: Englische Namen von Räumen, Lampen und Geräten werden für Einrichtung, Symbole und Türarten erkannt.
+- Neu: Ausschalt-Timer für alle Lampen eines Raums, einer Etage oder des Hauses. Er läuft in Home Assistant, übersteht einen Neustart und schaltet aus, was am Ende noch brennt. Sind vorher alle aus, entfällt er.
+- Geändert: „Aus“, „An“ und „Mehr…“ sind jetzt ein Schalter und ein Regler-Symbol ohne Schrift, oben neben der Überschrift.
+- Geändert: Home Assistant lädt zuerst `start.js`, damit die Texte vor der Oberfläche da sind.
+
 ## 0.53.2 (01.01.2027)
 
 - Neu: Link „Buy me a coffee“ unter System > Über Home-Panel und in der Anleitung. Freiwillig, alle Funktionen bleiben kostenlos.

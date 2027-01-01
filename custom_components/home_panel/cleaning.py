@@ -20,6 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, SIGNAL_CONFIG, STORAGE_VERSION
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,21 +137,21 @@ class CleaningManager:
         """Pruefen, einstellen, losfahren. Fehlertexte sind fuer den Nutzer gedacht."""
         info = self.describe().get(vacuum)
         if info is None:
-            raise HomeAssistantError("Dieser Roboter hat keine Raumzuordnung in Home Assistant")
+            raise HomeAssistantError(tr("Dieser Roboter hat keine Raumzuordnung in Home Assistant"))
         if not areas or (unknown := [a for a in areas if a not in info["areas"]]):
             raise HomeAssistantError(
-                f"Raum nicht zugeordnet: {', '.join(unknown)}" if areas else "Kein Raum gewählt"
+                tr("Raum nicht zugeordnet: {0}", ', '.join(unknown)) if areas else tr("Kein Raum gewählt")
             )
         config = self.hass.data[DOMAIN]["config"]
         if vacuum in config.get("locked_entities", []):
-            raise HomeAssistantError("Der Roboter ist im Panel gesperrt")
+            raise HomeAssistantError(tr("Der Roboter ist im Panel gesperrt"))
         if vacuum in self.jobs:
-            raise HomeAssistantError("Es läuft schon eine Reinigung")
+            raise HomeAssistantError(tr("Es läuft schon eine Reinigung"))
         if self._script_running(vacuum):
-            raise HomeAssistantError("Dein Reinigungs-Skript läuft gerade")
+            raise HomeAssistantError(tr("Dein Reinigungs-Skript läuft gerade"))
         state = self.hass.states.get(vacuum)
         if state is None or state.state not in READY:
-            raise HomeAssistantError("Der Roboter ist gerade nicht bereit")
+            raise HomeAssistantError(tr("Der Roboter ist gerade nicht bereit"))
 
         ent = info["entities"]
         wanted = self._wanted(ent, state.attributes.get("fan_speed_list") or [], options)
@@ -190,7 +191,7 @@ class CleaningManager:
                 st = self.hass.states.get(ent.get(key, ""))
                 allowed = st.attributes.get("options", []) if st else []
             if value not in allowed:
-                raise HomeAssistantError(f"Der Roboter kennt die Einstellung „{value}“ nicht")
+                raise HomeAssistantError(tr("Der Roboter kennt die Einstellung „{0}“ nicht", value))
             wanted[key] = value
         return wanted
 
@@ -232,7 +233,7 @@ class CleaningManager:
             options = entry.options["vacuum"]
             all_maps = {s["id"].split("_")[0] for s in options.get("last_seen_segments") or []}
             if len(all_maps) > 1:
-                raise HomeAssistantError("Mehrere Durchgänge gehen nur mit einer einzigen Karte")
+                raise HomeAssistantError(tr("Mehrere Durchgänge gehen nur mit einer einzigen Karte"))
             segments = [
                 int(s.split("_")[1]) for a in areas for s in options["area_mapping"][a]
             ]
@@ -247,7 +248,7 @@ class CleaningManager:
             )
             return
         if passes > 1:
-            raise HomeAssistantError("Dieser Roboter unterstützt nur einen Durchgang")
+            raise HomeAssistantError(tr("Dieser Roboter unterstützt nur einen Durchgang"))
         await self.hass.services.async_call(
             "vacuum", "clean_area", {"entity_id": vacuum, "cleaning_area_id": areas},
             blocking=True, context=context,

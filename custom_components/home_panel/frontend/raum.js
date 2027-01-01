@@ -6,6 +6,7 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
+import { tr } from "./texte.js?v=0.54.0";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
@@ -233,149 +234,149 @@ const gasGrill = [[.2, 1.1, 0, 1.4, 2, 1.55, "*"], [1.6, 1.15, .15, .04, .92, 1.
  * Farbe "*" = waehlbare Hauptfarbe, "!" = Lampenschirm: Hauptfarbe, bei Licht in Lichtfarbe.
  * Statt der Kaesten kann eine Funktion stehen, die sie passend zur Laenge baut. Gruppen bestimmen die Auswahl im Editor. */
 export const ITEMS = {
-  bed: ["Doppelbett", 6.7, 5, "soft", [[0, 0, 0, .5, 5, 2.6, "wood"], [.5, 0, 0, 6.2, 5, 1.1, "*"], [.7, .4, 1.1, 1.5, 1.9, .4, "white"], [.7, 2.7, 1.1, 1.5, 1.9, .4, "white"]]],
-  boxspring: ["Boxspringbett", 7, 6, "grey", [[0, 0, .1, .45, 2.96, 1.35, "*"], [0, 3.04, .1, .45, 2.96, 1.35, "*"], [0, 0, 1.49, .45, 2.96, 1.35, "*"], [0, 3.04, 1.49, .45, 2.96, 1.35, "*"], [6.6, .4, 0, .12, .12, .3, "dark"], [6.6, 5.4, 0, .12, .12, .3, "dark"],
+  bed: [tr("Doppelbett"), 6.7, 5, "soft", [[0, 0, 0, .5, 5, 2.6, "wood"], [.5, 0, 0, 6.2, 5, 1.1, "*"], [.7, .4, 1.1, 1.5, 1.9, .4, "white"], [.7, 2.7, 1.1, 1.5, 1.9, .4, "white"]]],
+  boxspring: [tr("Boxspringbett"), 7, 6, "grey", [[0, 0, .1, .45, 2.96, 1.35, "*"], [0, 3.04, .1, .45, 2.96, 1.35, "*"], [0, 0, 1.49, .45, 2.96, 1.35, "*"], [0, 3.04, 1.49, .45, 2.96, 1.35, "*"], [6.6, .4, 0, .12, .12, .3, "dark"], [6.6, 5.4, 0, .12, .12, .3, "dark"],
     [.45, .1, .3, 6.5, 5.8, .55, "*"], [.45, .1, .87, 6.5, 5.8, .32, "soft"], [.45, .1, 1.19, 6.5, 5.8, .2, "dark"], [.7, .5, 1.39, 1.4, 2, .32, "soft"], [.7, 3.5, 1.39, 1.4, 2, .32, "white"], [3.2, .1, 1.39, 2.9, 5.8, .18, "soft"]]],
-  relax: ["Schwingsessel mit Hocker", 4.3, 2.2, "dark", [[.3, 0, 0, 2.1, .16, .12, "dark"], [.3, 2.04, 0, 2.1, .16, .12, "dark"], [2.1, 0, .12, .14, .16, 1.2, "dark"], [2.1, 2.04, .12, .14, .16, 1.2, "dark"], [.5, 0, 1.32, 1.8, .16, .1, "dark"], [.5, 2.04, 1.32, 1.8, .16, .1, "dark"],
+  relax: [tr("Schwingsessel mit Hocker"), 4.3, 2.2, "dark", [[.3, 0, 0, 2.1, .16, .12, "dark"], [.3, 2.04, 0, 2.1, .16, .12, "dark"], [2.1, 0, .12, .14, .16, 1.2, "dark"], [2.1, 2.04, .12, .14, .16, 1.2, "dark"], [.5, 0, 1.32, 1.8, .16, .1, "dark"], [.5, 2.04, 1.32, 1.8, .16, .1, "dark"],
     [.55, .22, .7, 1.8, 1.76, .32, "*"], [.35, .22, 1.02, .35, 1.76, .6, "*"], [.18, .22, 1.62, .35, 1.76, .6, "*"], [0, .22, 2.22, .35, 1.76, .5, "*"], [3, .25, 0, .12, .12, .6, "dark"], [3, 1.83, 0, .12, .12, .6, "dark"], [4.1, .25, 0, .12, .12, .6, "dark"], [4.1, 1.83, 0, .12, .12, .6, "dark"], [2.9, .22, .6, 1.4, 1.76, .3, "*"]]],
-  fitted: ["Einbauschrank mit Holzstreifen", 2.02, 11.4, "wood", fitted],
-  mirrorcase: ["Kleiderschrank mit Spiegeln", 2.01, 8.4, "white", mirrorCase],
-  media: ["CD- und Bücherwand", .8, 5.6, "white", (D) => flipY(D, mediaWall(D))],
-  fan: ["Standventilator", 1.1, 1.1, "white", [[.1, .1, 0, .9, .9, .1, "*"], [.5, .5, .1, .1, .1, 1.75, "*"], [.42, .12, 1.7, .26, .86, .82, "*"], [.68, .22, 1.8, .03, .66, .62, "grey"], [.71, .46, 2.03, .04, .18, .16, "*"]]],
-  curtain: ["Vorhang", .26, 6, "white", curtain],
-  single: ["Einzelbett", 6.2, 3, "blue", [[0, 0, 0, 6.2, 3, 1.1, "*"], [.2, .3, 1.1, 1.3, 2.4, .4, "white"]]],
-  night: ["Nachttisch", 1.4, 1.4, "wood", [[0, 0, 0, 1.4, 1.4, 1.3, "*"]]],
-  wardrobe: ["Schrank", 5, 1.8, "wood", [[0, 0, 0, 2.5, 1.8, 4.4, "*"], [2.5, 0, 0, 2.5, 1.8, 4.4, "*"]]],
-  dresser: ["Kommode", 3.2, 1.5, "wood", [[0, 0, 0, 3.2, 1.5, 2.6, "*"]]],
-  sofa: ["Sofa", 3, 6, "rust", [[0, 0, 0, 1, 6, 2.1, "*"], [1, 0, 0, 2, 6, 1.1, "*"]]],
-  corner: ["Ecksofa", 6, 7, "rust", [[0, 0, 0, 1, 7, 2.1, "*"], [1, 0, 0, 5, 1, 2.1, "*"], [1, 1, 0, 2, 6, 1.1, "*"], [3, 1, 0, 3, 2, 1.1, "*"]]],
-  armchair: ["Sessel", 2.6, 2.6, "soft", [[0, 0, 0, .7, 2.6, 2.1, "*"], [.7, 0, 0, 1.9, 2.6, 1.1, "*"]]],
-  coffee: ["Couchtisch", 2, 3, "wood", [[0, 0, 0, 2, 3, .8, "*"]]],
-  low: ["Lowboard", .8, 4.5, "dark", [[0, 0, 0, .8, 4.5, 1, "*"]]],
-  tv: ["Fernseher", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
-  tva: ["Fernseher mit Ambilight", .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
-  tvw: ["Fernseher an der Wand", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
-  tvwa: ["Fernseher an der Wand mit Ambilight", .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
-  wshelf: ["Wandregal", .8, 4, "wood", [[0, 0, 2.9, .8, 4, .22, "*"]]],
-  desk: ["Schreibtisch", 7, 2.6, "wood", [[.1, .2, 0, .5, 2.2, 1.36, "dark"], [6.4, .2, 0, .5, 2.2, 1.36, "dark"], [0, 0, 1.36, 7, 2.6, .2, "*"], [1.6, .4, 1.56, 3.6, .3, 1.3, "dark"]]],
-  desk2: ["Kleiner Tisch", 4, 2.2, "wood", [[.1, .2, 0, .4, 1.8, 1.36, "dark"], [3.5, .2, 0, .4, 1.8, 1.36, "dark"], [0, 0, 1.36, 4, 2.2, .2, "*"]]],
-  lift: ["Höhenverstellbarer Schreibtisch", 5.4, 2.6, "wood", liftDesk(false)],
-  liftj: ["Schreibtisch mit Joysticks", 5.4, 3.7, "wood", liftDesk(true)],
-  gamer: ["Gaming-Stuhl", 2, 2.1, "dark", [[0, .85, .08, 2, .2, .14, "dark"], [.9, 0, .08, .2, 2, .14, "dark"], [.88, .88, .22, .24, .24, .75, "grey"], [.3, .2, .97, 1.4, 1.45, .3, "*"], [.1, .4, 1.55, .2, 1, .1, "dark"], [1.7, .4, 1.55, .2, 1, .1, "dark"], [.14, .8, 1.1, .1, .2, .45, "dark"], [1.76, .8, 1.1, .1, .2, .45, "dark"], [.35, 1.6, 1.2, 1.3, .3, 1.6, "*"], [.5, 1.62, 2.8, 1, .28, .5, "*"], [.6, 1.52, 2.55, .8, .1, .35, "grey"]]],
-  showcase: ["Vitrinenwand", 1.45, 14, "white", (D) => flipY(D, showcase(D))],
-  cubes: ["Würfelregal niedrig", 1.3, 4.2, "white", cubeRack(1)],
-  cubes2: ["Würfelregal", 1.3, 1.4, "white", cubeRack(2)],
-  stickvac: ["Akkusauger an der Wand", .75, .8, "white", [[0, .25, 3, .14, .3, .6, "*"], [.14, .12, 3.15, .5, .5, .3, "*"], [.2, .2, 2.75, .36, .36, .4, "rust"], [.28, .32, .75, .12, .12, 2, "grey"], [.15, 0, .55, .3, .8, .2, "*"]]],
-  ochair: ["Bürostuhl", 1.8, 1.9, "dark", [[0, 0, 0, 1.8, 1.8, 1.1, "*"], [0, 1.5, 1.1, 1.8, .4, 1.4, "*"]]],
-  shelf: ["Regal", 1.6, 5, "wood", [[0, 0, 0, 1.6, .2, 4.4, "*"], [0, 4.8, 0, 1.6, .2, 4.4, "*"], [0, .2, .2, 1.6, 4.6, .2, "*"], [0, .2, 1.8, 1.6, 4.6, .2, "*"], [0, .2, 3.4, 1.6, 4.6, .2, "*"], [.2, .6, .4, 1.1, 1.8, 1, "rust"], [.2, 2, 2, 1.1, 2, 1, "blue"], [.2, .8, 3.6, 1.1, 1.4, .7, "soft"]]],
-  heavy: ["Lagerregal", 1.8, 7.5, "dark", [[0, 0, 0, 1.8, 7.5, .3, "*"], [.2, .6, .3, 1.4, 2, 1.1, "wood"], [.2, 3.8, .3, 1.4, 2.4, .9, "rust"], [0, 0, 1.6, 1.8, 7.5, .3, "*"], [.2, 1.4, 1.9, 1.4, 2.6, 1.1, "soft"]]],
-  bricks: ["Vitrine mit Modellen", 1.4, 4, "white", [[0, 0, 0, 1.4, 4, 1.2, "*"], [.2, .3, 1.2, .9, .9, .8, "rust"], [.3, 1.5, 1.2, .7, 1, 1.3, "blue"], [.2, 2.8, 1.2, .9, .9, .6, "plant"], [0, 0, 2.7, 1.4, 4, .2, "*"], [.3, .6, 2.9, .7, 1.6, .6, "dark"], [.3, 2.6, 2.9, .8, .8, .9, "wood"]]],
-  dtable: ["Esstisch", 5.4, 3.4, "wood", [[2.1, 1.1, 0, 1.2, 1.2, 1.36, "wood"], [0, 0, 1.36, 5.4, 3.4, .2, "*"]]],
-  chair: ["Stuhl", 1.3, 1.3, "dark", [[0, 0, 0, 1.3, 1.3, .96, "*"], [0, 0, .96, 1.3, .25, .9, "*"]]],
-  stool: ["Hocker", 1.2, 1.2, "dark", [[0, 0, 0, 1.2, 1.2, .96, "*"]]],
-  counter: ["Küchenzeile", 6.8, 2, "white", [[0, 0, 0, 6.8, 2, 1.72, "*"], [0, 0, 1.72, 6.8, 2, .16, "wood"]]],
-  counter2: ["Unterschrank", 2.4, 2, "white", [[0, 0, 0, 2.4, 2, 1.72, "*"], [0, 0, 1.72, 2.4, 2, .16, "wood"]]],
-  stove: ["Herd", 2, 2, "white", [[0, 0, 0, 2, 2, 1.72, "*"], [0, 0, 1.72, 2, 2, .16, "dark"]]],
-  fridge: ["Kühlschrank", 2, 2, "white", [[0, 0, 0, 2, 2, 3.8, "*"]]],
-  island: ["Kücheninsel", 4.8, 2.6, "white", [[.2, .2, 0, 4.4, 2.2, 1.72, "*"], [0, 0, 1.72, 4.8, 2.6, .16, "wood"]]],
-  sinkrow: ["Küchenzeile mit Spüle", 2.02, 9.6, "white", (D) => flipY(D, sinkRow(D))],
-  cookrow: ["Küchenzeile mit Kochfeld", 2.1, 4.4, "white", (D) => flipY(D, cookRow(D))],
-  tallunit: ["Hochschrank mit Kühlschrank", 2.08, 2, "white", tallUnit],
-  ttable: ["Massivholztisch", 7, 3.4, "wood", [[.05, .05, 0, .5, .5, 1.35, "*"], [6.45, .05, 0, .5, .5, 1.35, "*"], [.05, 2.85, 0, .5, .5, 1.35, "*"], [6.45, 2.85, 0, .5, .5, 1.35, "*"], [.3, .2, 1.1, 6.4, .15, .25, "*"], [.3, 3.05, 1.1, 6.4, .15, .25, "*"], [0, 0, 1.35, 7, 3.4, .2, "*"], [3, 1.3, 1.55, .8, .8, .15, "white"], [3.15, 1.45, 1.7, .5, .5, .1, "rust"]]],
-  shell: ["Schalenstuhl", 1.62, 1.8, "white", shell],
-  bench: ["Holzbank", 1.3, 5.4, "wood", (D) => [[.1, .1, 0, 1.1, .3, .95, "*"], [.1, D - .4, 0, 1.1, .3, .95, "*"], [.2, .4, .7, .15, D - .8, .25, "*"], [0, 0, .95, 1.3, D, .17, "*"]]],
-  woodsofa: ["Ledersofa mit Holzgestell", 3, 6.9, "brown", woodSofa],
-  lowbooks: ["Bücherregal halbhoch", 1.1, 9, "white", lowBooks],
-  glasscase: ["Hochschrank mit Glastüren", 1.37, 2, "white", glassCase],
-  cfan: ["Deckenventilator", 4.6, 4.6, "dark", ceilingFan],
-  guitars: ["Gitarren an der Wand", .24, 4.8, "blue", guitars],
-  picture: ["Bild", .08, 2.2, "dark", (D) => [[0, 0, 2.6, .06, D, 1.5, "*"], [.06, D * .18, 2.6 + .25, .02, D * .3, 1, "soft"], [.06, D * .6, 2.6 + .25, .02, D * .2, .6, "grey"]]],
-  bigplant: ["Große Zimmerpflanze", 2.2, 2.2, "grey", bigPlant],
-  orchids: ["Orchideen auf der Fensterbank", .55, 5.6, "white", orchids],
-  guestwc: ["Vorwand mit WC und Waschbecken", 2.16, 4.6, "white", guestWc],
-  wallwc: ["Wand-WC", 1.62, 1.24, "white", [[0, 0, 1.6, .03, .6, .4, "white"], [0, 0, .5, 1.6, 1.2, .55, "*"], [.15, .1, 1.05, 1.35, 1, .06, "*"], [.4, .3, 1.11, .85, .6, .02, "glass"], [.02, 0, 1.05, .1, 1.2, 1, "*"]]],
-  tub: ["Badewanne", 6.4, 3, "white", [[0, 0, 0, 6.4, 3, 1.2, "*"], [.4, .4, 1.2, 5.6, 2.2, .05, "blue"]]],
-  tubt: ["Badewanne gefliest", 6, 2.7, "stone", [[0, 0, 0, 6, 2.7, 1.15, "*"], [.12, .12, 1.15, 5.76, .3, .1, "white"], [.12, .42, 1.15, .4, 1.86, .1, "white"], [.52, .42, 1.15, 4.96, 1.86, .03, "glass"], [5.48, .42, 1.15, .4, 1.86, .1, "white"], [.12, 2.28, 1.15, 5.76, .3, .1, "white"], [2.8, 0, 1.8, .3, .1, .3, "grey"], [3.1, .3, 1.25, .8, 2.1, .1, "wood"]]],
-  walkin: ["Begehbare Dusche", 4.4, 4, "stone", [[0, 0, 0, 4.4, 4, .06, "*"], [0, 0, .06, 4.4, .4, 4.3, "*"], [1.8, 2, .06, .5, .5, .02, "grey"], [0, 2.1, 1.8, .1, .3, .3, "grey"], [0, 2.2, 2.2, .06, .08, 1.9, "grey"], [0, 2.2, 4.1, 1.2, .08, .06, "grey"], [.9, 1.95, 4.02, .6, .6, .08, "grey"]]],
-  bath2: ["Doppelwaschtisch mit Spiegeln", 2.25, 7, "white", twinBasin],
-  bath2n: ["Doppelwaschtisch ohne Spiegel", 2.25, 7, "white", twinBasinPlain],
-  towel: ["Handtuchheizkörper", .26, 2.02, "white", towelRail()],
-  tallbath: ["Badhochschrank", 1.14, 1.4, "white", [[.1, .1, 0, .1, .1, .35, "grey"], [.9, .1, 0, .1, .1, .35, "grey"], [.1, 1.2, 0, .1, .1, .35, "grey"], [.9, 1.2, 0, .1, .1, .35, "grey"], [0, 0, .35, 1.1, 1.4, 3.6, "*"], [1.1, .35, 1.2, .04, .7, .6, "mirror"], [1.1, .35, 2.7, .04, .7, .6, "mirror"]]],
-  shower: ["Dusche", 3, 3, "blue", [[0, 0, 0, 3, 3, .3, "white"], [0, 0, .3, .12, 3, 3.9, "*"], [.12, 0, .3, 2.88, .12, 3.9, "*"]]],
-  vanity: ["Waschtisch", 1.8, 2.8, "wood", [[0, 0, 0, 1.8, 2.8, 1.6, "*"], [0, 0, 1.6, 1.8, 2.8, .2, "white"]]],
-  basin: ["Waschbecken", 2.4, 1.6, "white", [[0, 0, 1.4, 2.4, 1.6, .6, "*"]]],
-  toilet: ["Toilette", 3, 2, "white", [[0, 0, 0, .8, 2, 2.6, "*"], [.8, .2, 0, 2.2, 1.6, 1.1, "*"]]],
-  stairs: ["Treppe", 3, 10, "wood", stairs],
-  cabinbed: ["Hochbett mit Schränken", 3.35, 7.2, "white", cabinBed],
-  cubesteps: ["Stufen aus Regalwürfeln", 2.8, 1.4, "white", cubeSteps],
-  tvpanel: ["Lamellenwand mit Fernseher", 1, 4.4, "white", tvPanel],
-  cordsofa: ["Kordsofa", 3.15, 6.6, "grey", cordSofa],
-  cornershelf: ["Eckborde mit Modellen", 1, 1, "white", cornerShelf],
-  soundbar: ["Soundbar", .4, 3.8, "dark", [[0, 0, 0, .4, 3.8, .29, "*"], [.4, .1, .05, .01, 3.6, .19, "grey"]]],
-  speaker: ["Regallautsprecher", .5, .36, "white", [[0, 0, 0, .5, .36, 1.03, "*"], [.5, .03, .05, .01, .3, .84, "soft"]]],
-  ballspk: ["Kleiner Lautsprecher", .34, .34, "white", [[.04, .04, 0, .26, .26, .05, "soft"], [0, 0, .05, .34, .34, .2, "*"], [.04, .04, .25, .26, .26, .04, "dark"]]],
-  framespk: ["Bild mit Lautsprecher", .2, 1.36, "white", [[0, 0, 2.3, .2, 1.36, 1.9, "*"], [.2, .1, 2.4, .01, 1.16, 1.7, "soft"], [.21, .3, 2.7, .01, .76, .76, "blue"], [.21, .5, 3.2, .01, .5, .7, "rust"]]],
-  floorspk: ["Standlautsprecher", .9, .8, "dark", [[0, 0, 0, .9, .8, .1, "dark"], [.06, .06, .1, .78, .68, 3.2, "*"], [.84, .14, .3, .01, .52, 2.8, "grey"]]],
-  subwoofer: ["Subwoofer", .52, 1.3, "dark", [[0, 0, 0, .52, 1.3, 1.3, "*"], [.52, .3, .3, .01, .7, .7, "grey"]]],
-  towerfan: ["Turmventilator", .9, .9, "white", towerFan],
-  loft: ["Hochbett mit Regal", 6.2, 3.12, "blue", loftBed],
-  dish: ["Geschirrspüler", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.15, 2, 1.4, 1.7, .05, .28, "dark"]]],
-  washer: ["Waschmaschine", 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.4, 2, .4, 1.2, .05, 1, "blue"]]],
-  shoes: ["Schuhregal", 1.18, 3.4, "wood", shoeRack],
-  wpanel: ["Wandpaneel mit Tablet", .16, 3.2, "grey", (D) => flipY(D, wallPanel(D))],
-  coat: ["Garderobe", 1, 5, "wood", [[0, 0, 0, 1, 5, 1.2, "*"], [0, 0, 3.2, .8, 5, .3, "*"]]],
-  rug: ["Teppich", 3, 6, "rust", [[0, 0, 0, 3, 6, .08, "*"]]],
-  rug2: ["Teppich quadratisch", 3.6, 3.6, "soft", [[0, 0, 0, 3.6, 3.6, .08, "*"]]],
-  mat: ["Fußmatte", 2.6, 3.2, "dark", [[0, 0, 0, 2.6, 3.2, .1, "*"]]],
-  lamp: ["Stehlampe", .9, .9, "soft", [[.1, .1, 0, .7, .7, .1, "dark"], [.4, .4, .1, .1, .1, 3.5, "dark"], [0, 0, 3.6, .9, .9, .8, "!"]]],
-  tlamp: ["Tischlampe", .9, .9, "soft", [[.25, .25, 0, .4, .4, .12, "dark"], [.38, .38, .12, .14, .14, .5, "dark"], [0, 0, .6, .9, .9, .65, "!"]]],
-  pend: ["Hängeleuchte", 1.4, 1.4, "dark", [[.67, .67, 4.2, .06, .06, 1, "dark"], [0, 0, 3.6, 1.4, 1.4, .6, "!"]]],
-  wlamp: ["Wandleuchte", .6, .8, "white", [[0, .2, 3, .12, .4, .6, "dark"], [.12, 0, 2.95, .48, .8, .7, "!"]]],
-  fairy: ["Lichterkette", .18, 5, "soft", fairy],
-  strip: ["LED-Streifen", .16, 5, "white", (D) => [[0, 0, 4.75, .16, D, .16, "!"]]],
-  cube: ["Leuchtwürfel", 1.3, 1.3, "white", [[0, 0, 0, 1.3, 1.3, 1.3, "!"]]],
-  candle: ["Kerzen", 1, .8, "white", [[0, .3, 0, .3, .3, .75, "*"], [.1, .4, .75, .1, .1, .2, "!"], [.6, 0, 0, .3, .3, .5, "*"], [.7, .1, .5, .1, .1, .2, "!"], [.6, .5, 0, .3, .3, .3, "*"], [.7, .6, .3, .1, .1, .2, "!"]]],
-  lantern: ["Laterne", .9, .9, "white", [[0, 0, 0, .9, .9, .14, "dark"], [.1, .1, .14, .7, .7, .95, "!"], [0, 0, 1.09, .9, .9, .14, "dark"], [.3, .3, 1.23, .3, .3, .14, "dark"]]],
-  ceil: ["Deckenleuchte flach", 2, 2, "white", [[0, 0, 4.75, 2, 2, .2, "!"]]],
-  spot: ["Deckenstrahler", 3, .5, "dark", [[0, .15, 4.85, 3, .2, .1, "dark"], [.1, 0, 4.4, .5, .5, .45, "!"], [1.25, 0, 4.4, .5, .5, .45, "!"], [2.4, 0, 4.4, .5, .5, .45, "!"]]],
-  spot2: ["Deckenstrahler zweiflammig", 1.7, .5, "white", [[0, .15, 4.85, 1.7, .2, .1, "white"], [.15, 0, 4.4, .45, .45, .45, "!"], [1.1, 0, 4.4, .45, .45, .45, "!"]]],
-  lpanel: ["Deckenpanel länglich", 4, 1.1, "white", [[0, 0, 4.85, 4, 1.1, .12, "dark"], [.14, .14, 4.97, 3.72, .82, .03, "!"]]],
-  qpanel: ["Deckenpanel quadratisch", 1.4, 1.4, "white", [[0, 0, 4.85, 1.4, 1.4, .12, "grey"], [.1, .1, 4.97, 1.2, 1.2, .03, "!"]]],
-  pendbar: ["Pendelleuchte länglich", 4, .35, "white", [[1.4, .02, 5, 1.2, .3, .18, "dark"], [1.55, .15, 3.8, .03, .03, 1.2, "dark"], [2.42, .15, 3.8, .03, .03, 1.2, "dark"], [.05, .05, 3.42, 3.9, .25, .1, "!"], [0, 0, 3.52, 4, .35, .28, "dark"]]],
-  dlamp: ["Schreibtischlampe", 1.4, .7, "soft", [[0, .1, 0, .5, .5, .1, "dark"], [.2, .3, .1, .1, .1, 1.1, "dark"], [.2, .3, 1.2, .8, .1, .1, "dark"], [.85, .1, .9, .5, .5, .3, "!"]]],
-  tube: ["Lichtsäule", .7, .7, "white", [[0, 0, 0, .7, .7, .15, "dark"], [.1, .1, .15, .5, .5, 3.9, "!"]]],
-  books: ["Bücherregal", 1.4, 4, "wood", bookshelf],
-  plant: ["Pflanze", 1.4, 1.4, "rust", [[.1, .1, 0, 1.2, 1.2, 1, "*"], [0, 0, 1, 1.4, 1.4, 1.2, "plant"]]],
-  toys: ["Spielzeugkiste", 1.6, 1.6, "rust", [[0, 0, 0, 1.6, 1.6, .9, "*"]]],
-  piano: ["Klavier", 5, 1.8, "dark", [[0, 0, 0, 5, .9, 3.2, "*"], [0, .9, 1.4, 5, .9, .4, "*"], [.3, 1, 1.8, 4.4, .6, .06, "white"]]],
-  xmas: ["Weihnachtsbaum", 2.4, 2.4, "plant", [[1, 1, 0, .4, .4, .6, "wood"], [0, 0, .6, 2.4, 2.4, 1.1, "*"], [.4, .4, 1.7, 1.6, 1.6, 1.1, "*"], [.8, .8, 2.8, .8, .8, 1, "*"],
+  fitted: [tr("Einbauschrank mit Holzstreifen"), 2.02, 11.4, "wood", fitted],
+  mirrorcase: [tr("Kleiderschrank mit Spiegeln"), 2.01, 8.4, "white", mirrorCase],
+  media: [tr("CD- und Bücherwand"), .8, 5.6, "white", (D) => flipY(D, mediaWall(D))],
+  fan: [tr("Standventilator"), 1.1, 1.1, "white", [[.1, .1, 0, .9, .9, .1, "*"], [.5, .5, .1, .1, .1, 1.75, "*"], [.42, .12, 1.7, .26, .86, .82, "*"], [.68, .22, 1.8, .03, .66, .62, "grey"], [.71, .46, 2.03, .04, .18, .16, "*"]]],
+  curtain: [tr("Vorhang"), .26, 6, "white", curtain],
+  single: [tr("Einzelbett"), 6.2, 3, "blue", [[0, 0, 0, 6.2, 3, 1.1, "*"], [.2, .3, 1.1, 1.3, 2.4, .4, "white"]]],
+  night: [tr("Nachttisch"), 1.4, 1.4, "wood", [[0, 0, 0, 1.4, 1.4, 1.3, "*"]]],
+  wardrobe: [tr("Schrank"), 5, 1.8, "wood", [[0, 0, 0, 2.5, 1.8, 4.4, "*"], [2.5, 0, 0, 2.5, 1.8, 4.4, "*"]]],
+  dresser: [tr("Kommode"), 3.2, 1.5, "wood", [[0, 0, 0, 3.2, 1.5, 2.6, "*"]]],
+  sofa: [tr("Sofa"), 3, 6, "rust", [[0, 0, 0, 1, 6, 2.1, "*"], [1, 0, 0, 2, 6, 1.1, "*"]]],
+  corner: [tr("Ecksofa"), 6, 7, "rust", [[0, 0, 0, 1, 7, 2.1, "*"], [1, 0, 0, 5, 1, 2.1, "*"], [1, 1, 0, 2, 6, 1.1, "*"], [3, 1, 0, 3, 2, 1.1, "*"]]],
+  armchair: [tr("Sessel"), 2.6, 2.6, "soft", [[0, 0, 0, .7, 2.6, 2.1, "*"], [.7, 0, 0, 1.9, 2.6, 1.1, "*"]]],
+  coffee: [tr("Couchtisch"), 2, 3, "wood", [[0, 0, 0, 2, 3, .8, "*"]]],
+  low: [tr("Lowboard"), .8, 4.5, "dark", [[0, 0, 0, .8, 4.5, 1, "*"]]],
+  tv: [tr("Fernseher"), .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
+  tva: [tr("Fernseher mit Ambilight"), .9, 5, "wood", [[0, 0, 0, .9, 5, .9, "*"], [.35, .3, 1.1, .2, 4.4, 2.3, "%"]]],
+  tvw: [tr("Fernseher an der Wand"), .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
+  tvwa: [tr("Fernseher an der Wand mit Ambilight"), .2, 4.4, "dark", [[0, 0, 2, .2, 4.4, 2.1, "%"]]],
+  wshelf: [tr("Wandregal"), .8, 4, "wood", [[0, 0, 2.9, .8, 4, .22, "*"]]],
+  desk: [tr("Schreibtisch"), 7, 2.6, "wood", [[.1, .2, 0, .5, 2.2, 1.36, "dark"], [6.4, .2, 0, .5, 2.2, 1.36, "dark"], [0, 0, 1.36, 7, 2.6, .2, "*"], [1.6, .4, 1.56, 3.6, .3, 1.3, "dark"]]],
+  desk2: [tr("Kleiner Tisch"), 4, 2.2, "wood", [[.1, .2, 0, .4, 1.8, 1.36, "dark"], [3.5, .2, 0, .4, 1.8, 1.36, "dark"], [0, 0, 1.36, 4, 2.2, .2, "*"]]],
+  lift: [tr("Höhenverstellbarer Schreibtisch"), 5.4, 2.6, "wood", liftDesk(false)],
+  liftj: [tr("Schreibtisch mit Joysticks"), 5.4, 3.7, "wood", liftDesk(true)],
+  gamer: [tr("Gaming-Stuhl"), 2, 2.1, "dark", [[0, .85, .08, 2, .2, .14, "dark"], [.9, 0, .08, .2, 2, .14, "dark"], [.88, .88, .22, .24, .24, .75, "grey"], [.3, .2, .97, 1.4, 1.45, .3, "*"], [.1, .4, 1.55, .2, 1, .1, "dark"], [1.7, .4, 1.55, .2, 1, .1, "dark"], [.14, .8, 1.1, .1, .2, .45, "dark"], [1.76, .8, 1.1, .1, .2, .45, "dark"], [.35, 1.6, 1.2, 1.3, .3, 1.6, "*"], [.5, 1.62, 2.8, 1, .28, .5, "*"], [.6, 1.52, 2.55, .8, .1, .35, "grey"]]],
+  showcase: [tr("Vitrinenwand"), 1.45, 14, "white", (D) => flipY(D, showcase(D))],
+  cubes: [tr("Würfelregal niedrig"), 1.3, 4.2, "white", cubeRack(1)],
+  cubes2: [tr("Würfelregal"), 1.3, 1.4, "white", cubeRack(2)],
+  stickvac: [tr("Akkusauger an der Wand"), .75, .8, "white", [[0, .25, 3, .14, .3, .6, "*"], [.14, .12, 3.15, .5, .5, .3, "*"], [.2, .2, 2.75, .36, .36, .4, "rust"], [.28, .32, .75, .12, .12, 2, "grey"], [.15, 0, .55, .3, .8, .2, "*"]]],
+  ochair: [tr("Bürostuhl"), 1.8, 1.9, "dark", [[0, 0, 0, 1.8, 1.8, 1.1, "*"], [0, 1.5, 1.1, 1.8, .4, 1.4, "*"]]],
+  shelf: [tr("Regal"), 1.6, 5, "wood", [[0, 0, 0, 1.6, .2, 4.4, "*"], [0, 4.8, 0, 1.6, .2, 4.4, "*"], [0, .2, .2, 1.6, 4.6, .2, "*"], [0, .2, 1.8, 1.6, 4.6, .2, "*"], [0, .2, 3.4, 1.6, 4.6, .2, "*"], [.2, .6, .4, 1.1, 1.8, 1, "rust"], [.2, 2, 2, 1.1, 2, 1, "blue"], [.2, .8, 3.6, 1.1, 1.4, .7, "soft"]]],
+  heavy: [tr("Lagerregal"), 1.8, 7.5, "dark", [[0, 0, 0, 1.8, 7.5, .3, "*"], [.2, .6, .3, 1.4, 2, 1.1, "wood"], [.2, 3.8, .3, 1.4, 2.4, .9, "rust"], [0, 0, 1.6, 1.8, 7.5, .3, "*"], [.2, 1.4, 1.9, 1.4, 2.6, 1.1, "soft"]]],
+  bricks: [tr("Vitrine mit Modellen"), 1.4, 4, "white", [[0, 0, 0, 1.4, 4, 1.2, "*"], [.2, .3, 1.2, .9, .9, .8, "rust"], [.3, 1.5, 1.2, .7, 1, 1.3, "blue"], [.2, 2.8, 1.2, .9, .9, .6, "plant"], [0, 0, 2.7, 1.4, 4, .2, "*"], [.3, .6, 2.9, .7, 1.6, .6, "dark"], [.3, 2.6, 2.9, .8, .8, .9, "wood"]]],
+  dtable: [tr("Esstisch"), 5.4, 3.4, "wood", [[2.1, 1.1, 0, 1.2, 1.2, 1.36, "wood"], [0, 0, 1.36, 5.4, 3.4, .2, "*"]]],
+  chair: [tr("Stuhl"), 1.3, 1.3, "dark", [[0, 0, 0, 1.3, 1.3, .96, "*"], [0, 0, .96, 1.3, .25, .9, "*"]]],
+  stool: [tr("Hocker"), 1.2, 1.2, "dark", [[0, 0, 0, 1.2, 1.2, .96, "*"]]],
+  counter: [tr("Küchenzeile"), 6.8, 2, "white", [[0, 0, 0, 6.8, 2, 1.72, "*"], [0, 0, 1.72, 6.8, 2, .16, "wood"]]],
+  counter2: [tr("Unterschrank"), 2.4, 2, "white", [[0, 0, 0, 2.4, 2, 1.72, "*"], [0, 0, 1.72, 2.4, 2, .16, "wood"]]],
+  stove: [tr("Herd"), 2, 2, "white", [[0, 0, 0, 2, 2, 1.72, "*"], [0, 0, 1.72, 2, 2, .16, "dark"]]],
+  fridge: [tr("Kühlschrank"), 2, 2, "white", [[0, 0, 0, 2, 2, 3.8, "*"]]],
+  island: [tr("Kücheninsel"), 4.8, 2.6, "white", [[.2, .2, 0, 4.4, 2.2, 1.72, "*"], [0, 0, 1.72, 4.8, 2.6, .16, "wood"]]],
+  sinkrow: [tr("Küchenzeile mit Spüle"), 2.02, 9.6, "white", (D) => flipY(D, sinkRow(D))],
+  cookrow: [tr("Küchenzeile mit Kochfeld"), 2.1, 4.4, "white", (D) => flipY(D, cookRow(D))],
+  tallunit: [tr("Hochschrank mit Kühlschrank"), 2.08, 2, "white", tallUnit],
+  ttable: [tr("Massivholztisch"), 7, 3.4, "wood", [[.05, .05, 0, .5, .5, 1.35, "*"], [6.45, .05, 0, .5, .5, 1.35, "*"], [.05, 2.85, 0, .5, .5, 1.35, "*"], [6.45, 2.85, 0, .5, .5, 1.35, "*"], [.3, .2, 1.1, 6.4, .15, .25, "*"], [.3, 3.05, 1.1, 6.4, .15, .25, "*"], [0, 0, 1.35, 7, 3.4, .2, "*"], [3, 1.3, 1.55, .8, .8, .15, "white"], [3.15, 1.45, 1.7, .5, .5, .1, "rust"]]],
+  shell: [tr("Schalenstuhl"), 1.62, 1.8, "white", shell],
+  bench: [tr("Holzbank"), 1.3, 5.4, "wood", (D) => [[.1, .1, 0, 1.1, .3, .95, "*"], [.1, D - .4, 0, 1.1, .3, .95, "*"], [.2, .4, .7, .15, D - .8, .25, "*"], [0, 0, .95, 1.3, D, .17, "*"]]],
+  woodsofa: [tr("Ledersofa mit Holzgestell"), 3, 6.9, "brown", woodSofa],
+  lowbooks: [tr("Bücherregal halbhoch"), 1.1, 9, "white", lowBooks],
+  glasscase: [tr("Hochschrank mit Glastüren"), 1.37, 2, "white", glassCase],
+  cfan: [tr("Deckenventilator"), 4.6, 4.6, "dark", ceilingFan],
+  guitars: [tr("Gitarren an der Wand"), .24, 4.8, "blue", guitars],
+  picture: [tr("Bild"), .08, 2.2, "dark", (D) => [[0, 0, 2.6, .06, D, 1.5, "*"], [.06, D * .18, 2.6 + .25, .02, D * .3, 1, "soft"], [.06, D * .6, 2.6 + .25, .02, D * .2, .6, "grey"]]],
+  bigplant: [tr("Große Zimmerpflanze"), 2.2, 2.2, "grey", bigPlant],
+  orchids: [tr("Orchideen auf der Fensterbank"), .55, 5.6, "white", orchids],
+  guestwc: [tr("Vorwand mit WC und Waschbecken"), 2.16, 4.6, "white", guestWc],
+  wallwc: [tr("Wand-WC"), 1.62, 1.24, "white", [[0, 0, 1.6, .03, .6, .4, "white"], [0, 0, .5, 1.6, 1.2, .55, "*"], [.15, .1, 1.05, 1.35, 1, .06, "*"], [.4, .3, 1.11, .85, .6, .02, "glass"], [.02, 0, 1.05, .1, 1.2, 1, "*"]]],
+  tub: [tr("Badewanne"), 6.4, 3, "white", [[0, 0, 0, 6.4, 3, 1.2, "*"], [.4, .4, 1.2, 5.6, 2.2, .05, "blue"]]],
+  tubt: [tr("Badewanne gefliest"), 6, 2.7, "stone", [[0, 0, 0, 6, 2.7, 1.15, "*"], [.12, .12, 1.15, 5.76, .3, .1, "white"], [.12, .42, 1.15, .4, 1.86, .1, "white"], [.52, .42, 1.15, 4.96, 1.86, .03, "glass"], [5.48, .42, 1.15, .4, 1.86, .1, "white"], [.12, 2.28, 1.15, 5.76, .3, .1, "white"], [2.8, 0, 1.8, .3, .1, .3, "grey"], [3.1, .3, 1.25, .8, 2.1, .1, "wood"]]],
+  walkin: [tr("Begehbare Dusche"), 4.4, 4, "stone", [[0, 0, 0, 4.4, 4, .06, "*"], [0, 0, .06, 4.4, .4, 4.3, "*"], [1.8, 2, .06, .5, .5, .02, "grey"], [0, 2.1, 1.8, .1, .3, .3, "grey"], [0, 2.2, 2.2, .06, .08, 1.9, "grey"], [0, 2.2, 4.1, 1.2, .08, .06, "grey"], [.9, 1.95, 4.02, .6, .6, .08, "grey"]]],
+  bath2: [tr("Doppelwaschtisch mit Spiegeln"), 2.25, 7, "white", twinBasin],
+  bath2n: [tr("Doppelwaschtisch ohne Spiegel"), 2.25, 7, "white", twinBasinPlain],
+  towel: [tr("Handtuchheizkörper"), .26, 2.02, "white", towelRail()],
+  tallbath: [tr("Badhochschrank"), 1.14, 1.4, "white", [[.1, .1, 0, .1, .1, .35, "grey"], [.9, .1, 0, .1, .1, .35, "grey"], [.1, 1.2, 0, .1, .1, .35, "grey"], [.9, 1.2, 0, .1, .1, .35, "grey"], [0, 0, .35, 1.1, 1.4, 3.6, "*"], [1.1, .35, 1.2, .04, .7, .6, "mirror"], [1.1, .35, 2.7, .04, .7, .6, "mirror"]]],
+  shower: [tr("Dusche"), 3, 3, "blue", [[0, 0, 0, 3, 3, .3, "white"], [0, 0, .3, .12, 3, 3.9, "*"], [.12, 0, .3, 2.88, .12, 3.9, "*"]]],
+  vanity: [tr("Waschtisch"), 1.8, 2.8, "wood", [[0, 0, 0, 1.8, 2.8, 1.6, "*"], [0, 0, 1.6, 1.8, 2.8, .2, "white"]]],
+  basin: [tr("Waschbecken"), 2.4, 1.6, "white", [[0, 0, 1.4, 2.4, 1.6, .6, "*"]]],
+  toilet: [tr("Toilette"), 3, 2, "white", [[0, 0, 0, .8, 2, 2.6, "*"], [.8, .2, 0, 2.2, 1.6, 1.1, "*"]]],
+  stairs: [tr("Treppe"), 3, 10, "wood", stairs],
+  cabinbed: [tr("Hochbett mit Schränken"), 3.35, 7.2, "white", cabinBed],
+  cubesteps: [tr("Stufen aus Regalwürfeln"), 2.8, 1.4, "white", cubeSteps],
+  tvpanel: [tr("Lamellenwand mit Fernseher"), 1, 4.4, "white", tvPanel],
+  cordsofa: [tr("Kordsofa"), 3.15, 6.6, "grey", cordSofa],
+  cornershelf: [tr("Eckborde mit Modellen"), 1, 1, "white", cornerShelf],
+  soundbar: [tr("Soundbar"), .4, 3.8, "dark", [[0, 0, 0, .4, 3.8, .29, "*"], [.4, .1, .05, .01, 3.6, .19, "grey"]]],
+  speaker: [tr("Regallautsprecher"), .5, .36, "white", [[0, 0, 0, .5, .36, 1.03, "*"], [.5, .03, .05, .01, .3, .84, "soft"]]],
+  ballspk: [tr("Kleiner Lautsprecher"), .34, .34, "white", [[.04, .04, 0, .26, .26, .05, "soft"], [0, 0, .05, .34, .34, .2, "*"], [.04, .04, .25, .26, .26, .04, "dark"]]],
+  framespk: [tr("Bild mit Lautsprecher"), .2, 1.36, "white", [[0, 0, 2.3, .2, 1.36, 1.9, "*"], [.2, .1, 2.4, .01, 1.16, 1.7, "soft"], [.21, .3, 2.7, .01, .76, .76, "blue"], [.21, .5, 3.2, .01, .5, .7, "rust"]]],
+  floorspk: [tr("Standlautsprecher"), .9, .8, "dark", [[0, 0, 0, .9, .8, .1, "dark"], [.06, .06, .1, .78, .68, 3.2, "*"], [.84, .14, .3, .01, .52, 2.8, "grey"]]],
+  subwoofer: [tr("Subwoofer"), .52, 1.3, "dark", [[0, 0, 0, .52, 1.3, 1.3, "*"], [.52, .3, .3, .01, .7, .7, "grey"]]],
+  towerfan: [tr("Turmventilator"), .9, .9, "white", towerFan],
+  loft: [tr("Hochbett mit Regal"), 6.2, 3.12, "blue", loftBed],
+  dish: [tr("Geschirrspüler"), 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.15, 2, 1.4, 1.7, .05, .28, "dark"]]],
+  washer: [tr("Waschmaschine"), 2, 2, "white", [[0, 0, 0, 2, 2, 1.8, "*"], [.4, 2, .4, 1.2, .05, 1, "blue"]]],
+  shoes: [tr("Schuhregal"), 1.18, 3.4, "wood", shoeRack],
+  wpanel: [tr("Wandpaneel mit Tablet"), .16, 3.2, "grey", (D) => flipY(D, wallPanel(D))],
+  coat: [tr("Garderobe"), 1, 5, "wood", [[0, 0, 0, 1, 5, 1.2, "*"], [0, 0, 3.2, .8, 5, .3, "*"]]],
+  rug: [tr("Teppich"), 3, 6, "rust", [[0, 0, 0, 3, 6, .08, "*"]]],
+  rug2: [tr("Teppich quadratisch"), 3.6, 3.6, "soft", [[0, 0, 0, 3.6, 3.6, .08, "*"]]],
+  mat: [tr("Fußmatte"), 2.6, 3.2, "dark", [[0, 0, 0, 2.6, 3.2, .1, "*"]]],
+  lamp: [tr("Stehlampe"), .9, .9, "soft", [[.1, .1, 0, .7, .7, .1, "dark"], [.4, .4, .1, .1, .1, 3.5, "dark"], [0, 0, 3.6, .9, .9, .8, "!"]]],
+  tlamp: [tr("Tischlampe"), .9, .9, "soft", [[.25, .25, 0, .4, .4, .12, "dark"], [.38, .38, .12, .14, .14, .5, "dark"], [0, 0, .6, .9, .9, .65, "!"]]],
+  pend: [tr("Hängeleuchte"), 1.4, 1.4, "dark", [[.67, .67, 4.2, .06, .06, 1, "dark"], [0, 0, 3.6, 1.4, 1.4, .6, "!"]]],
+  wlamp: [tr("Wandleuchte"), .6, .8, "white", [[0, .2, 3, .12, .4, .6, "dark"], [.12, 0, 2.95, .48, .8, .7, "!"]]],
+  fairy: [tr("Lichterkette"), .18, 5, "soft", fairy],
+  strip: [tr("LED-Streifen"), .16, 5, "white", (D) => [[0, 0, 4.75, .16, D, .16, "!"]]],
+  cube: [tr("Leuchtwürfel"), 1.3, 1.3, "white", [[0, 0, 0, 1.3, 1.3, 1.3, "!"]]],
+  candle: [tr("Kerzen"), 1, .8, "white", [[0, .3, 0, .3, .3, .75, "*"], [.1, .4, .75, .1, .1, .2, "!"], [.6, 0, 0, .3, .3, .5, "*"], [.7, .1, .5, .1, .1, .2, "!"], [.6, .5, 0, .3, .3, .3, "*"], [.7, .6, .3, .1, .1, .2, "!"]]],
+  lantern: [tr("Laterne"), .9, .9, "white", [[0, 0, 0, .9, .9, .14, "dark"], [.1, .1, .14, .7, .7, .95, "!"], [0, 0, 1.09, .9, .9, .14, "dark"], [.3, .3, 1.23, .3, .3, .14, "dark"]]],
+  ceil: [tr("Deckenleuchte flach"), 2, 2, "white", [[0, 0, 4.75, 2, 2, .2, "!"]]],
+  spot: [tr("Deckenstrahler"), 3, .5, "dark", [[0, .15, 4.85, 3, .2, .1, "dark"], [.1, 0, 4.4, .5, .5, .45, "!"], [1.25, 0, 4.4, .5, .5, .45, "!"], [2.4, 0, 4.4, .5, .5, .45, "!"]]],
+  spot2: [tr("Deckenstrahler zweiflammig"), 1.7, .5, "white", [[0, .15, 4.85, 1.7, .2, .1, "white"], [.15, 0, 4.4, .45, .45, .45, "!"], [1.1, 0, 4.4, .45, .45, .45, "!"]]],
+  lpanel: [tr("Deckenpanel länglich"), 4, 1.1, "white", [[0, 0, 4.85, 4, 1.1, .12, "dark"], [.14, .14, 4.97, 3.72, .82, .03, "!"]]],
+  qpanel: [tr("Deckenpanel quadratisch"), 1.4, 1.4, "white", [[0, 0, 4.85, 1.4, 1.4, .12, "grey"], [.1, .1, 4.97, 1.2, 1.2, .03, "!"]]],
+  pendbar: [tr("Pendelleuchte länglich"), 4, .35, "white", [[1.4, .02, 5, 1.2, .3, .18, "dark"], [1.55, .15, 3.8, .03, .03, 1.2, "dark"], [2.42, .15, 3.8, .03, .03, 1.2, "dark"], [.05, .05, 3.42, 3.9, .25, .1, "!"], [0, 0, 3.52, 4, .35, .28, "dark"]]],
+  dlamp: [tr("Schreibtischlampe"), 1.4, .7, "soft", [[0, .1, 0, .5, .5, .1, "dark"], [.2, .3, .1, .1, .1, 1.1, "dark"], [.2, .3, 1.2, .8, .1, .1, "dark"], [.85, .1, .9, .5, .5, .3, "!"]]],
+  tube: [tr("Lichtsäule"), .7, .7, "white", [[0, 0, 0, .7, .7, .15, "dark"], [.1, .1, .15, .5, .5, 3.9, "!"]]],
+  books: [tr("Bücherregal"), 1.4, 4, "wood", bookshelf],
+  plant: [tr("Pflanze"), 1.4, 1.4, "rust", [[.1, .1, 0, 1.2, 1.2, 1, "*"], [0, 0, 1, 1.4, 1.4, 1.2, "plant"]]],
+  toys: [tr("Spielzeugkiste"), 1.6, 1.6, "rust", [[0, 0, 0, 1.6, 1.6, .9, "*"]]],
+  piano: [tr("Klavier"), 5, 1.8, "dark", [[0, 0, 0, 5, .9, 3.2, "*"], [0, .9, 1.4, 5, .9, .4, "*"], [.3, 1, 1.8, 4.4, .6, .06, "white"]]],
+  xmas: [tr("Weihnachtsbaum"), 2.4, 2.4, "plant", [[1, 1, 0, .4, .4, .6, "wood"], [0, 0, .6, 2.4, 2.4, 1.1, "*"], [.4, .4, 1.7, 1.6, 1.6, 1.1, "*"], [.8, .8, 2.8, .8, .8, 1, "*"],
     [2.4, .3, .8, .1, .16, .16, "!"], [2.4, 1.5, 1.2, .1, .16, .16, "!"], [.4, 2.4, 1.2, .16, .1, .16, "!"], [1.6, 2.4, .8, .16, .1, .16, "!"], [2, .8, 1.9, .1, .16, .16, "!"], [2, 1.6, 2.3, .1, .16, .16, "!"], [.8, 2, 2.3, .16, .1, .16, "!"], [1.5, 2, 1.9, .16, .1, .16, "!"], [1.05, 1.05, 3.8, .3, .3, .3, "!"]]],
-  server: ["Netzwerkschrank", 3.05, 3, "dark", [[0, 0, 0, 3, 3, 4.2, "*"], [3, .4, .8, .05, 2.2, .3, "blue"], [3, .4, 1.8, .05, 2.2, .3, "blue"]]],
-  fuse: ["Sicherungskasten", .5, 2.4, "white", [[0, 0, 1.2, .5, 2.4, 3, "*"]]],
-  crate: ["Kiste", 2.8, 1.4, "wood", [[0, 0, 0, 2.8, 1.4, 2.4, "*"]]],
-  part: ["Trennwand", .35, 4, "white", [[0, 0, 0, .35, 4, 5.2, "*"]]],          // Laenge einstellbar (l)
-  half: ["Halbhohe Wand", .35, 4, "white", [[0, 0, 0, .35, 4, 1.6, "*"]]],
-  pillar: ["Säule", 1, 1, "white", [[0, 0, 0, 1, 1, 5.2, "*"]]],
-  leaf: ["Türblatt", .3, 3.2, "wood", [[0, 0, 0, .3, 3.2, 4, "*"]]],
-  gtable: ["Gartentisch", 2.8, 2.6, "wood", [[0, 0, 0, 2.8, 2.6, 1.3, "*"]]],
-  gchair: ["Gartensessel", 1.4, 1.6, "soft", [[0, 0, 0, 1.4, 1.6, 1, "*"]]],
-  grill: ["Grill", 1.8, 1.2, "dark", [[.2, .2, 0, 1.4, .8, 1.2, "white"], [0, 0, 1.2, 1.8, 1.2, .8, "*"]]],
-  glasstable: ["Gartentisch mit Glasplatte", 5, 3, "grey", [[0, 0, 0, .28, .28, 1.35, "*"], [4.72, 0, 0, .28, .28, 1.35, "*"], [0, 2.72, 0, .28, .28, 1.35, "*"], [4.72, 2.72, 0, .28, .28, 1.35, "*"], [0, 0, 1.35, 5, 3, .16, "*"], [.18, .18, 1.51, 2.26, 2.64, .02, "dark"], [2.56, .18, 1.51, 2.26, 2.64, .02, "dark"]]],
-  highchair: ["Hochlehner", 1.7, 1.6, "dark", highChair],
-  gasgrill: ["Gasgrill", 1.78, 4.2, "dark", gasGrill],
-  raisedbed: ["Hochbeet", 2, 4, "brown", raisedBed],
-  battery: ["Batteriespeicher", 1, 1.6, "grey", [[0, 0, 0, .95, 1.6, .55, "*"], [0, 0, .58, .95, 1.6, .55, "*"], [0, 0, 1.16, .95, 1.6, .55, "*"], [0, 0, 1.74, .95, 1.6, .75, "*"], [.95, .55, 2.15, .02, .5, .1, "plant"]]],
-  slatfence: ["Sichtschutz aus Holz", .24, 8, "brown", slatFence],
-  zipscreen: ["Senkrechtmarkise", .35, 10, "dark", zipScreen],
-  pergola: ["Pergola mit Lamellen", 8, 20, "dark", pergola],      // 2,4 x 6 m
-  panel: ["Solarmodul", 3.6, 3.6, "panel", [[0, 0, .2, 3.6, 3.6, .4, "*"]]],
+  server: [tr("Netzwerkschrank"), 3.05, 3, "dark", [[0, 0, 0, 3, 3, 4.2, "*"], [3, .4, .8, .05, 2.2, .3, "blue"], [3, .4, 1.8, .05, 2.2, .3, "blue"]]],
+  fuse: [tr("Sicherungskasten"), .5, 2.4, "white", [[0, 0, 1.2, .5, 2.4, 3, "*"]]],
+  crate: [tr("Kiste"), 2.8, 1.4, "wood", [[0, 0, 0, 2.8, 1.4, 2.4, "*"]]],
+  part: [tr("Trennwand"), .35, 4, "white", [[0, 0, 0, .35, 4, 5.2, "*"]]],          // Laenge einstellbar (l)
+  half: [tr("Halbhohe Wand"), .35, 4, "white", [[0, 0, 0, .35, 4, 1.6, "*"]]],
+  pillar: [tr("Säule"), 1, 1, "white", [[0, 0, 0, 1, 1, 5.2, "*"]]],
+  leaf: [tr("Türblatt"), .3, 3.2, "wood", [[0, 0, 0, .3, 3.2, 4, "*"]]],
+  gtable: [tr("Gartentisch"), 2.8, 2.6, "wood", [[0, 0, 0, 2.8, 2.6, 1.3, "*"]]],
+  gchair: [tr("Gartensessel"), 1.4, 1.6, "soft", [[0, 0, 0, 1.4, 1.6, 1, "*"]]],
+  grill: [tr("Grill"), 1.8, 1.2, "dark", [[.2, .2, 0, 1.4, .8, 1.2, "white"], [0, 0, 1.2, 1.8, 1.2, .8, "*"]]],
+  glasstable: [tr("Gartentisch mit Glasplatte"), 5, 3, "grey", [[0, 0, 0, .28, .28, 1.35, "*"], [4.72, 0, 0, .28, .28, 1.35, "*"], [0, 2.72, 0, .28, .28, 1.35, "*"], [4.72, 2.72, 0, .28, .28, 1.35, "*"], [0, 0, 1.35, 5, 3, .16, "*"], [.18, .18, 1.51, 2.26, 2.64, .02, "dark"], [2.56, .18, 1.51, 2.26, 2.64, .02, "dark"]]],
+  highchair: [tr("Hochlehner"), 1.7, 1.6, "dark", highChair],
+  gasgrill: [tr("Gasgrill"), 1.78, 4.2, "dark", gasGrill],
+  raisedbed: [tr("Hochbeet"), 2, 4, "brown", raisedBed],
+  battery: [tr("Batteriespeicher"), 1, 1.6, "grey", [[0, 0, 0, .95, 1.6, .55, "*"], [0, 0, .58, .95, 1.6, .55, "*"], [0, 0, 1.16, .95, 1.6, .55, "*"], [0, 0, 1.74, .95, 1.6, .75, "*"], [.95, .55, 2.15, .02, .5, .1, "plant"]]],
+  slatfence: [tr("Sichtschutz aus Holz"), .24, 8, "brown", slatFence],
+  zipscreen: [tr("Senkrechtmarkise"), .35, 10, "dark", zipScreen],
+  pergola: [tr("Pergola mit Lamellen"), 8, 20, "dark", pergola],      // 2,4 x 6 m
+  panel: [tr("Solarmodul"), 3.6, 3.6, "panel", [[0, 0, .2, 3.6, 3.6, .4, "*"]]],
   /* Flachdach: PV-Reihe aus liegenden Modulen (gezeichnet von pvRow), Ablauf im Kiesbett, Luefterrohr */
-  pvrow: ["PV-Reihe, geneigt", 3.8, 11.74, "dark", (D) => [[0, 0, .3, 3.8, D, 1.1, "*"]]],
-  gully: ["Dachablauf im Kies", 3, 3, "white", [[0, 0, 0, 3, 3, .06, "stone"], [1, 1, .06, 1, 1, .1, "*"], [1.3, 1.3, .16, .4, .4, .02, "grey"]]],
-  vent: ["Lüfterrohr", .7, .7, "dark", [[.1, .1, 0, .5, .5, .75, "*"], [0, 0, .75, .7, .7, .14, "*"]]],
-  bike: ["Fahrrad", .5, 5.4, "blue", [[0, 0, 0, .5, 1.7, 1.7, "dark"], [0, 3.7, 0, .5, 1.7, 1.7, "dark"], [.1, 1.2, 1, .3, 3, .5, "*"], [.1, 1.8, 1.5, .3, .8, .7, "dark"]]],
-  car: ["Auto", 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
-  tree: ["Baum", 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
+  pvrow: [tr("PV-Reihe, geneigt"), 3.8, 11.74, "dark", (D) => [[0, 0, .3, 3.8, D, 1.1, "*"]]],
+  gully: [tr("Dachablauf im Kies"), 3, 3, "white", [[0, 0, 0, 3, 3, .06, "stone"], [1, 1, .06, 1, 1, .1, "*"], [1.3, 1.3, .16, .4, .4, .02, "grey"]]],
+  vent: [tr("Lüfterrohr"), .7, .7, "dark", [[.1, .1, 0, .5, .5, .75, "*"], [0, 0, .75, .7, .7, .14, "*"]]],
+  bike: [tr("Fahrrad"), .5, 5.4, "blue", [[0, 0, 0, .5, 1.7, 1.7, "dark"], [0, 3.7, 0, .5, 1.7, 1.7, "dark"], [.1, 1.2, 1, .3, 3, .5, "*"], [.1, 1.8, 1.5, .3, .8, .7, "dark"]]],
+  car: [tr("Auto"), 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
+  tree: [tr("Baum"), 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
 };
 export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "cabinbed", "tvpanel", "cordsofa", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen", "pvrow"];      // Moebel mit einstellbarer Laenge
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
@@ -394,10 +395,10 @@ export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "pendbar", "cei
 export const CEILING = ["pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "cfan"];                      // haengen von der Decke
 export const ALOFT = ["ceil", "lpanel", "qpanel", "spot", "spot2", "cfan"];                                // direkt unter der Decke, im Bild ueber allem
 // Feste Lichtfarben; ohne Angabe leuchtet die Leuchte wie die Lampe in Home Assistant
-export const GLOWS = { warm: ["Warmweiß", [255, 180, 90]], neutral: ["Neutralweiß", [255, 226, 180]], kalt: ["Kaltweiß", [205, 226, 255]], rot: ["Rot", [255, 70, 60]], orange: ["Orange", [255, 130, 30]], gruen: ["Grün", [80, 220, 110]], tuerkis: ["Türkis", [60, 215, 215]], blau: ["Blau", [70, 120, 255]], violett: ["Violett", [165, 85, 255]], pink: ["Pink", [255, 90, 180]] };
+export const GLOWS = { warm: [tr("Warmweiß"), [255, 180, 90]], neutral: [tr("Neutralweiß"), [255, 226, 180]], kalt: [tr("Kaltweiß"), [205, 226, 255]], rot: [tr("Rot"), [255, 70, 60]], orange: [tr("Orange"), [255, 130, 30]], gruen: [tr("Grün"), [80, 220, 110]], tuerkis: [tr("Türkis"), [60, 215, 215]], blau: [tr("Blau"), [70, 120, 255]], violett: [tr("Violett"), [165, 85, 255]], pink: [tr("Pink"), [255, 90, 180]] };
 /* Zu einer echten Lampe die passende Leuchte vorschlagen, nach Name und Symbol */
-const GUESS = [[/ambi/, "tva"], [/baum|tree/, "xmas"], [/kette|string-light/, "fairy"], [/strip|led|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk-lamp/, "dlamp"], [/steh|floor-lamp/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|chandelier/, "pend"],
-  [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
+const GUESS = [[/ambi/, "tva"], [/baum|tree/, "xmas"], [/kette|string[ -]light/, "fairy"], [/strip|led|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk[ -]lamp/, "dlamp"], [/steh|floor[ -]lamp|standing/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|pendant|chandelier/, "pend"],
+  [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|bedside|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
 export const guessLight = (name, icon) => (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, "lamp"])[1];
 export const HUNG = ["wlamp", "fairy", "strip", "curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids", "framespk"];                      // haengen an der Wand
 export const ONTOP = ["tlamp", "dlamp", "candle", "pend", "pendbar", "soundbar", "speaker", "ballspk"];                     // stehen auf Moebeln oder haengen darueber
@@ -415,14 +416,14 @@ export const ITEM_GROUPS = {
   Deko: ["rug", "rug2", "plant", "bigplant", "orchids", "picture", "guitars", "curtain", "fan", "towerfan", "cfan"],
   Draußen: ["gtable", "glasstable", "gchair", "highchair", "grill", "gasgrill", "raisedbed", "slatfence", "zipscreen", "battery", "lantern", "pergola", "tree", "bike", "car", "panel", "pvrow", "gully", "vent"],
 };
-export const COLORS = { wood: "Holz", white: "Weiß", soft: "Leinen", rust: "Ziegel", brown: "Dunkelbraun", blue: "Blau", plant: "Grün", grey: "Grau", stone: "Beige Fliesen", dark: "Dunkel" };
+export const COLORS = { wood: tr("Holz"), white: tr("Weiß"), soft: tr("Leinen"), rust: tr("Ziegel"), brown: tr("Dunkelbraun"), blue: tr("Blau"), plant: tr("Grün"), grey: tr("Grau"), stone: tr("Beige Fliesen"), dark: tr("Dunkel") };
 // Boden: Name, Muster (1 = Dielen, 2 = Fliesen, 3 = Dielen mit versetzten Stoessen und Maserung, 4 = Gruendach, 0 = glatt). Farben stehen im CSS (--fl-...).
-export const FLOORS = { holz: ["Holz", 1], hell: ["Helles Holz", 1], eiche: ["Graue Eiche", 3], dunkel: ["Dunkles Holz", 1], fliese: ["Helle Fliesen", 2], sand: ["Beige Fliesen", 2], anthrazit: ["Dunkle Fliesen", 2], teppich: ["Teppichboden", 0], deck: ["Terrassendielen", 1], rasen: ["Rasen", 0], gruendach: ["Gründach mit Kiesrand", 4] };
-export const WALLS = { creme: "Creme", weiss: "Weiß", grau: "Grau", salbei: "Salbei", himmel: "Himmelblau", rose: "Rosé", ocker: "Ocker", keine: "Keine Wände (im Freien)" };
+export const FLOORS = { holz: [tr("Holz"), 1], hell: [tr("Helles Holz"), 1], eiche: [tr("Graue Eiche"), 3], dunkel: [tr("Dunkles Holz"), 1], fliese: [tr("Helle Fliesen"), 2], sand: [tr("Beige Fliesen"), 2], anthrazit: [tr("Dunkle Fliesen"), 2], teppich: [tr("Teppichboden"), 0], deck: [tr("Terrassendielen"), 1], rasen: [tr("Rasen"), 0], gruendach: [tr("Gründach mit Kiesrand"), 4] };
+export const WALLS = { creme: tr("Creme"), weiss: tr("Weiß"), grau: tr("Grau"), salbei: tr("Salbei"), himmel: tr("Himmelblau"), rose: tr("Rosé"), ocker: tr("Ocker"), keine: tr("Keine Wände (im Freien)") };
 // Oeffnungen in der Wand: Name, Breite, unten, oben, Art der Fuellung, Farbe (Tuerblatt oder Rahmen)
-export const OPS = { win: ["Fenster", 4, 1.9, 4.6, "glass", "white"], french: ["Balkontür", 11 / 3, 0, 4.7, "glass", "white"], exit: ["Haustür", 8 / 3, 0, 4.4, "wood", "wood"], door: ["Zimmertür", 2, 0, 4.2, "white", "white"], gap: ["Durchgang", 3, 0, 4.4, "none", "white"], rad: ["Heizkörper", 8 / 3, .63, 2.3, "rad", "white"] };
+export const OPS = { win: [tr("Fenster"), 4, 1.9, 4.6, "glass", "white"], french: [tr("Balkontür"), 11 / 3, 0, 4.7, "glass", "white"], exit: [tr("Haustür"), 8 / 3, 0, 4.4, "wood", "wood"], door: [tr("Zimmertür"), 2, 0, 4.2, "white", "white"], gap: [tr("Durchgang"), 3, 0, 4.4, "none", "white"], rad: [tr("Heizkörper"), 8 / 3, .63, 2.3, "rad", "white"] };
 // Haushaltsgeraete, die ihren Zustand im Bild zeigen koennen (it.e = Zustandssensor, "-" = nicht)
-export const MACHINES = { washer: /wasch|wash|trockn|dry/i, dish: /geschirr|sp(ü|ue)l|dish/i, stove: /herd|ofen|oven|hob|kochfeld/i };
+export const MACHINES = { washer: /wasch|wash|trockn|dry/i, dish: /geschirr|sp(ü|ue)l|dish/i, stove: /herd|ofen|oven|hob|kochfeld|stove|cooktop/i };
 /* Standardmasse fuer das ganze Haus: { win: { w, h, u, c, n }, ... } in Metern, siehe Einstellungen.
  * Sie gelten ueberall, wo ein Fenster oder eine Tuer keine eigene Angabe hat. */
 let STD = {};
@@ -435,46 +436,46 @@ export const panesOf = (op, w = op.w || opWidth(op.t)) => OPS[op.t][4] !== "glas
 /* Oeffnungsrichtung. Anschlag links oder rechts, so wie man die Tuer im Bild sieht (op.s),
  * op.v = 1: oeffnet nach aussen. Vom Flur aus gehen Zimmertueren von allein in das Zimmer. */
 export const swingOf = (op, l, q) => ({ side: op.s || (q.ax === "x" ? "l" : "r"), out: op.v != null ? !!op.v : !!l.hall && op.t === "door" });
-export const SHAPES = { "": "Rechteck", l: "L-Form", t: "T-Form", u: "U-Form", z: "Z-Form", f: "Flur-Form" };
-export const HEIGHTS = { hoch: "Hoch", niedrig: "Niedrig", keine: "Offen" };
+export const SHAPES = { "": tr("Rechteck"), l: tr("L-Form"), t: tr("T-Form"), u: tr("U-Form"), z: tr("Z-Form"), f: tr("Flur-Form") };
+export const HEIGHTS = { hoch: tr("Hoch"), niedrig: tr("Niedrig"), keine: tr("Offen") };
 
 /* ---------- Vorlagen: passen sich nach Name oder Symbol des Raums an ------- */
 const I = (t, x, y, r = 0, c) => ({ t, x, y, r, ...(c ? { c } : {}) });
 export const TEMPLATES = {
-  bed: ["Schlafzimmer", [I("bed", .4, 2.6)]],
-  sofa: ["Wohnzimmer", [I("sofa", .5, 2), I("coffee", 5, 3.6), I("low", 8.6, 3)]],
-  desk: ["Büro", [I("desk", 1, .5), I("ochair", 3.6, 4)]],
-  kids: ["Kinderzimmer", [I("single", .5, .6, 1), I("dresser", 6, .5), I("toys", 5.5, 5)]],
-  kitchen: ["Küche", [I("fridge", .4, .4), I("counter", 2.4, .4), I("island", 3.2, 4.8)]],
-  table: ["Esszimmer", [I("dtable", 2.6, 3.6), I("stool", 1.2, 4.7), I("stool", 4.7, 2.2), I("stool", 8.2, 4.7), I("stool", 4.7, 7.2)]],
-  bath: ["Badezimmer", [I("tub", .6, .6), I("vanity", .5, 6)]],
+  bed: [tr("Schlafzimmer"), [I("bed", .4, 2.6)]],
+  sofa: [tr("Wohnzimmer"), [I("sofa", .5, 2), I("coffee", 5, 3.6), I("low", 8.6, 3)]],
+  desk: [tr("Büro"), [I("desk", 1, .5), I("ochair", 3.6, 4)]],
+  kids: [tr("Kinderzimmer"), [I("single", .5, .6, 1), I("dresser", 6, .5), I("toys", 5.5, 5)]],
+  kitchen: [tr("Küche"), [I("fridge", .4, .4), I("counter", 2.4, .4), I("island", 3.2, 4.8)]],
+  table: [tr("Esszimmer"), [I("dtable", 2.6, 3.6), I("stool", 1.2, 4.7), I("stool", 4.7, 2.2), I("stool", 8.2, 4.7), I("stool", 4.7, 7.2)]],
+  bath: [tr("Badezimmer"), [I("tub", .6, .6), I("vanity", .5, 6)]],
   wc: ["WC", [I("toilet", .5, 3.6), I("basin", 6, .5)]],
-  hall: ["Flur", [I("coat", .4, 1.6), I("rug", 3.6, 2.4)]],
-  shelf: ["Abstellraum", [I("heavy", .5, 1)]],
-  rack: ["Technik", [I("server", 1, 1)]],
-  terrace: ["Balkon oder Terrasse", [I("gtable", 3.6, 3.8), I("gchair", 1.4, 4.2), I("gchair", 7.2, 4.2), I("plant", .9, .9), I("plant", 7.7, .9)]],
-  solar: ["Solaranlage", [I("panel", 1, 1), I("panel", 5.2, 1), I("panel", 1, 5.2), I("panel", 5.2, 5.2)]],
-  bikes: ["Schuppen", [I("bike", 1.4, 1), I("bike", 3.6, 1, 0, "rust"), I("crate", 6.4, .5)]],
-  door: ["Eingang", [I("leaf", .4, 3.2), I("mat", 2.2, 3.2), I("plant", .7, 7.3)]],
-  plain: ["Leer", []],
+  hall: [tr("Flur"), [I("coat", .4, 1.6), I("rug", 3.6, 2.4)]],
+  shelf: [tr("Abstellraum"), [I("heavy", .5, 1)]],
+  rack: [tr("Technik"), [I("server", 1, 1)]],
+  terrace: [tr("Balkon oder Terrasse"), [I("gtable", 3.6, 3.8), I("gchair", 1.4, 4.2), I("gchair", 7.2, 4.2), I("plant", .9, .9), I("plant", 7.7, .9)]],
+  solar: [tr("Solaranlage"), [I("panel", 1, 1), I("panel", 5.2, 1), I("panel", 1, 5.2), I("panel", 5.2, 5.2)]],
+  bikes: [tr("Schuppen"), [I("bike", 1.4, 1), I("bike", 3.6, 1, 0, "rust"), I("crate", 6.4, .5)]],
+  door: [tr("Eingang"), [I("leaf", .4, 3.2), I("mat", 2.2, 3.2), I("plant", .7, 7.3)]],
+  plain: [tr("Leer"), []],
   /* Raeume nach Fotos. Dritter Wert: Groesse, fuer die sie gedacht sind (in anderen Raeumen ruecken die Moebel mit), Boden und Wandfarbe */
-  bed2: ["Schlafzimmer mit Einbauschrank", [{ ...I("fitted", 0, 1.4), l: 11.4 }, { ...I("curtain", 3.4, 0, 1), l: 5.4 }, I("fan", 2.7, .5), I("boxspring", 5, 2.2, 2), I("relax", 6.2, 9, 2), { ...I("media", 6.4, 12.4, 3), l: 5.6 }], { w: 12, d: 13.2, floor: "eiche", wall: "weiss" }],
-  desk2: ["Büro mit Vitrinenwand", [{ ...I("showcase", 0, .2), l: 12 }, { ...I("showcase", 0, 12.55, 3), l: 1.8 }, { ...I("curtain", 2.2, 0, 1), l: 9 }, I("liftj", 1.7, 4.6, 2), I("gamer", 3.4, 2.4, 2), { ...I("cubes2", 10.7, 7.6, 2), l: 1.4 }, I("stickvac", 11.25, 5.4, 2)], { w: 12, d: 14, floor: "eiche", wall: "weiss" }],
-  bath2: ["Bad mit Dusche und Wanne", [I("washer", 0, .2, 3, "dark"), { ...I("bath2", 0, 2.7), l: 7 }, I("tubt", 6.8, 0, 1), { ...I("part", 5.1, 6.05, 1, "stone"), l: 4.4, ih: 2.1 }, I("walkin", 5.1, 6.4, 2), I("towel", 6, 10.45, 1), I("tallbath", 7.9, 13.3, 3)], { w: 9.5, d: 14.5, floor: "sand", wall: "weiss" }],
-  hall2: ["Flur mit Spiegelschrank", [{ ...I("shoes", 0, .4), l: 3.4 }, { ...I("wpanel", 0, .5), l: 3.2 }, { ...I("mirrorcase", 0, 7.4), l: 8.4 }, I("mat", 3.4, .4, 1)], { w: 7, d: 16, floor: "eiche", wall: "weiss" }],
-  kitchen2: ["Küche in L-Form", [{ ...I("sinkrow", 0, 0, 1), l: 9.6 }, { ...I("orchids", 2.6, 0, 1), l: 5.6 }, { ...I("cookrow", 9.9, 2.1, 2), l: 4.4 }, I("tallunit", 9.92, 6.6, 2), I("lpanel", 3.6, 4.4), { ...I("picture", 0, 2.3), l: 1.5 }], { w: 12, d: 10, floor: "eiche", wall: "weiss" }],
-  dining2: ["Esszimmer mit Holztisch", [{ ...I("guitars", 0, 3), l: 4.8 }, { ...I("bench", .1, 2.6), l: 5.4 }, I("ttable", 4, 4.4), I("shell", 4.5, 2.7, 1), I("shell", 6.9, 2.7, 1), I("shell", 4.5, 7.9, 3), I("shell", 6.9, 7.9, 3), I("shell", 2.6, 5.2), I("shell", 10.9, 5.2, 2), I("pendbar", 5.5, 5.9)], { w: 13.5, d: 11.5, floor: "eiche", wall: "weiss" }],
-  sofa2: ["Wohnzimmer mit Ledersofas", [{ ...I("woodsofa", .3, .4, 1), l: 5 }, { ...I("woodsofa", 6.4, 1.6, 2), l: 6.9 }, I("coffee", 2.6, 4.6), I("bigplant", .4, 7), I("lamp", 5.6, .3), { ...I("picture", 1.6, 0, 1), l: 2.4 }, { ...I("picture", 0, 3), l: 2.4 }, { ...I("lowbooks", 4.2, 12.8, 3), l: 9 }, I("cfan", 4.4, 5.4), I("spot", 1.6, 3.4), I("spot", 9.6, 8.6), I("tv", 13, 4.4, 2)], { w: 14, d: 14, floor: "eiche", wall: "weiss" }],
-  wc2: ["Gäste-WC mit Vorwand", [{ ...I("guestwc", 0, 0), l: 4.6 }, I("qpanel", 2, 1.8)], { w: 5.4, d: 5, floor: "sand", wall: "weiss" }],
+  bed2: [tr("Schlafzimmer mit Einbauschrank"), [{ ...I("fitted", 0, 1.4), l: 11.4 }, { ...I("curtain", 3.4, 0, 1), l: 5.4 }, I("fan", 2.7, .5), I("boxspring", 5, 2.2, 2), I("relax", 6.2, 9, 2), { ...I("media", 6.4, 12.4, 3), l: 5.6 }], { w: 12, d: 13.2, floor: "eiche", wall: "weiss" }],
+  desk2: [tr("Büro mit Vitrinenwand"), [{ ...I("showcase", 0, .2), l: 12 }, { ...I("showcase", 0, 12.55, 3), l: 1.8 }, { ...I("curtain", 2.2, 0, 1), l: 9 }, I("liftj", 1.7, 4.6, 2), I("gamer", 3.4, 2.4, 2), { ...I("cubes2", 10.7, 7.6, 2), l: 1.4 }, I("stickvac", 11.25, 5.4, 2)], { w: 12, d: 14, floor: "eiche", wall: "weiss" }],
+  bath2: [tr("Bad mit Dusche und Wanne"), [I("washer", 0, .2, 3, "dark"), { ...I("bath2", 0, 2.7), l: 7 }, I("tubt", 6.8, 0, 1), { ...I("part", 5.1, 6.05, 1, "stone"), l: 4.4, ih: 2.1 }, I("walkin", 5.1, 6.4, 2), I("towel", 6, 10.45, 1), I("tallbath", 7.9, 13.3, 3)], { w: 9.5, d: 14.5, floor: "sand", wall: "weiss" }],
+  hall2: [tr("Flur mit Spiegelschrank"), [{ ...I("shoes", 0, .4), l: 3.4 }, { ...I("wpanel", 0, .5), l: 3.2 }, { ...I("mirrorcase", 0, 7.4), l: 8.4 }, I("mat", 3.4, .4, 1)], { w: 7, d: 16, floor: "eiche", wall: "weiss" }],
+  kitchen2: [tr("Küche in L-Form"), [{ ...I("sinkrow", 0, 0, 1), l: 9.6 }, { ...I("orchids", 2.6, 0, 1), l: 5.6 }, { ...I("cookrow", 9.9, 2.1, 2), l: 4.4 }, I("tallunit", 9.92, 6.6, 2), I("lpanel", 3.6, 4.4), { ...I("picture", 0, 2.3), l: 1.5 }], { w: 12, d: 10, floor: "eiche", wall: "weiss" }],
+  dining2: [tr("Esszimmer mit Holztisch"), [{ ...I("guitars", 0, 3), l: 4.8 }, { ...I("bench", .1, 2.6), l: 5.4 }, I("ttable", 4, 4.4), I("shell", 4.5, 2.7, 1), I("shell", 6.9, 2.7, 1), I("shell", 4.5, 7.9, 3), I("shell", 6.9, 7.9, 3), I("shell", 2.6, 5.2), I("shell", 10.9, 5.2, 2), I("pendbar", 5.5, 5.9)], { w: 13.5, d: 11.5, floor: "eiche", wall: "weiss" }],
+  sofa2: [tr("Wohnzimmer mit Ledersofas"), [{ ...I("woodsofa", .3, .4, 1), l: 5 }, { ...I("woodsofa", 6.4, 1.6, 2), l: 6.9 }, I("coffee", 2.6, 4.6), I("bigplant", .4, 7), I("lamp", 5.6, .3), { ...I("picture", 1.6, 0, 1), l: 2.4 }, { ...I("picture", 0, 3), l: 2.4 }, { ...I("lowbooks", 4.2, 12.8, 3), l: 9 }, I("cfan", 4.4, 5.4), I("spot", 1.6, 3.4), I("spot", 9.6, 8.6), I("tv", 13, 4.4, 2)], { w: 14, d: 14, floor: "eiche", wall: "weiss" }],
+  wc2: [tr("Gäste-WC mit Vorwand"), [{ ...I("guestwc", 0, 0), l: 4.6 }, I("qpanel", 2, 1.8)], { w: 5.4, d: 5, floor: "sand", wall: "weiss" }],
   /* Die lange Reihe liegt an der vorderen Kante, das Paar an der linken Stirnseite; beide fallen nach aussen ab */
-  roof2: ["Flachdach mit PV", [{ ...I("pvrow", 2.4, 2.2, 2), l: 11.74 }, { ...I("pvrow", 6.6, 22.7, 1), l: 35.22 }, I("gully", 9.4, 13.4), I("gully", 32, 8.6), I("vent", 9, .9), I("vent", 24, .9)], { w: 45, d: 30, floor: "gruendach", wall: "keine", rail: 3 }],
+  roof2: [tr("Flachdach mit PV"), [{ ...I("pvrow", 2.4, 2.2, 2), l: 11.74 }, { ...I("pvrow", 6.6, 22.7, 1), l: 35.22 }, I("gully", 9.4, 13.4), I("gully", 32, 8.6), I("vent", 9, .9), I("vent", 24, .9)], { w: 45, d: 30, floor: "gruendach", wall: "keine", rail: 3 }],
 };
 const RULES = [
-  [/bed|schlaf/, "bed"], [/sofa|wohn/, "sofa"], [/chair-rolling|desk|b(ü|u)ro|studio|arbeit/, "desk"],
-  [/controller|kinder|teddy/, "kids"], [/fridge|stove|k(ü|u)che/, "kitchen"], [/bowl|table|ess/, "table"],
-  [/shower|bath|bad/, "bath"], [/paper-roll|toilet|wc/, "wc"], [/solar|pv/, "solar"],
-  [/balcony|balkon|terras|garten/, "terrace"], [/garage|schuppen|bike/, "bikes"], [/door|eingang/, "door"],
-  [/hanger|flur|diele/, "hall"], [/nas|server|netzwerk|fuse|sicherung/, "rack"], [/cart|tools|abstell|technik|keller/, "shelf"],
+  [/bed|schlaf/, "bed"], [/sofa|wohn|living|lounge/, "sofa"], [/chair-rolling|desk|b(ü|u)ro|studio|arbeit|office|study/, "desk"],
+  [/controller|kinder|teddy|kids|child|nursery|playroom/, "kids"], [/fridge|stove|k(ü|u)che|kitchen/, "kitchen"], [/bowl|table|ess|dining/, "table"],
+  [/shower|bath|bad/, "bath"], [/paper-roll|toilet|wc|restroom/, "wc"], [/solar|pv/, "solar"],
+  [/balcony|balkon|terras|garten|terrace|patio|garden/, "terrace"], [/garage|schuppen|bike|shed/, "bikes"], [/door|eingang|entrance|entry/, "door"],
+  [/hanger|flur|diele|hallway|corridor/, "hall"], [/nas|server|netzwerk|network|fuse|sicherung/, "rack"], [/cart|tools|abstell|technik|keller|storage|utility|basement|laundry/, "shelf"],
 ];
 export const templateLook = (kind) => {
   const out = kind === "terrace" || kind === "solar";
@@ -966,7 +967,7 @@ function roomParts(l, info, o) {
     if (SPEAKERS.includes(c.t) && c.v && !o.edit) {
       const on = info.soundOn?.(c.v), top = P(c.x + iw / 2, c.y + id / 2, (c.z || 0) + Math.max(...itemBoxes({ ...c, z: 0 }, H, low).map((b) => b.z + b.h)) + .5), o0 = P(0, 0, 0), o1 = P(1, 0, 0), k = Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) * (low ? .09 : .06);      // Groesse nach dem Massstab des Bildes
       const n2 = on ? `<g class="note" transform="translate(${top[0].toFixed(2)} ${top[1].toFixed(2)}) scale(${k})"><path d="M21,3V15.5A3.5,3.5 0 0,1 17.5,19A3.5,3.5 0 0,1 14,15.5A3.5,3.5 0 0,1 17.5,12C18.04,12 18.55,12.12 19,12.34V6.47L9,8.6V17.5A3.5,3.5 0 0,1 5.5,21A3.5,3.5 0 0,1 2,17.5A3.5,3.5 0 0,1 5.5,14C6.04,14 6.55,14.12 7,14.34V6L21,3Z" transform="translate(-12 -24)"/></g>` : "";
-      return o.tap && info.soundName?.(c.v) ? `<g class="hr tapl" data-act="mopen" data-e="${c.v.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.soundName(c.v)} bedienen">${g}${n2}</g>` : g + n2;
+      return o.tap && info.soundName?.(c.v) ? `<g class="hr tapl" data-act="mopen" data-e="${c.v.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${tr("{0} bedienen", info.soundName(c.v))}">${g}${n2}</g>` : g + n2;
     }
     return !o.edit ? g : `<g class="mv" data-drag="item" data-id="${n}">${g}${poly([P(c.x, c.y, z), P(c.x + iw, c.y, z), P(c.x + iw, c.y + id, z), P(c.x, c.y + id, z)], "transparent", o.sel === n ? ' class="picked"' : "")}</g>`;
   };
@@ -1228,7 +1229,7 @@ export function floorPicture(rooms, pos, o, esc) {
   const roof = o.roof || [], b = o.box || [...at, ...roof].reduce((q, r) => [Math.min(q[0], r.x), Math.min(q[1], r.y), Math.max(q[2], r.x + r.w), Math.max(q[3], r.y + r.d)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => n + (i < 2 ? -m : m));
   const left = (b[0] - b[3]) * .866 * S, right = (b[2] - b[1]) * .866 * S, tall = Math.max(0, ...at.map((r) => liftOf(r.look))), top = o.edit ? (b[0] + b[1]) * .5 * S - tall * S : Math.min((b[0] + b[1]) * .5 * S, ...at.map((r) => (r.x + r.y) * .5 * S - liftOf(r.look) * S)), low = (b[2] + b[3]) * .5 * S, P = projector();
   const hit = new Set(o.edit ? at.filter((r) => at.some((q) => q !== r && liftOf(q.look) === liftOf(r.look) && overlaps(q, r))).map((r) => r.id) : []);
-  const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? "Licht an" : "", r.info.motion ? "Belegt" : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
+  const hook = (r, first) => o.names ? 'class="hr"' : o.edit ? `class="mv" data-drag="room" data-id="${esc(r.id)}"` : `class="hr" data-act="room" data-id="${esc(r.id)}"${first ? ` role="button" tabindex="0" aria-label="${esc([r.name, r.note, r.info.lit ? tr("Licht an") : "", r.info.motion ? tr("Belegt") : ""].filter(Boolean).join(", "))}"` : ' aria-hidden="true"'}`;
   const near = (r) => at.filter((q) => q !== r && (q.look.wall !== "keine" && liftOf(q.look) === liftOf(r.look) || baseOf(q.look) && liftOf(q.look) > liftOf(r.look))).flatMap((q) => geometry(q.look).rects.map((k) => ({ x: q.x + k.x - r.x, y: q.y + k.y - r.y, w: k.w, d: k.d })));
   // Raeume, die ohne Wand ineinander uebergehen: dort endet ein Lichtschein nicht an der Raumgrenze
   const outside = (r) => r.look.wall === "keine", gate = (p, q) => geometry(p.look).walls.some((w) => w.back && wallStyle(p.look, w).h === "keine" && geometry(q.look).rects.some((k) => {

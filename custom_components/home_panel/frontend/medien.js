@@ -11,6 +11,7 @@
  * Zustand des Players: a._mp (grosses Fenster) oder a._mv (Ansicht "Medien"), cur() ist der sichtbare.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
+import { tr, LOC } from "./texte.js?v=0.54.0";
 export const MEDIA = "__medien";        // Auswahl "Medien" neben den Etagen
 const MA = "music_assistant", DEAD = ["unavailable", "unknown"];
 const F = { seek: 2, volume: 4, mute: 8, prev: 16, next: 32, play_media: 512, browse: 131072, repeat: 262144, group: 524288, shuffle: 32768, search: 4194304 };
@@ -62,14 +63,14 @@ export function makeMedia(H) {
   const shown = (a) => has(a) && a._view?.type !== "settings" && !a._saver && (a._phone ? a._tab === "media" : a._floor === MEDIA);
 
   /* ---- Texte ---- */
-  const SOURCES = { "music assistant queue": "Musik", tv: "Fernseher", "line-in": "Line-In", "line in": "Line-In" };
+  const SOURCES = { "music assistant queue": tr("Musik"), tv: tr("Fernseher"), "line-in": tr("Line-In"), "line in": tr("Line-In") };
   const source = (x) => SOURCES[String(x).toLowerCase()] || x;
   const tvSound = (s) => /^tv/i.test(s.attributes.source || "") || s.attributes.app_id === "tv";
   function now(s) {                      // [Titel, Untertitel]
-    const t = s.attributes; if (DEAD.includes(s.state)) return ["Nicht erreichbar", ""];
-    if (!active(s)) return [s.state === "off" ? "Aus" : "Bereit", ""];
-    if (tvSound(s)) return ["Fernsehton", ""];
-    return [t.media_title || t.media_content_id?.split("/").pop() || "Wiedergabe", [t.media_artist, t.media_album_name].filter(Boolean).join(", ") || (t.media_channel || t.app_name || "")];
+    const t = s.attributes; if (DEAD.includes(s.state)) return [tr("Nicht erreichbar"), ""];
+    if (!active(s)) return [s.state === "off" ? tr("Aus") : tr("Bereit"), ""];
+    if (tvSound(s)) return [tr("Fernsehton"), ""];
+    return [t.media_title || t.media_content_id?.split("/").pop() || tr("Wiedergabe"), [t.media_artist, t.media_album_name].filter(Boolean).join(", ") || (t.media_channel || t.app_name || "")];
   }
   const pic = (s) => (active(s) && !tvSound(s) ? s.attributes.entity_picture_local || s.attributes.entity_picture || "" : "");
   const nameOf = (a, id) => { const r = a._roomOf(id); return label(a._hass, id, r) || r?.name || id; };
@@ -84,28 +85,28 @@ export function makeMedia(H) {
   function volume(a, id, tag) {
     const s = S(a)[id], v = s.attributes.volume_level, off = s.attributes.is_volume_muted; if (v == null || !can(s, "volume")) return "";
     const n = Math.round(v * 100);
-    return `<div class="mvol">${can(s, "mute") ? key("mmute", id, off ? "mdi:volume-off" : "mdi:volume-high", off ? "Ton einschalten" : "Stumm schalten", false, !!off) : ico("mdi:volume-high")}<input type="range" min="0" max="100" value="${n}" style="--v:${n}%" data-act="vol" data-e="${esc(id)}" aria-label="Lautstärke ${esc(tag || nameOf(a, id))}"><b>${n}</b></div>`;
+    return `<div class="mvol">${can(s, "mute") ? key("mmute", id, off ? "mdi:volume-off" : "mdi:volume-high", off ? tr("Ton einschalten") : tr("Stumm schalten"), false, !!off) : ico("mdi:volume-high")}<input type="range" min="0" max="100" value="${n}" style="--v:${n}%" data-act="vol" data-e="${esc(id)}" aria-label="${tr("Lautstärke {0}", esc(tag || nameOf(a, id)))}"><b>${n}</b></div>`;
   }
   const transport = (a, id) => { const s = S(a)[id], run = playing(s), tv = tvSound(s) && active(s);
-    return `<div class="mkeys">${can(s, "shuffle") ? key("mshuf", id, "mdi:shuffle-variant", "Zufällige Reihenfolge", tv, !!s.attributes.shuffle) : ""}${key("mprev", id, "mdi:rewind", "Zurück", !can(s, "prev") || !active(s) || tv)}<button class="rb play" data-act="m-play" data-e="${esc(id)}" aria-label="${run ? "Pause" : "Abspielen"}"${tv ? " disabled" : ""}>${ico(run ? "mdi:pause" : "mdi:play")}</button>${key("mnext", id, "mdi:fast-forward", "Weiter", !can(s, "next") || !active(s) || tv)}${can(s, "repeat") ? key("mrep", id, s.attributes.repeat === "one" ? "mdi:repeat-once" : "mdi:repeat", "Wiederholen", tv, !!s.attributes.repeat && s.attributes.repeat !== "off") : ""}</div>`; };
+    return `<div class="mkeys">${can(s, "shuffle") ? key("mshuf", id, "mdi:shuffle-variant", tr("Zufällige Reihenfolge"), tv, !!s.attributes.shuffle) : ""}${key("mprev", id, "mdi:rewind", tr("Zurück¦Musik"), !can(s, "prev") || !active(s) || tv)}<button class="rb play" data-act="m-play" data-e="${esc(id)}" aria-label="${run ? tr("Pause") : tr("Abspielen")}"${tv ? " disabled" : ""}>${ico(run ? "mdi:pause" : "mdi:play")}</button>${key("mnext", id, "mdi:fast-forward", tr("Weiter¦Musik"), !can(s, "next") || !active(s) || tv)}${can(s, "repeat") ? key("mrep", id, s.attributes.repeat === "one" ? "mdi:repeat-once" : "mdi:repeat", tr("Wiederholen"), tv, !!s.attributes.repeat && s.attributes.repeat !== "off") : ""}</div>`; };
   /* Kompakter Player; room = Raum, in dem er steht (dann ohne Raumnamen). Antippen oeffnet den grossen */
   function card(a, id, room) {
     const s = S(a)[id], [t, sub] = now(s), more = mates(a, id), dead = DEAD.includes(s.state) || a._cfg.locked_entities.includes(id), run = playing(s), tv = tvSound(s) && active(s), n = `${room ? nameOf(a, id) : title(a, id)}${more.length ? ` + ${more.length}` : ""}`;
-    return `<article class="mcard${run ? " on" : ""}" data-key="mc-${esc(id)}"><div class="mrow"><button class="who" data-act="mopen" data-e="${esc(id)}" aria-label="${esc(n)}: ${esc(t)}, Player öffnen">${cover(s)}<span class="tx"><b>${esc(active(s) ? t : n)}</b><small>${esc(active(s) ? sub || n : t)}</small></span></button>
-      ${dead || tv ? "" : `<button class="rb" data-act="m-play" data-e="${esc(id)}" aria-label="${run ? "Pause" : "Abspielen"}">${ico(run ? "mdi:pause" : "mdi:play")}</button>${active(s) && can(s, "next") ? key("mnext", id, "mdi:fast-forward", "Weiter") : ""}`}</div>${dead ? "" : volume(a, id)}</article>`;
+    return `<article class="mcard${run ? " on" : ""}" data-key="mc-${esc(id)}"><div class="mrow"><button class="who" data-act="mopen" data-e="${esc(id)}" aria-label="${tr("{0}: {1}, Player öffnen", esc(n), esc(t))}">${cover(s)}<span class="tx"><b>${esc(active(s) ? t : n)}</b><small>${esc(active(s) ? sub || n : t)}</small></span></button>
+      ${dead || tv ? "" : `<button class="rb" data-act="m-play" data-e="${esc(id)}" aria-label="${run ? tr("Pause") : tr("Abspielen")}">${ico(run ? "mdi:pause" : "mdi:play")}</button>${active(s) && can(s, "next") ? key("mnext", id, "mdi:fast-forward", tr("Weiter¦Musik")) : ""}`}</div>${dead ? "" : volume(a, id)}</article>`;
   }
   const inRoom = (a, r) => r.of("media_player").filter((i) => visible(a, i));
-  const order = (a, l) => [...l].sort((x, y) => active(S(a)[y]) - active(S(a)[x]) || title(a, x).localeCompare(title(a, y), "de"));
+  const order = (a, l) => [...l].sort((x, y) => active(S(a)[y]) - active(S(a)[x]) || title(a, x).localeCompare(title(a, y), LOC));
   /* Ansicht "Medien": oben die Lautsprecher, darunter der Player. Ohne eigene Wahl zeigt er den, der gerade spielt */
   function main(a) {
     const l = order(a, all(a).filter((i) => visible(a, i))), music = (i) => playing(S(a)[i]) && !tvSound(S(a)[i]), run = l.filter(music);
-    if (!l.length) return `<section class="mview" data-key="mview"><p class="hint">Zurzeit ist kein Lautsprecher erreichbar.</p></section>`;
+    if (!l.length) return `<section class="mview" data-key="mview"><p class="hint">${tr("Zurzeit ist kein Lautsprecher erreichbar.")}</p></section>`;
     const v = a._mv ||= { id: "", path: [], tab: "queue" }; if (!v.pick || !l.includes(v.id)) { v.pick = false; const id = l.find(music) || (l.includes(v.id) ? v.id : l.find((i) => !tvSound(S(a)[i])) || l[0]); if (id !== v.id) a._mv = { id, path: [], tab: v.tab }; }
-    clock_(a); const names = [...l].sort((x, y) => title(a, x).localeCompare(title(a, y), "de"));
-    return `<section class="mview" data-key="mview"><nav class="floors mspk" aria-label="Lautsprecher">${names.map((i) => `<button data-key="ms-${esc(i)}" data-act="mselect" data-e="${esc(i)}" aria-pressed="${i === a._mv.id}" class="${i === a._mv.id ? "on" : ""}">${playing(S(a)[i]) ? ico(tvSound(S(a)[i]) ? "mdi:television" : "mdi:music") : ""}${esc(title(a, i))}</button>`).join("")}${run.length > 1 ? `<button data-key="ms-alle" data-act="mstopall">${ico("mdi:pause")}Alles anhalten</button>` : ""}</nav>${player(a, a._mv)}</section>`;
+    clock_(a); const names = [...l].sort((x, y) => title(a, x).localeCompare(title(a, y), LOC));
+    return `<section class="mview" data-key="mview"><nav class="floors mspk" aria-label="${tr("Lautsprecher")}">${names.map((i) => `<button data-key="ms-${esc(i)}" data-act="mselect" data-e="${esc(i)}" aria-pressed="${i === a._mv.id}" class="${i === a._mv.id ? "on" : ""}">${playing(S(a)[i]) ? ico(tvSound(S(a)[i]) ? "mdi:television" : "mdi:music") : ""}${esc(title(a, i))}</button>`).join("")}${run.length > 1 ? `<button data-key="ms-alle" data-act="mstopall">${ico("mdi:pause")}${tr("Alles anhalten")}</button>` : ""}</nav>${player(a, a._mv)}</section>`;
   }
   const group = (a) => { const l = all(a).filter((i) => visible(a, i)); if (!l.length) return null; const on = l.filter((i) => playing(S(a)[i]));
-    return ["media_player", on.length ? "mdi:music" : "mdi:speaker", on.length === 1 ? now(S(a)[on[0]])[0] : on.length ? `In ${on.length} Räumen läuft etwas` : "Nichts läuft", on.length === 1 ? title(a, on[0]) : "Medien", on.length, order(a, l)]; };
+    return ["media_player", on.length ? "mdi:music" : "mdi:speaker", on.length === 1 ? now(S(a)[on[0]])[0] : on.length ? tr("In {0} Räumen läuft etwas", on.length) : tr("Nichts läuft"), on.length === 1 ? title(a, on[0]) : tr("Medien"), on.length, order(a, l)]; };
   const brief = (a, r) => { const i = r.loud("media_player").find((x) => visible(a, x) && playing(S(a)[x])); return i ? now(S(a)[i])[0] : ""; };      // Kurztext fuer Kachel und Raumliste
 
   /* ---- Fenster ---- */
@@ -133,20 +134,20 @@ export function makeMedia(H) {
   async function readQueue(a, m) {
     const mine = m.qReq = (m.qReq || 0) + 1; m.qAt = Date.now();
     try { const q = await a._hass.callWS({ type: "home_panel/queue", entity: m.id }); if (m.qReq === mine && !m.drag) { m.q = q || { none: true }; a._queue(); } }
-    catch (e) { if (m.qReq === mine) { m.q = { err: e?.code === "unknown_command" ? "Verfügbar nach dem Neustart von Home Assistant" : e?.message || "unbekannter Fehler" }; a._queue(); } }
+    catch (e) { if (m.qReq === mine) { m.q = { err: e?.code === "unknown_command" ? tr("Verfügbar nach dem Neustart von Home Assistant") : e?.message || tr("unbekannter Fehler") }; a._queue(); } }
   }
   async function doQueue(a, m, item, what, shift) {
-    try { await a._hass.callWS({ type: "home_panel/queue/do", entity: m.id, item, what, ...(shift ? { shift } : {}) }); } catch (e) { a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`); }
+    try { await a._hass.callWS({ type: "home_panel/queue/do", entity: m.id, item, what, ...(shift ? { shift } : {}) }); } catch (e) { a._say(tr("Hat nicht geklappt: {0}", e?.message || tr("unbekannter Fehler"))); }
     setTimeout(() => readQueue(a, m), what === "play" ? 1200 : 300);
   }
   const small = (src, icon) => `<span class="mcov">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ico(icon)}</span>`;
   function queue(a, m, s) {
-    if (!isMA(a, m.id)) return `<p class="hint">Die Warteschlange gibt es nur mit Music Assistant.</p>`;
+    if (!isMA(a, m.id)) return `<p class="hint">${tr("Die Warteschlange gibt es nur mit Music Assistant.")}</p>`;
     const k = stamp(s); if (m.qKey !== k) { m.qKey = k; setTimeout(() => readQueue(a, m), m.q ? 800 : 0); }      // neuer Titel: Liste neu holen
-    const q = m.q; if (!q) return `<p class="hint">Wird geladen …</p>`; if (q.err) return `<p class="hint">${esc(q.err)}</p>`;
-    if (q.none || !q.items.length) return `<p class="hint">${active(s) && tvSound(s) ? "Hier läuft gerade der Fernsehton." : active(s) && q.none ? "Diese Musik kommt nicht von Music Assistant, deshalb ist die Liste hier unbekannt." : "Es kommt nichts mehr. Unter „Musik“ wählst du etwas aus."}</p>`;
+    const q = m.q; if (!q) return `<p class="hint">${tr("Wird geladen …")}</p>`; if (q.err) return `<p class="hint">${esc(q.err)}</p>`;
+    if (q.none || !q.items.length) return `<p class="hint">${active(s) && tvSound(s) ? tr("Hier läuft gerade der Fernsehton.") : active(s) && q.none ? tr("Diese Musik kommt nicht von Music Assistant, deshalb ist die Liste hier unbekannt.") : tr("Es kommt nichts mehr. Unter „Musik“ wählst du etwas aus.")}</p>`;
     const lock = a._cfg.locked_entities.includes(m.id);
-    return `${q.from ? `<p class="mfrom">Aus ${esc(q.from)}</p>` : ""}<ul class="mlist mq">${q.items.map((x, n) => `<li data-key="mq-${esc(x.id)}" data-n="${n}"><button class="who" data-act="mqplay" data-v="${esc(x.id)}"${lock ? " disabled" : ""} aria-label="${esc(x.title)} jetzt abspielen">${small(x.img, "mdi:music-note")}<span class="tx"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></button>${n < q.fixed || lock ? "" : `<span class="mgrip" data-mgrip="${n}" role="button" tabindex="0" aria-label="${esc(x.title)} verschieben, Pfeiltasten hoch und runter">${ico("mdi:drag-horizontal-variant")}</span>`}</li>`).join("")}</ul>${q.more ? `<p class="hint">und ${q.more} weitere Titel</p>` : ""}`;
+    return `${q.from ? `<p class="mfrom">${tr("Aus {0}", esc(q.from))}</p>` : ""}<ul class="mlist mq">${q.items.map((x, n) => `<li data-key="mq-${esc(x.id)}" data-n="${n}"><button class="who" data-act="mqplay" data-v="${esc(x.id)}"${lock ? " disabled" : ""} aria-label="${tr("{0} jetzt abspielen", esc(x.title))}">${small(x.img, "mdi:music-note")}<span class="tx"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></button>${n < q.fixed || lock ? "" : `<span class="mgrip" data-mgrip="${n}" role="button" tabindex="0" aria-label="${tr("{0} verschieben, Pfeiltasten hoch und runter", esc(x.title))}">${ico("mdi:drag-horizontal-variant")}</span>`}</li>`).join("")}</ul>${q.more ? `<p class="hint">${tr("und {0} weitere Titel", q.more)}</p>` : ""}`;
   }
   function moveRow(a, m, from, to) {     // gleich zeigen, Music Assistant bestaetigt danach
     const q = m.q, n = Math.max(q.fixed, Math.min(q.items.length - 1, to)); if (n === from) return a._queue();
@@ -166,71 +167,71 @@ export function makeMedia(H) {
     moveRow(a, m, n, n + d); requestAnimationFrame(() => requestAnimationFrame(() => a.shadowRoot.querySelector(`.mpl [data-mgrip="${Math.max(m.q.fixed, Math.min(m.q.items.length - 1, n + d))}"]`)?.focus()));
   }
   /* Bibliothek: bei Music Assistant feste Bereiche, sonst das, was der Lautsprecher selbst anbietet */
-  const SHELVES = [["playlists", "Playlists"], ["radio", "Radio"], ["albums", "Alben"], ["artists", "Künstler"], ["tracks", "Titel"], ["podcasts", "Podcasts"]];
+  const SHELVES = [["playlists", tr("Playlists")], ["radio", tr("Radio")], ["albums", tr("Alben")], ["artists", tr("Künstler")], ["tracks", tr("Titel¦Musik")], ["podcasts", tr("Podcasts")]];
   async function load(a, item, push = true) {
     const m = cur(a); if (!m) return; const mine = m.req = (m.req || 0) + 1;
     m.path = push ? [...m.path, item] : [item]; m.list = null; m.found = null; m.err = ""; a._queue();
     try {
       const r = await a._hass.callWS({ type: "media_player/browse_media", entity_id: m.id, ...(item.id != null ? { media_content_id: item.id, media_content_type: item.type } : {}) });
       if (cur(a) === m && m.req === mine) m.list = (r.children || []).filter((x) => x.media_class !== "app" || !isMA(a, m.id));
-    } catch (e) { if (cur(a) === m && m.req === mine) { m.list = []; m.err = e?.message || "unbekannter Fehler"; } }
+    } catch (e) { if (cur(a) === m && m.req === mine) { m.list = []; m.err = e?.message || tr("unbekannter Fehler"); } }
     a._queue();
   }
   async function search(a, q) {
     const m = cur(a); if (!m || !q.trim()) return; const mine = m.req = (m.req || 0) + 1; m.path = []; m.list = null; m.found = q.trim(); m.err = ""; a._queue();
     try { const r = await a._hass.callWS({ type: "media_player/search_media", entity_id: m.id, search_query: q.trim() }); if (cur(a) === m && m.req === mine) m.list = r.result || []; }
-    catch (e) { if (cur(a) === m && m.req === mine) { m.list = []; m.err = e?.message || "unbekannter Fehler"; } }
+    catch (e) { if (cur(a) === m && m.req === mine) { m.list = []; m.err = e?.message || tr("unbekannter Fehler"); } }
     a._queue();
   }
-  const KIND = { artist: "Künstler", album: "Album", track: "Titel", playlist: "Playlist", music: "Musik", podcast: "Podcast", channel: "Sender", radio: "Sender", directory: "", app: "" };
+  const KIND = { artist: tr("Künstler"), album: tr("Album"), track: tr("Titel¦Musik"), playlist: tr("Playlist"), music: tr("Musik"), podcast: tr("Podcast"), channel: tr("Sender"), radio: tr("Sender"), directory: "", app: "" };
   function library(a, m, id, s) {
-    if (!can(s, "browse") && !can(s, "search")) return `<p class="hint">Dieser Lautsprecher bietet keine Musikauswahl an.</p>`;
+    if (!can(s, "browse") && !can(s, "search")) return `<p class="hint">${tr("Dieser Lautsprecher bietet keine Musikauswahl an.")}</p>`;
     const at = m.path[m.path.length - 1], ma = isMA(a, id), busy = (m.path.length || m.found) && !m.list;
-    const rows = (m.list || []).slice(0, 200).map((x, n) => `<li data-key="ml-${n}-${esc(x.media_content_id)}"><button class="who" data-act="mpick" data-v="${n}">${small(x.thumbnail, x.can_expand && !x.can_play ? "mdi:folder-music-outline" : "mdi:music-note")}<span class="tx"><b>${esc(x.title)}</b>${KIND[x.media_class] && m.found ? `<small>${KIND[x.media_class]}</small>` : ""}</span>${x.can_expand ? ico("mdi:chevron-right") : ""}</button>${x.can_play ? `<button class="rb" data-act="mplay" data-v="${n}" aria-label="${esc(x.title)} abspielen">${ico("mdi:play")}</button>` : ""}</li>`).join("");
-    return `<section class="mlib" data-key="mlib">${can(s, "search") ? `<form class="add" data-form="msearch"><input name="q" id="ms-q" type="search" maxlength="80" autocomplete="off" placeholder="Titel, Künstler, Album suchen" aria-label="Musik suchen" value=""><button class="rb" aria-label="Suchen">${ico("mdi:magnify")}</button></form>` : ""}
-      ${ma ? `<div class="seg">${SHELVES.map(([k, n]) => `<button class="opt${m.path[0]?.id === k ? " on" : ""}" aria-pressed="${m.path[0]?.id === k}" data-act="mshelf" data-v="${k}">${n}</button>`).join("")}</div>` : m.path.length || m.found ? "" : `<button class="wide" data-act="mshelf" data-v="">Auswahl öffnen</button>`}
-      ${m.path.length > 1 ? `<button class="link crumb" data-act="mup">${ico("mdi:chevron-left")}${esc(m.path[m.path.length - 2].title)}</button><p class="mhead">${esc(at.title)}</p>` : m.found ? `<p class="mhead">Gefunden zu „${esc(m.found)}“</p>` : ""}
-      ${busy ? `<p class="hint">Wird geladen …</p>` : m.err ? `<p class="hint">Nicht geladen: ${esc(m.err)}</p>` : m.list ? (rows ? `<ul class="mlist">${rows}</ul>${m.list.length > 200 ? `<p class="hint">Die ersten 200 Einträge. Nutze die Suche für den Rest.</p>` : ""}` : `<p class="hint">Hier ist nichts vorhanden.</p>`) : ""}</section>`;
+    const rows = (m.list || []).slice(0, 200).map((x, n) => `<li data-key="ml-${n}-${esc(x.media_content_id)}"><button class="who" data-act="mpick" data-v="${n}">${small(x.thumbnail, x.can_expand && !x.can_play ? "mdi:folder-music-outline" : "mdi:music-note")}<span class="tx"><b>${esc(x.title)}</b>${KIND[x.media_class] && m.found ? `<small>${KIND[x.media_class]}</small>` : ""}</span>${x.can_expand ? ico("mdi:chevron-right") : ""}</button>${x.can_play ? `<button class="rb" data-act="mplay" data-v="${n}" aria-label="${tr("{0} abspielen", esc(x.title))}">${ico("mdi:play")}</button>` : ""}</li>`).join("");
+    return `<section class="mlib" data-key="mlib">${can(s, "search") ? `<form class="add" data-form="msearch"><input name="q" id="ms-q" type="search" maxlength="80" autocomplete="off" placeholder="${tr("Titel, Künstler, Album suchen")}" aria-label="${tr("Musik suchen")}" value=""><button class="rb" aria-label="${tr("Suchen")}">${ico("mdi:magnify")}</button></form>` : ""}
+      ${ma ? `<div class="seg">${SHELVES.map(([k, n]) => `<button class="opt${m.path[0]?.id === k ? " on" : ""}" aria-pressed="${m.path[0]?.id === k}" data-act="mshelf" data-v="${k}">${n}</button>`).join("")}</div>` : m.path.length || m.found ? "" : `<button class="wide" data-act="mshelf" data-v="">${tr("Auswahl öffnen")}</button>`}
+      ${m.path.length > 1 ? `<button class="link crumb" data-act="mup">${ico("mdi:chevron-left")}${esc(m.path[m.path.length - 2].title)}</button><p class="mhead">${esc(at.title)}</p>` : m.found ? `<p class="mhead">${tr("Gefunden zu „{0}“", esc(m.found))}</p>` : ""}
+      ${busy ? `<p class="hint">${tr("Wird geladen …")}</p>` : m.err ? `<p class="hint">${tr("Nicht geladen: {0}", esc(m.err))}</p>` : m.list ? (rows ? `<ul class="mlist">${rows}</ul>${m.list.length > 200 ? `<p class="hint">${tr("Die ersten 200 Einträge. Nutze die Suche für den Rest.")}</p>` : ""}` : `<p class="hint">${tr("Hier ist nichts vorhanden.")}</p>`) : ""}</section>`;
   }
   function together(a, id, s) {          // Lautsprecher zusammenschalten, nur innerhalb derselben Integration
     if (!can(s, "group")) return ""; const mine = members(s), lead = mine[0] || id, p = E(a)[id]?.platform;
     const o = all(a).filter((i) => i !== id && E(a)[i]?.platform === p && mode(a, i) === "an" && can(S(a)[i], "group") && !DEAD.includes(S(a)[i].state)); if (!o.length) return "";
     const in_ = mine.length > 1 ? mine.filter((i) => S(a)[i]) : [];
-    return `<section class="msec" data-key="mgrp"><h3>Gemeinsam abspielen</h3><div class="seg">${o.map((i) => { const on = in_.includes(i); return `<button class="opt${on ? " on" : ""}" aria-pressed="${on}" data-act="mjoin" data-e="${esc(i)}" data-id="${esc(lead)}">${esc(title(a, i))}</button>`; }).join("")}</div>${in_.filter((i) => i !== id).map((i) => `<div class="mgv" data-key="mgv-${esc(i)}"><small>${esc(title(a, i))}</small>${volume(a, i, title(a, i))}</div>`).join("")}</section>`;
+    return `<section class="msec" data-key="mgrp"><h3>${tr("Gemeinsam abspielen")}</h3><div class="seg">${o.map((i) => { const on = in_.includes(i); return `<button class="opt${on ? " on" : ""}" aria-pressed="${on}" data-act="mjoin" data-e="${esc(i)}" data-id="${esc(lead)}">${esc(title(a, i))}</button>`; }).join("")}</div>${in_.filter((i) => i !== id).map((i) => `<div class="mgv" data-key="mgv-${esc(i)}"><small>${esc(title(a, i))}</small>${volume(a, i, title(a, i))}</div>`).join("")}</section>`;
   }
   /* Knopf "Zu Favoriten" bringt Music Assistant je Lautsprecher mit */
   const star = (a, id) => { const d = E(a)[id]?.device_id; return d && isMA(a, id) ? Object.keys(E(a)).find((i) => i.startsWith("button.") && E(a)[i].device_id === d && E(a)[i].translation_key === "favorite_now_playing" && S(a)[i]) : null; };
   function player(a, m, big) {
     const id = m.id, s = S(a)[id], [t, sub] = now(s), off = DEAD.includes(s.state), lock = a._cfg.locked_entities.includes(id), p = position(s), d = s.attributes.media_duration, src = s.attributes.source_list || [], img = pic(s), fav = active(s) && !tvSound(s) && star(a, id), more = mates(a, id);
-    const TABS = [["queue", "Als Nächstes"], ["music", "Musik"], ["spk", "Lautsprecher"]], tab = TABS.some((x) => x[0] === m.tab) ? m.tab : "queue";
-    const sound = () => (src.length > 1 ? `<section class="msec" data-key="msrc"><h3>Quelle</h3><div class="seg">${src.map((x) => `<button class="opt${s.attributes.source === x ? " on" : ""}" aria-pressed="${s.attributes.source === x}" data-act="msource" data-v="${esc(x)}">${esc(source(x))}</button>`).join("")}</div></section>` : "") + together(a, id, s);
-    return `<div class="mpl${img ? "" : " nopic"}${big ? " big" : ""}" data-key="mpl-${esc(id)}"><div class="mbg" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="">` : ""}</div>${big ? `<button class="rb mx" data-act="mclose" aria-label="Schließen">${ico("mdi:chevron-down")}</button>` : ""}
-      <div class="mleft"><div class="mart"><${big ? "span" : `button data-act="mopen" data-e="${esc(id)}" aria-label="Player groß öffnen"`} class="mpic">${img ? `<img src="${esc(img)}" alt="">` : ico(tvSound(s) && active(s) || s.attributes.device_class === "tv" ? "mdi:television" : active(s) ? "mdi:music" : "mdi:speaker")}</${big ? "span" : "button"}></div>
-      <div class="mtit"><div class="tx"><small class="mroom">${esc(title(a, id))}${more.length ? ` + ${more.length}` : ""}</small><b>${esc(t)}</b><small>${esc(sub) || "&nbsp;"}</small></div>${fav ? `<button class="rb" data-act="mfav" data-e="${esc(id)}" data-v="${esc(fav)}" aria-label="Zu Favoriten hinzufügen">${ico("mdi:star-outline")}</button>` : ""}<button class="rb" data-act="mmore" aria-label="Mehr in Home Assistant">${ico("mdi:dots-horizontal")}</button></div>
-      ${off || lock ? `<p class="hint">${lock ? "Dieses Gerät ist im Panel gesperrt." : "Der Lautsprecher ist gerade nicht erreichbar."}</p>` : `<div class="mpos${p != null && active(s) && !tvSound(s) ? "" : " none"}"><input type="range" min="0" max="1000" value="${p == null ? 0 : Math.round(p / d * 1000)}" style="--v:${p == null ? 0 : p / d * 100}%" data-act="mseek" data-e="${esc(id)}" aria-label="Stelle im Titel"${p != null && can(s, "seek") ? "" : " disabled"}><div><span>${p == null ? "" : clock(p)}</span><span>${p == null ? "" : "-" + clock(d - p)}</span></div></div>${transport(a, id)}${volume(a, id)}`}</div>
+    const TABS = [["queue", tr("Als Nächstes")], ["music", tr("Musik")], ["spk", tr("Lautsprecher")]], tab = TABS.some((x) => x[0] === m.tab) ? m.tab : "queue";
+    const sound = () => (src.length > 1 ? `<section class="msec" data-key="msrc"><h3>${tr("Quelle")}</h3><div class="seg">${src.map((x) => `<button class="opt${s.attributes.source === x ? " on" : ""}" aria-pressed="${s.attributes.source === x}" data-act="msource" data-v="${esc(x)}">${esc(source(x))}</button>`).join("")}</div></section>` : "") + together(a, id, s);
+    return `<div class="mpl${img ? "" : " nopic"}${big ? " big" : ""}" data-key="mpl-${esc(id)}"><div class="mbg" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="">` : ""}</div>${big ? `<button class="rb mx" data-act="mclose" aria-label="${tr("Schließen")}">${ico("mdi:chevron-down")}</button>` : ""}
+      <div class="mleft"><div class="mart"><${big ? "span" : `button data-act="mopen" data-e="${esc(id)}" aria-label="${tr("Player groß öffnen")}"`} class="mpic">${img ? `<img src="${esc(img)}" alt="">` : ico(tvSound(s) && active(s) || s.attributes.device_class === "tv" ? "mdi:television" : active(s) ? "mdi:music" : "mdi:speaker")}</${big ? "span" : "button"}></div>
+      <div class="mtit"><div class="tx"><small class="mroom">${esc(title(a, id))}${more.length ? ` + ${more.length}` : ""}</small><b>${esc(t)}</b><small>${esc(sub) || "&nbsp;"}</small></div>${fav ? `<button class="rb" data-act="mfav" data-e="${esc(id)}" data-v="${esc(fav)}" aria-label="${tr("Zu Favoriten hinzufügen")}">${ico("mdi:star-outline")}</button>` : ""}<button class="rb" data-act="mmore" aria-label="${tr("Mehr in Home Assistant")}">${ico("mdi:dots-horizontal")}</button></div>
+      ${off || lock ? `<p class="hint">${lock ? tr("Dieses Gerät ist im Panel gesperrt.") : tr("Der Lautsprecher ist gerade nicht erreichbar.")}</p>` : `<div class="mpos${p != null && active(s) && !tvSound(s) ? "" : " none"}"><input type="range" min="0" max="1000" value="${p == null ? 0 : Math.round(p / d * 1000)}" style="--v:${p == null ? 0 : p / d * 100}%" data-act="mseek" data-e="${esc(id)}" aria-label="${tr("Stelle im Titel")}"${p != null && can(s, "seek") ? "" : " disabled"}><div><span>${p == null ? "" : clock(p)}</span><span>${p == null ? "" : "-" + clock(d - p)}</span></div></div>${transport(a, id)}${volume(a, id)}`}</div>
       <div class="mright"><div class="seg mtabs" role="tablist">${TABS.map(([k, n]) => `<button class="opt${k === tab ? " on" : ""}" role="tab" aria-selected="${k === tab}" data-act="mtab" data-v="${k}">${n}</button>`).join("")}</div>
-      <div class="mbody" data-key="mb-${tab}">${off ? "" : tab === "queue" ? queue(a, m, s) : lock ? "" : tab === "music" ? library(a, m, id, s) : sound() || `<p class="hint">Dieser Lautsprecher lässt sich mit keinem anderen verbinden.</p>`}</div></div></div>`;
+      <div class="mbody" data-key="mb-${tab}">${off ? "" : tab === "queue" ? queue(a, m, s) : lock ? "" : tab === "music" ? library(a, m, id, s) : sound() || `<p class="hint">${tr("Dieser Lautsprecher lässt sich mit keinem anderen verbinden.")}</p>`}</div></div></div>`;
   }
   function view(a) {
-    const m = a._mp; return !m || !S(a)[m.id] ? `<div class="pop"></div>` : `<div class="pop on mpop"><div class="mpb" data-key="mp-${esc(m.id)}" role="dialog" aria-modal="true" aria-label="Player ${esc(title(a, m.id))}">${player(a, m, true)}</div></div>`;
+    const m = a._mp; return !m || !S(a)[m.id] ? `<div class="pop"></div>` : `<div class="pop on mpop"><div class="mpb" data-key="mp-${esc(m.id)}" role="dialog" aria-modal="true" aria-label="${tr("Player {0}", esc(title(a, m.id)))}">${player(a, m, true)}</div></div>`;
   }
 
   /* ---- Bedienung; true = erledigt ---- */
   const call = (a, svc, id, data) => a._call("media_player", svc, id, data);
   async function start(a, x) {
-    const id = cur(a).id; a._say(`${x.title} wird gestartet`);
+    const id = cur(a).id; a._say(tr("{0} wird gestartet", x.title));
     await call(a, "play_media", id, { media_content_id: x.media_content_id, media_content_type: x.media_content_type });
   }
   function click(a, act, d) {
     const m = cur(a), e = d.e, s = e && S(a)[e], locked = e && a._cfg.locked_entities.includes(e);
-    if (/^m(prev|next|shuf|rep|mute|join)$/.test(act) && locked) { a._say("Dieses Gerät ist im Panel gesperrt"); return true; }
+    if (/^m(prev|next|shuf|rep|mute|join)$/.test(act) && locked) { a._say(tr("Dieses Gerät ist im Panel gesperrt")); return true; }
     switch (act) {
-      case "mopen": if (locked) a._say("Dieses Gerät ist im Panel gesperrt"); else if (s) open(a, e); return true;
+      case "mopen": if (locked) a._say(tr("Dieses Gerät ist im Panel gesperrt")); else if (s) open(a, e); return true;
       case "mclose": close(a); return true;
       case "mselect": a._mv = { id: e, path: [], tab: a._mv?.tab || "queue", pick: true }; a._queue(); return true;
       case "mtab": m.tab = d.v; if (d.v === "queue") m.qKey = null; a._queue(); return true;
       case "mqplay": doQueue(a, m, d.v, "play"); return true;
-      case "mfav": a._call("button", "press", d.v); a._say("Zu den Favoriten hinzugefügt"); return true;
+      case "mfav": a._call("button", "press", d.v); a._say(tr("Zu den Favoriten hinzugefügt")); return true;
       case "mprev": call(a, "media_previous_track", e); return true;
       case "mnext": call(a, "media_next_track", e); return true;
       case "mshuf": call(a, "shuffle_set", e, { shuffle: !s.attributes.shuffle }); return true;
@@ -238,7 +239,7 @@ export function makeMedia(H) {
       case "mmute": call(a, "volume_mute", e, { is_volume_muted: !s.attributes.is_volume_muted }); return true;
       case "msource": call(a, "select_source", m.id, { source: d.v }); return true;
       case "mjoin": members(S(a)[d.id]).includes(e) && members(S(a)[d.id]).length > 1 ? call(a, "unjoin", e) : call(a, "join", d.id, { group_members: [e] }); return true;
-      case "mshelf": load(a, d.v ? { id: d.v, type: MA, title: SHELVES.find((x) => x[0] === d.v)[1] } : { title: "Auswahl" }, false); return true;
+      case "mshelf": load(a, d.v ? { id: d.v, type: MA, title: SHELVES.find((x) => x[0] === d.v)[1] } : { title: tr("Auswahl") }, false); return true;
       case "mup": { const p = m.path.slice(0, -1), to = p.pop(); m.path = p; load(a, to); return true; }
       case "mpick": { const x = m.list[d.v]; if (x.can_expand) { if (m.found && !m.path.length) m.path = []; load(a, { id: x.media_content_id, type: x.media_content_type, title: x.title }); } else if (x.can_play) start(a, x); return true; }
       case "mplay": start(a, m.list[d.v]); return true;
@@ -258,18 +259,18 @@ export function makeMedia(H) {
   /* ---- Einstellungen ---- */
   function page(a, { grp, text, pick }) {
     const E_ = E(a), ma = Object.keys(E_).some((i) => E_[i].platform === MA && i.startsWith("media_player.")), ids = all(a), n = Object.keys(twins(a._hass)).length;
-    return ["Medien", "Welche Lautsprecher und Fernseher im Panel erscheinen. Gilt überall: in der Raumansicht, unter „Medien“ und auf der Statuskarte.",
-      grp("Music Assistant", `<div class="sr"><span class="ic">${ico(ma ? "mdi:check-circle-outline" : "mdi:information-outline")}</span>${text(ma ? "Wird verwendet" : "Nicht gefunden", ma ? (n ? `${n} ${n === 1 ? "Lautsprecher war doppelt vorhanden und erscheint" : "Lautsprecher waren doppelt vorhanden und erscheinen"} nur einmal` : "Alle Lautsprecher sind eindeutig") : "Das Panel steuert die Lautsprecher direkt")}</div>`,
-        ma ? "Fällt Music Assistant aus, steuert das Panel die Lautsprecher direkt. Playlists und Suche fehlen dann." : "Mit Music Assistant kommen Playlists, Radiosender und die Suche dazu.") +
-      a._m.visible.filter((r) => r.own.some((i) => ids.includes(i))).map((r) => grp(r.name, r.own.filter((i) => ids.includes(i)).map((i) => pick(nameOf(a, i), now(S(a)[i])[0], "pm-" + i, [["an", "Immer"], ["aktiv", "Nur wenn etwas läuft"], ["aus", "Nie"]], mode(a, i), `data-act="pmode" data-e="${esc(i)}"`)).join(""))).join("") +
-      (ids.length ? "" : grp("", "", "In deinen Räumen gibt es keinen Lautsprecher. Ordne ihn in Home Assistant einem Bereich mit Etage zu."))];
+    return [tr("Medien"), tr("Welche Lautsprecher und Fernseher im Panel erscheinen. Gilt überall: in der Raumansicht, unter „Medien“ und auf der Statuskarte."),
+      grp(tr("Music Assistant"), `<div class="sr"><span class="ic">${ico(ma ? "mdi:check-circle-outline" : "mdi:information-outline")}</span>${text(ma ? tr("Wird verwendet") : tr("Nicht gefunden"), ma ? (n ? tr("{0} {1} nur einmal", n, n === 1 ? tr("Lautsprecher war doppelt vorhanden und erscheint") : tr("Lautsprecher waren doppelt vorhanden und erscheinen")) : tr("Alle Lautsprecher sind eindeutig")) : tr("Das Panel steuert die Lautsprecher direkt"))}</div>`,
+        ma ? tr("Fällt Music Assistant aus, steuert das Panel die Lautsprecher direkt. Playlists und Suche fehlen dann.") : tr("Mit Music Assistant kommen Playlists, Radiosender und die Suche dazu.")) +
+      a._m.visible.filter((r) => r.own.some((i) => ids.includes(i))).map((r) => grp(r.name, r.own.filter((i) => ids.includes(i)).map((i) => pick(nameOf(a, i), now(S(a)[i])[0], "pm-" + i, [["an", tr("Immer")], ["aktiv", tr("Nur wenn etwas läuft")], ["aus", tr("Nie")]], mode(a, i), `data-act="pmode" data-e="${esc(i)}"`)).join(""))).join("") +
+      (ids.length ? "" : grp("", "", tr("In deinen Räumen gibt es keinen Lautsprecher. Ordne ihn in Home Assistant einem Bereich mit Etage zu.")))];
   }
-  const value = (a) => { const n = all(a).filter((i) => mode(a, i) === "an").length; return n === 1 ? "1 Lautsprecher" : n ? `${n} Lautsprecher` : "Keine"; };
+  const value = (a) => { const n = all(a).filter((i) => mode(a, i) === "an").length; return n === 1 ? tr("1 Lautsprecher") : n ? tr("{0} Lautsprecher", n) : tr("Keine"); };
   const playsAt = (a, id) => !!id && playing(S(a)[id]);
   /* Auswahl fuer Durchsagen bei Rauchalarm: [Entitaet, Name mit Raum, echter Lautsprecher].
      Doppelte Eintraege und nicht erreichbare Geraete fehlen, auf "Nie" gestellte ebenso. */
   const speakers = (a) => { const gone = dropped(a._hass); return Object.keys(S(a)).filter((i) => i.startsWith("media_player.") && E(a)[i] && !E(a)[i].hidden && !gone.has(i) && !DEAD.includes(S(a)[i].state) && S(a)[i].attributes.supported_features & 512 && a._cfg.players[i] !== "aus")
-    .map((i) => { const n = S(a)[i].attributes.friendly_name || i, r = a._hass.areas?.[a._areaOf(i)]?.name; return [i, n, r && r !== n ? r : "", auto(a, i) === "an" || E(a)[i].platform === "fully_kiosk"]; }).sort((x, y) => y[3] - x[3] || x[1].localeCompare(y[1], "de")); };
+    .map((i) => { const n = S(a)[i].attributes.friendly_name || i, r = a._hass.areas?.[a._areaOf(i)]?.name; return [i, n, r && r !== n ? r : "", auto(a, i) === "an" || E(a)[i].platform === "fully_kiosk"]; }).sort((x, y) => y[3] - x[3] || x[1].localeCompare(y[1], LOC)); };
   return { speakers, has, shown, main, card, inRoom, group, brief, view, open, close, down, keydown, click, change, submit, page, value, visible, mode, playsAt, all };
 }
 

@@ -27,6 +27,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_CONFIG, STORAGE_VERSION, SURPLUS_DEFAULTS
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -233,11 +234,11 @@ class SurplusManager:
 
         prefs = (await async_get_manager(self.hass)).data or {}
         names = [self._name(e, prefs) for e in rule["devices"]]
-        text = f"Guter Zeitpunkt für: {', '.join(names)}." if names else "Guter Zeitpunkt für große Verbraucher."
+        text = tr("Guter Zeitpunkt für: {0}.", ', '.join(names)) if names else tr("Guter Zeitpunkt für große Verbraucher.")
         for phone in phones:
             try:
                 await self.hass.services.async_call("notify", phone, {
-                    "title": "Solarstrom übrig", "message": text,
+                    "title": tr("Solarstrom übrig"), "message": text,
                     "data": {"tag": f"{DOMAIN}_surplus", "url": "/home-panel-mobil", "clickAction": "/home-panel-mobil"},
                 }, blocking=True)
             except Exception as err:  # noqa: BLE001

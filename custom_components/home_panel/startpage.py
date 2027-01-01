@@ -17,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, PANELS, SIGNAL_CONFIG, STORAGE_VERSION
+from .texte import tr
 
 try:                                  # intern in Home Assistant, kann sich aendern: dann fehlt nur der Schalter
     from homeassistant.components.frontend.storage import async_system_store, async_user_store
@@ -57,7 +58,7 @@ class StartPage:
     async def async_set(self, on: bool) -> None:
         """Einschalten fuer alle oder den Stand davor zurueckholen."""
         if self._system is None:
-            raise HomeAssistantError("Diese Version von Home Assistant unterstützt das nicht")
+            raise HomeAssistantError(tr("Diese Version von Home Assistant unterstützt das nicht"))
         if on == self.describe() and not on:
             return
         saved = await self._store.async_load()

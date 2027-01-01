@@ -5,6 +5,7 @@
  * der Vorhersagen nicht, fehlt nur dieser Abschnitt.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
+import { tr, LOC } from "./texte.js?v=0.54.0";
 const HOUR = 36e5, DAY = 864e5;
 
 // Mondphase 0..1 (0 = Neumond, 0.5 = Vollmond), gerechnet ab einem bekannten Neumond
@@ -59,7 +60,7 @@ export function makeWeather(H) {
   /* ---- Temperaturkurve der naechsten 24 Stunden ---- */
   function hours(a, w) {
     const now = Date.now(), list = (a._hourly || []).map((h) => ({ ...h, at: +new Date(h.datetime) })).filter((h) => h.at > now && h.at <= now + DAY && h.temperature != null);
-    if (list.length < 3) return a._hourly === null && w.attributes.supported_features & 2 ? `<section class="wc"><h3>Nächste 24 Stunden</h3><p class="hint">Wird geladen</p></section>` : "";
+    if (list.length < 3) return a._hourly === null && w.attributes.supported_features & 2 ? `<section class="wc"><h3>${tr("Nächste 24 Stunden")}</h3><p class="hint">${tr("Wird geladen")}</p></section>` : "";
     const P = [{ at: now, temperature: w.attributes.temperature ?? list[0].temperature }, ...list], T = P.map((p) => p.temperature), lo = Math.min(...T), span = Math.max(Math.max(...T) - lo, 4);
     const X = (t) => (t - now) / DAY * 1000, Y = (v) => 96 - (v - lo) / span * 78, q = P.map((p) => [X(p.at), Y(p.temperature)]);
     let d = `M${q[0][0].toFixed(1)} ${q[0][1].toFixed(1)}`;                       // weiche Kurve durch alle Punkte
@@ -67,8 +68,8 @@ export function makeWeather(H) {
     const end = q[q.length - 1][0].toFixed(1), unit = w.attributes.precipitation_unit || "mm";
     const marks = [3, 6, 9, 12, 15, 18, 21].map((n) => { const t = now + n * HOUR, h = list.reduce((x, y) => Math.abs(y.at - t) < Math.abs(x.at - t) ? y : x); return Math.abs(h.at - t) > 1.6 * HOUR ? null : { ...h, rain: list.filter((y) => Math.abs(y.at - h.at) <= 1.1 * HOUR).reduce((s, y) => s + (y.precipitation || 0), 0) }; }).filter((h, i, l) => h && l.findIndex((x) => x?.at === h.at) === i);
     const wet = marks.some((h) => h.rain >= .1);
-    return `<section class="wc"><h3>Nächste 24 Stunden</h3><div class="curve"><svg viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".42"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${end} 130L0 130z" fill="url(#wxg)"/><path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i style="top:${(q[0][1] / 1.3).toFixed(1)}%"></i></div>
-      <ol class="hrs">${marks.map((h) => `<li style="left:${(X(h.at) / 10).toFixed(1)}%"><b>${num(h.temperature, 0)}°</b>${ico(icon(h.condition, nightAt(a, h.at)))}${wet ? `<em title="Niederschlag">${h.rain >= .1 ? `${num(h.rain)}<u> ${esc(unit)}</u>` : "&nbsp;"}</em>` : ""}<span>${HM(new Date(h.at))}</span></li>`).join("")}</ol></section>`.replace('class="hrs"', `class="hrs${wet ? " wet" : ""}"`);
+    return `<section class="wc"><h3>${tr("Nächste 24 Stunden")}</h3><div class="curve"><svg viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".42"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${end} 130L0 130z" fill="url(#wxg)"/><path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i style="top:${(q[0][1] / 1.3).toFixed(1)}%"></i></div>
+      <ol class="hrs">${marks.map((h) => `<li style="left:${(X(h.at) / 10).toFixed(1)}%"><b>${num(h.temperature, 0)}°</b>${ico(icon(h.condition, nightAt(a, h.at)))}${wet ? `<em title="${tr("Niederschlag")}">${h.rain >= .1 ? `${num(h.rain)}<u> ${esc(unit)}</u>` : "&nbsp;"}</em>` : ""}<span>${HM(new Date(h.at))}</span></li>`).join("")}</ol></section>`.replace('class="hrs"', `class="hrs${wet ? " wet" : ""}"`);
   }
 
   /* ---- Tage mit Temperaturbalken ---- */
@@ -76,9 +77,9 @@ export function makeWeather(H) {
     const today = new Date().setHours(0, 0, 0, 0), list = (a._daily || []).map((x) => ({ ...x, day: new Date(x.datetime).setHours(0, 0, 0, 0) })).filter((x) => x.day >= today && x.temperature != null).slice(0, 7);
     if (list.length < 2) return "";
     const lows = list.map((x) => x.templow ?? x.temperature), lo = Math.min(...lows), hi = Math.max(...list.map((x) => x.temperature)), span = Math.max(hi - lo, 1), unit = w.attributes.precipitation_unit || "mm";
-    return `<section class="wc"><h3>Nächste ${list.length} Tage</h3><ol class="dys">${list.map((x, i) => {
+    return `<section class="wc"><h3>${tr("Nächste {0} Tage", list.length)}</h3><ol class="dys">${list.map((x, i) => {
       const l = lows[i], from = (l - lo) / span * 100, to = (x.temperature - lo) / span * 100, date = new Date(x.day), wide = Math.max(to - from, 3);
-      return `<li><b>${x.day === today ? "Heute" : date.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "")}</b><span class="wi">${ico(icon(x.condition))}<em>${x.precipitation >= .5 ? `${num(x.precipitation, 0)} ${esc(unit)}` : ""}</em></span><span class="lo">${x.templow != null ? `${num(l, 0)}°` : ""}</span>
+      return `<li><b>${x.day === today ? tr("Heute") : date.toLocaleDateString(LOC, { weekday: "short" }).replace(".", "")}</b><span class="wi">${ico(icon(x.condition))}<em>${x.precipitation >= .5 ? `${num(x.precipitation, 0)} ${esc(unit)}` : ""}</em></span><span class="lo">${x.templow != null ? `${num(l, 0)}°` : ""}</span>
         <span class="wxb" aria-hidden="true"><i style="left:${Math.min(from, 97).toFixed(1)}%;width:${wide.toFixed(1)}%"></i></span><b class="hi">${num(x.temperature, 0)}°</b></li>`; }).join("")}</ol></section>`;
   }
 
@@ -86,13 +87,13 @@ export function makeWeather(H) {
     const w = a._wx && a._hass.states[a._weatherId()]; if (!w) return `<div class="pop"></div>`;
     const A = w.attributes, sun = a._hass.states["sun.sun"], night = sun ? sun.state === "below_horizon" : false, d = (a._daily || []).find((x) => new Date(x.datetime).toDateString() === new Date().toDateString());
     const rise = sun && new Date(sun.attributes.next_rising), set = sun && new Date(sun.attributes.next_setting), up = sun && rise < set;
-    const dirs = ["Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"], wb = typeof A.wind_bearing === "number" ? ` aus ${dirs[Math.round(A.wind_bearing / 45) % 8]}` : "";
+    const dirs = [tr("Norden"), tr("Nordosten"), tr("Osten"), tr("Südosten"), tr("Süden"), tr("Südwesten"), tr("Westen"), tr("Nordwesten")], wb = typeof A.wind_bearing === "number" ? tr(" aus {0}", dirs[Math.round(A.wind_bearing / 45) % 8]) : "";
     const stat = (i, v, t) => `<div>${ico(i)}<b>${esc(v)}</b><small>${esc(t)}</small></div>`, stats = [];
-    if (A.humidity != null) stats.push(stat("mdi:water-percent", `${num(A.humidity, 0)} %`, "Luftfeuchte"));
-    if (A.wind_speed != null) stats.push(stat("mdi:weather-windy", `${num(A.wind_speed, 0)} ${A.wind_speed_unit || ""}`, `Wind${wb}`));
-    if (sun?.attributes.next_rising) stats.push(stat(up ? "mdi:weather-sunset-up" : "mdi:weather-sunset-down", HM(up ? rise : set), up ? "Sonnenaufgang" : "Sonnenuntergang"));
-    return `<div class="pop on"><div class="pbox" role="dialog" aria-modal="true" aria-label="Wetter"><header><h2>Wetter</h2><button class="rb" data-act="wxclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      <section class="wxn">${sky(w.state, night)}<div class="wxt">${A.temperature != null ? `${num(A.temperature, 0)}°` : ""}</div><b>${esc((WEATHER[w.state] || ["", "Zurzeit keine Wetterdaten"])[1])}</b>${d ? `<p>${ico("mdi:arrow-up")}${num(d.temperature, 0)}°${d.templow != null ? `${ico("mdi:arrow-down")}${num(d.templow, 0)}°` : ""}</p>` : ""}${stats.length ? `<div class="sts">${stats.join("")}</div>` : ""}</section>
+    if (A.humidity != null) stats.push(stat("mdi:water-percent", `${num(A.humidity, 0)} %`, tr("Luftfeuchte")));
+    if (A.wind_speed != null) stats.push(stat("mdi:weather-windy", `${num(A.wind_speed, 0)} ${A.wind_speed_unit || ""}`, tr("Wind{0}", wb)));
+    if (sun?.attributes.next_rising) stats.push(stat(up ? "mdi:weather-sunset-up" : "mdi:weather-sunset-down", HM(up ? rise : set), up ? tr("Sonnenaufgang") : tr("Sonnenuntergang")));
+    return `<div class="pop on"><div class="pbox" role="dialog" aria-modal="true" aria-label="${tr("Wetter")}"><header><h2>${tr("Wetter")}</h2><button class="rb" data-act="wxclose" aria-label="${tr("Schließen")}">${ico("mdi:close")}</button></header>
+      <section class="wxn">${sky(w.state, night)}<div class="wxt">${A.temperature != null ? `${num(A.temperature, 0)}°` : ""}</div><b>${esc((WEATHER[w.state] || ["", tr("Zurzeit keine Wetterdaten")])[1])}</b>${d ? `<p>${ico("mdi:arrow-up")}${num(d.temperature, 0)}°${d.templow != null ? `${ico("mdi:arrow-down")}${num(d.templow, 0)}°` : ""}</p>` : ""}${stats.length ? `<div class="sts">${stats.join("")}</div>` : ""}</section>
       ${hours(a, w)}${days(a, w)}${A.attribution ? `<p class="hint">${esc(A.attribution)}</p>` : ""}</div></div>`;
   }
   function click(a, act) {

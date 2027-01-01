@@ -5,9 +5,10 @@
  * abgedunkelt oder aufgehellt, bis Schrift darauf gut lesbar ist.
  * Vorgabe (Tanne + Leinen) laesst die Farben aus home-panel.js unveraendert.
  * ========================================================================== */
-export const ACCENTS = { "#0f7a5e": "Tanne", "#0b7285": "Petrol", "#1f66b0": "Ozean", "#6a55c0": "Lavendel", "#a63a6f": "Beere",
-  "#b4472b": "Ziegel", "#9a6700": "Honig", "#5c7a1f": "Moos", "#4b5b68": "Schiefer" };
-export const TONES = { leinen: "Leinen", nebel: "Nebel", neutral: "Neutral", getoent: "Passend zur Akzentfarbe" };
+import { tr } from "./texte.js?v=0.54.0";
+export const ACCENTS = { "#0f7a5e": tr("Tanne"), "#0b7285": tr("Petrol"), "#1f66b0": tr("Ozean"), "#6a55c0": tr("Lavendel"), "#a63a6f": tr("Beere"),
+  "#b4472b": tr("Ziegel"), "#9a6700": tr("Honig"), "#5c7a1f": tr("Moos"), "#4b5b68": tr("Schiefer") };
+export const TONES = { leinen: tr("Leinen"), nebel: tr("Nebel"), neutral: tr("Neutral"), getoent: tr("Passend zur Akzentfarbe") };
 
 const KEYS = ["bg", "bg2", "card", "ink", "mut", "line"];
 const BASE = {                       // [hell, dunkel] in der Reihenfolge von KEYS

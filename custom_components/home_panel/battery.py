@@ -37,6 +37,7 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from .const import BATTERY_DEFAULTS, DOMAIN, SIGNAL_CONFIG, STORAGE_VERSION
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -324,7 +325,7 @@ class BatteryManager:
             self._miss += 1
             await self._select(ids["operating_mode"], target)
             self._soon()
-            return None, "Die Solarbank übernimmt den Modus nicht" if self._miss > 5 else None
+            return None, tr("Die Solarbank übernimmt den Modus nicht") if self._miss > 5 else None
         if want == "full":
             self._miss = 0
             return None, None
@@ -336,7 +337,7 @@ class BatteryManager:
         if now is None or flow is None:    # erscheint erst kurz nach dem Moduswechsel
             self._miss += 1
             self._soon()
-            return None, "Die Leistungssteuerung der Solarbank ist nicht verfügbar" if self._miss > 5 else None
+            return None, tr("Die Leistungssteuerung der Solarbank ist nicht verfügbar") if self._miss > 5 else None
         load = self._number(ids["load_power"]) if "load_power" in ids else None
         export = self._number(ids["grid_export_power"]) if "grid_export_power" in ids else None
         target = limit if load is None else min(limit, max(0, int(load // 10 * 10)))
@@ -357,7 +358,7 @@ class BatteryManager:
         if flow != "discharge" and target:
             await self._select(choice, "discharge")
         self._miss += not good
-        return target, "Die Solarbank übernimmt die Leistung nicht" if self._miss > 5 else None
+        return target, tr("Die Solarbank übernimmt die Leistung nicht") if self._miss > 5 else None
 
     async def _release(self, ids: dict[str, str]) -> None:
         """Haben wir die Solarbank uebernommen, regelt sie danach wieder selbst."""

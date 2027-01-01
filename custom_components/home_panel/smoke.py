@@ -48,6 +48,7 @@ from homeassistant.util import dt as dt_util, slugify
 
 from .const import DOMAIN, SIGNAL_CONFIG, SMOKE_DEFAULTS, STORAGE_VERSION
 from .voice import Announcer
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -185,14 +186,14 @@ class SmokeManager:
         area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
         if area is None:
             state = self.hass.states.get(entity)
-            return f"Melder ohne Raum ({state.name if state else entity})"
+            return tr("Melder ohne Raum ({0})", state.name if state else entity)
         floor = fr.async_get(self.hass).async_get_floor(area.floor_id) if area.floor_id else None
         return f"{area.name}, {floor.name}" if floor else area.name
 
     @callback
     def _kind(self, entity: str) -> str:
         state = self.hass.states.get(entity)
-        return KINDS.get(state.attributes.get("device_class") if state else "", "Rauch")
+        return tr(KINDS.get(state.attributes.get("device_class") if state else "", "Rauch"))
 
     @callback
     def phones(self) -> dict[str, str]:
@@ -279,8 +280,8 @@ class SmokeManager:
             self._ack = True
             self._stop()
             self._run(self._sirens(False))
-            self._run(self._send("Melder stummgeschaltet", f"{self._place(entity)}. Das ist keine Entwarnung, bitte selbst nachsehen.", critical=False))
-            self._run(self._say(f"Der Rauchmelder wurde stummgeschaltet. {self._place(entity)}. Das ist keine Entwarnung. Bitte selbst nachsehen."))
+            self._run(self._send(tr("Melder stummgeschaltet"), tr("{0}. Das ist keine Entwarnung, bitte selbst nachsehen.", self._place(entity)), critical=False))
+            self._run(self._say(tr("Der Rauchmelder wurde stummgeschaltet. {0}. Das ist keine Entwarnung. Bitte selbst nachsehen.", self._place(entity))))
         self._changed()
 
     @callback
@@ -323,8 +324,8 @@ class SmokeManager:
             self._ack = False
             self._look(QUIET)                  # heult danach noch etwas?
             persistent_notification.async_dismiss(self.hass, NOTE)
-            self._run(self._send("Entwarnung", f"Kein Melder erkennt mehr {log[0]['kind']}. Zuletzt: {log[0]['place']}", critical=False))
-            self._run(self._say(f"Entwarnung. Kein Melder erkennt mehr {log[0]['kind']}."))
+            self._run(self._send(tr("Entwarnung"), tr("Kein Melder erkennt mehr {0}. Zuletzt: {1}", log[0]["kind"], log[0]["place"]), critical=False))
+            self._run(self._say(tr("Entwarnung. Kein Melder erkennt mehr {0}.", log[0]["kind"])))
         else:
             self._note()
         self._changed()
@@ -342,12 +343,12 @@ class SmokeManager:
 
     def _title(self) -> str:
         if not self._alarms:
-            return "Rauchmelder heulen!"
-        return f"{' und '.join(sorted({self._kind(e) for e in self._alarms}))} erkannt!"
+            return tr("Rauchmelder heulen!")
+        return tr("{0} erkannt!", tr(" und ").join(sorted({self._kind(e) for e in self._alarms})))
 
     def _body(self) -> str:
         if not self._alarms:
-            return f"{'; '.join(self._place(e) for e in self._wailing)}. Kein Melder hat Rauch gemeldet, bitte nachsehen."
+            return tr("{0}. Kein Melder hat Rauch gemeldet, bitte nachsehen.", "; ".join(self._place(e) for e in self._wailing))
         return "; ".join(self._place(e) for e in self._alarms)
 
     @callback
@@ -430,12 +431,12 @@ class SmokeManager:
         elif new.state == STATE_OFF and self._wail and not self._loud():
             since, self._wail = self._wail, None
             place = "; ".join(self._place(e) for e in self._wailing)
-            self._data["log"] = ([{"place": place, "kind": "Sirene", "from": since, "to": dt_util.utcnow().isoformat()}] + self._data.get("log", []))[:10]
+            self._data["log"] = ([{"place": place, "kind": tr("Sirene"), "from": since, "to": dt_util.utcnow().isoformat()}] + self._data.get("log", []))[:10]
             self._save()
             self._stop()
             self._ack = False
             persistent_notification.async_dismiss(self.hass, NOTE)
-            self._run(self._send("Sirenen sind aus", f"Zuletzt: {place}", critical=False))
+            self._run(self._send(tr("Sirenen sind aus"), tr("Zuletzt: {0}", place), critical=False))
             self._changed()
 
     @callback
@@ -487,12 +488,13 @@ class SmokeManager:
 
     # ---- Durchsage ---------------------------------------------------------------------
     @callback
-    def _text(self, place: str = "", kind: str = "Rauch") -> str:
+    def _text(self, place: str = "", kind: str = "") -> str:
         """Kurz und eindeutig, der Ort kommt frueh."""
         if place or self._alarms:
-            kinds = kind if place else " und ".join(sorted({self._kind(e) for e in self._alarms}))
-            return f"Achtung! {kinds} erkannt. {place or ' und '.join(dict.fromkeys(self._place(e) for e in self._alarms))}. Alle sofort das Haus verlassen!"
-        return f"Achtung! Die Rauchmelder heulen. {' und '.join(self._place(e) for e in self._wailing)}. Bitte sofort nachsehen!"
+            kinds = (kind or tr("Rauch")) if place else tr(" und ").join(sorted({self._kind(e) for e in self._alarms}))
+            where = place or tr(" und ").join(dict.fromkeys(self._place(e) for e in self._alarms))
+            return tr("Achtung! {0} erkannt. {1}. Alle sofort das Haus verlassen!", kinds, where)
+        return tr("Achtung! Die Rauchmelder heulen. {0}. Bitte sofort nachsehen!", tr(" und ").join(self._place(e) for e in self._wailing))
 
     async def _say(self, text: str, fallback: str = "") -> int:
         rule = self.rule()
@@ -657,8 +659,8 @@ class SmokeManager:
         for state in self._detectors():
             if (e := registry.async_get(state.entity_id)) and e.device_id == entry.device_id:
                 self._show_probe(place := self._place(state.entity_id))
-                self._run(self._send("Probealarm", f"Prüftaste oder Testmodus am Melder: {place}", critical=True))
-                self._rehearse(f"Dies ist eine Probe, kein echter Alarm. Rauchmelder {place}.")
+                self._run(self._send(tr("Probealarm"), tr("Prüftaste oder Testmodus am Melder: {0}", place), critical=True))
+                self._rehearse(tr("Dies ist eine Probe, kein echter Alarm. Rauchmelder {0}.", place))
                 return
 
     # ---- Massnahmen -------------------------------------------------------------
@@ -748,28 +750,28 @@ class SmokeManager:
     async def async_test(self, what: str) -> int:
         """Probe: Meldung an die Handys oder Sirenen fuer wenige Sekunden. Liefert die Zahl der erreichten Geraete."""
         if self._hot:
-            raise HomeAssistantError("Während eines Alarms ist keine Probe möglich")
+            raise HomeAssistantError(tr("Während eines Alarms ist keine Probe möglich"))
         if what == "push":
             phones = self.rule()["phones"]
-            done = await self._send("Probealarm", "Das ist nur ein Test der Rauchmelder-Meldung.", critical=True)
+            done = await self._send(tr("Probealarm"), tr("Das ist nur ein Test der Rauchmelder-Meldung."), critical=True)
             if phones and not done:
-                raise HomeAssistantError("Die Meldung wurde von keinem Gerät angenommen")
-            self._show_probe("Testmeldung")
-            self._rehearse("Dies ist eine Probe, kein echter Alarm. Bei Rauch hörst du hier, in welchem Raum es brennt.")
+                raise HomeAssistantError(tr("Die Meldung wurde von keinem Gerät angenommen"))
+            self._show_probe(tr("Testmeldung"))
+            self._rehearse(tr("Dies ist eine Probe, kein echter Alarm. Bei Rauch hörst du hier, in welchem Raum es brennt."))
             return len(done)
         if what == "voice":
             rule = self.rule()
             if not rule["speakers"]:
-                raise HomeAssistantError("Es ist noch kein Lautsprecher gewählt")
-            done = await self.voice.async_say("Dies ist ein Test der Durchsage, kein echter Alarm.", rule)
+                raise HomeAssistantError(tr("Es ist noch kein Lautsprecher gewählt"))
+            done = await self.voice.async_say(tr("Dies ist ein Test der Durchsage, kein echter Alarm."), rule)
             if not done:
-                raise HomeAssistantError("Kein Lautsprecher hat die Durchsage angenommen")
+                raise HomeAssistantError(tr("Kein Lautsprecher hat die Durchsage angenommen"))
             return done
         sirens = [s for d in self._detectors() if (s := self._related(d.entity_id).get("siren"))]
         if not sirens:
-            raise HomeAssistantError("Keine Sirene gefunden")
+            raise HomeAssistantError(tr("Keine Sirene gefunden"))
         self._testing = True
-        self._show_probe("Sirenentest")
+        self._show_probe(tr("Sirenentest"))
         try:
             errors = await asyncio.gather(*(self._call("siren", "turn_on", self._tone(s)) for s in sirens))
             await asyncio.sleep(SIREN_TEST)
@@ -793,9 +795,9 @@ class SmokeManager:
         if self.rule()["service"]:
             for entity, problem in found.items():
                 if told.get(entity) != problem:
-                    text = "Batterie schwach" if problem == "low" else "Seit über einer Stunde nicht erreichbar"
-                    self._run(self._send(f"Rauchmelder: {text}", self._place(entity), critical=False))
-                    persistent_notification.async_create(self.hass, self._place(entity), f"Rauchmelder: {text}", f"{NOTE}_{slugify(entity)}")
+                    text = tr("Batterie schwach") if problem == "low" else tr("Seit über einer Stunde nicht erreichbar")
+                    self._run(self._send(tr("Rauchmelder: {0}", text), self._place(entity), critical=False))
+                    persistent_notification.async_create(self.hass, self._place(entity), tr("Rauchmelder: {0}", text), f"{NOTE}_{slugify(entity)}")
         for entity in set(told) - set(found):
             persistent_notification.async_dismiss(self.hass, f"{NOTE}_{slugify(entity)}")
         if found != told:

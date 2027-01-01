@@ -4,8 +4,9 @@
  * Langzeitstatistik. Das Panel liest nur, es speichert keine eigenen Energiewerte.
  * Alle Mengen in kWh, alle Leistungen in W. a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
+import { tr, LOC } from "./texte.js?v=0.54.0";
 export const ENERGY = "__energie";     // Auswahl neben den Etagen
-const HOUR = 36e5, SPANS = [["day", "Tag"], ["week", "Woche"], ["month", "Monat"], ["year", "Jahr"]];
+const HOUR = 36e5, SPANS = [["day", tr("Tag")], ["week", tr("Woche")], ["month", tr("Monat")], ["year", tr("Jahr")]];
 const pos = (n) => Math.max(0, n || 0);
 
 /* Woher kam der Strom, wohin ging er? Gleiche Reihenfolge wie im Energie-Dashboard von HA:
@@ -72,10 +73,10 @@ export const saving = (part, price) => (part.solar + pos(part.batt - (part.gridB
 export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrauch.js
   const { esc, ico, num, DEAD, SU } = H;      // SU: Solarprognose und Ueberschuss aus solar.js
   const S = (a) => a._hass.states, st = (a) => (a._en ??= { span: "day", n: 0, mode: "use", at: null });
-  const kwh = (v) => `${num(v, Math.abs(v) >= 100 ? 0 : 1)}\u00a0kWh`, watt = (v) => (Math.abs(v) >= 1e4 ? `${num(v / 1000, 1)} kW` : `${num(v, 0)} W`);
+  const kwh = (v) => tr("{0} kWh", num(v, Math.abs(v) >= 100 ? 0 : 1)), watt = (v) => (Math.abs(v) >= 1e4 ? tr("{0} kW", num(v / 1000, 1)) : `${num(v, 0)} W`);
   const val = (a, id) => { const s = S(a)[id], v = Number(s?.state); return !s || DEAD.includes(s.state) || s.state === "" || isNaN(v) ? null : v; };
   const power = (a, id) => { const v = val(a, id), u = S(a)[id]?.attributes.unit_of_measurement; return v == null ? null : v * ({ kW: 1e3, MW: 1e6, mW: 1e-3 }[u] || 1); };
-  const money = (a, v) => { try { return v.toLocaleString("de-DE", { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(v, 2); } };
+  const money = (a, v) => { try { return v.toLocaleString(LOC, { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(v, 2); } };
   const has = (a) => !!a._cfg.energy && !!a._enSrc && (a._enSrc.imp.length + a._enSrc.sol.length > 0);
   const shown = (a) => has(a) && a._view?.type !== "settings" && !a._saver && (a._phone ? a._tab === "energy" : a._floor === ENERGY);
 
@@ -90,7 +91,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     }
     a._queue();
   }
-  const stats = (a, ids, period, start, end) => (ids.length ? a._hass.callWS({ type: "recorder/statistics_during_period", statistic_ids: ids, period, types: ["change"], units: { energy: "kWh" }, start_time: start.toISOString(), end_time: end.toISOString() }) : {});
+  const stats = (a, ids, period, start, end) => (ids.length ? a._hass.callWS({ type: "recorder/statistics_during_period", statistic_ids: ids, period, types: ["change"], units: { energy: tr("kWh") }, start_time: start.toISOString(), end_time: end.toISOString() }) : {});
   const flows = (src) => ["imp", "exp", "sol", "chg", "dis", "cost", "comp"].map((k) => [k, src[k]]);
   // Zeilen je Zeitabschnitt zusammenzaehlen: { Beginn: { imp, exp, ... } }
   function collect(src, res, slotOf, into = new Map()) {
@@ -124,7 +125,7 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
       const devices = src.devices.map((d) => ({ ...d, kwh: [...(each[d.id] || []), ...(cur[d.id] || [])].reduce((n, r) => n + pos(r.change), 0) }));      // ein Minus ist ein neu begonnener Zaehler, kein Verbrauch
       const wh = {}; for (const f of Object.values(fc || {})) for (const [t, v] of Object.entries(f.wh_hours || {})) { const x = new Date(t); if (x >= start && x < end) wh[x.getHours()] = (wh[x.getHours()] || 0) + v / 1000; }
       Object.assign(e, { key, data: build(e.span, start, end, slots, was, devices, Object.keys(wh).length ? wh : null, live), err: "" });
-    } catch (x) { if (e.busy === key) Object.assign(e, { key, err: x?.message || "unbekannter Fehler", data: null }); }
+    } catch (x) { if (e.busy === key) Object.assign(e, { key, err: x?.message || tr("unbekannter Fehler"), data: null }); }
     if (e.busy === key) e.busy = null;
     a._queue();
   }
@@ -155,23 +156,23 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   function records(a, d) {
     const y = d.start.getFullYear(), src = a._enSrc; record(a, y);
     const r = a._enRec?.[y], all = (l) => l.reduce((n, i) => n + (val(a, i) || 0) * ({ Wh: .001, MWh: 1000 }[S(a)[i]?.attributes.unit_of_measurement] || 1), 0), out = all(src.dis), into = all(src.chg), cap = src.soc.filter(([, , real]) => real).reduce((n, [, c]) => n + c, 0), out0 = [];
-    if (r?.kwh) out0.push(["Rekordtag " + y, kwh(r.kwh), `Solarstrom am ${r.day.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}`]);
-    if (into > 5 && out > 0 && out <= into * 1.05) out0.push(["Wirkungsgrad Speicher", `${num(Math.min(1, out / into) * 100, 1)}\u00a0%`, `${kwh(out)} von ${kwh(into)} entnommen`]);
-    if (cap && out > cap) out0.push(["Speicherzyklen", num(out / cap, 0), "Volle Entladungen insgesamt"]);
+    if (r?.kwh) out0.push([tr("Rekordtag ") + y, kwh(r.kwh), tr("Solarstrom am {0}", r.day.toLocaleDateString(LOC, { day: "numeric", month: "long" }))]);
+    if (into > 5 && out > 0 && out <= into * 1.05) out0.push([tr("Wirkungsgrad Speicher"), `${num(Math.min(1, out / into) * 100, 1)}\u00a0%`, tr("{0} von {1} entnommen", kwh(out), kwh(into))]);
+    if (cap && out > cap) out0.push([tr("Speicherzyklen"), num(out / cap, 0), tr("Volle Entladungen insgesamt")]);
     return out0.length ? `<div class="erec">${out0.map(([t, v, s]) => `<div class="et" data-key="er-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join("")}</div>` : "";
   }
 
   /* ---- Texte ---- */
   function title(e) {
-    const { start, end } = range(e.span, e.n), day = (d, o) => d.toLocaleDateString("de-DE", o), last = new Date(end - 1);
-    if (e.span === "day") return e.n === 0 ? "Heute" : e.n === -1 ? "Gestern" : day(start, { weekday: "short", day: "numeric", month: "long", ...(start.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
-    if (e.span === "week") return `${day(start, { day: "numeric", month: start.getMonth() === last.getMonth() ? undefined : "short" }).replace(/\.?$/, ".")} bis ${day(last, { day: "numeric", month: "short" })}`;
+    const { start, end } = range(e.span, e.n), day = (d, o) => d.toLocaleDateString(LOC, o), last = new Date(end - 1);
+    if (e.span === "day") return e.n === 0 ? tr("Heute") : e.n === -1 ? tr("Gestern") : day(start, { weekday: "short", day: "numeric", month: "long", ...(start.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+    if (e.span === "week") return tr("{0} bis {1}", day(start, { day: "numeric", month: start.getMonth() === last.getMonth() ? undefined : "short" }).replace(/\.?$/, "."), day(last, { day: "numeric", month: "short" }));
     return e.span === "month" ? day(start, { month: "long", year: "numeric" }) : String(start.getFullYear());
   }
   function compare(d) {
     if (d.was == null || d.was < .05) return "";
-    const p = Math.round((d.total / d.was - 1) * 100), then = { day: ["gestern", "am Vortag"], week: ["Vorwoche", "Vorwoche"], month: ["Vormonat", "Vormonat"], year: ["Vorjahr", "Vorjahr"] }[d.span][d.live ? 0 : 1];
-    return p ? `${Math.abs(p)} % ${p < 0 ? "weniger" : "mehr"} als ${then}` : `Genauso viel wie ${then}`;
+    const p = Math.round((d.total / d.was - 1) * 100), then = { day: [tr("gestern"), tr("am Vortag")], week: [tr("Vorwoche"), tr("Vorwoche")], month: [tr("Vormonat"), tr("Vormonat")], year: [tr("Vorjahr"), tr("Vorjahr")] }[d.span][d.live ? 0 : 1];
+    return p ? tr("{0} % {1} als {2}", Math.abs(p), p < 0 ? tr("weniger") : tr("mehr"), then) : tr("Genauso viel wie {0}", then);
   }
 
   /* ---- Kennzahlen ---- */
@@ -182,37 +183,37 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const src = a._enSrc, s = d.sum, p = d.part, got = p.grid + p.solar + p.batt, price = haPrice(a), fix = a._cfg.energy_price || price;      // eigener Fixpreis, sonst der Preis aus dem Energie-Dashboard
     const box = (t, v, sub) => `<div class="et" data-key="et-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`, meter = src.imp.length === 1 ? S(a)[src.imp[0]] : null, reading = meter && val(a, src.imp[0]);
     // Speicher: Ladestand gross oben wie die Autarkie. Er gilt jetzt, bei vergangenen Zeitraeumen stehen deshalb nur Entladen und Geladen
-    const soc = d.live ? now(a).soc : null, rows = [["Entladen", kwh(s.dis)], ["Geladen", kwh(s.chg)]];
-    const store = soc != null ? box("Speicher", `${num(soc, 0)} %`, rows.map((r) => r.join(" "))) : `<div class="et" data-key="et-Speicher"><h3>Speicher</h3><dl>${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
+    const soc = d.live ? now(a).soc : null, rows = [[tr("Entladen"), kwh(s.dis)], [tr("Geladen"), kwh(s.chg)]];
+    const store = soc != null ? box(tr("Speicher"), `${num(soc, 0)} %`, rows.map((r) => r.join(" "))) : `<div class="et" data-key="et-Speicher"><h3>${tr("Speicher")}</h3><dl>${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
     const wide = a._mainW / 6 >= 132 ? 6 : 3;      // eine oder zwei volle Reihen, keine einzelne Kachel uebrig
-    return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box("Verbrauch", kwh(d.total), compare(d))}
-      ${src.cost.length ? box("Stromkosten", money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [`Ø ${money(a, s.cost / s.imp)} je kWh`, `gerade ${money(a, price)} je kWh`] : price != null ? `${money(a, price)} je kWh` : "") : ""}
-      ${src.sol.length ? box("Solarstrom", kwh(s.sol), [d.fc != null ? `Prognose ${kwh(d.fc)}` : "", fix > 0 ? `${money(a, saving(p, fix))} gespart` : d.fc != null ? "" : `${kwh(p.solar)} direkt verbraucht`]) : ""}
-      ${src.sol.length ? box("Autarkie", got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten", [`Solar ${kwh(p.solar)}`, src.dis.length ? `Akku ${kwh(p.batt)}` : ""]) : ""}
+    return `<div class="ets"${a._phone ? "" : ` style="grid-template-columns:repeat(${wide},minmax(0,1fr))"`}>${box(tr("Verbrauch"), kwh(d.total), compare(d))}
+      ${src.cost.length ? box(tr("Stromkosten"), money(a, s.cost - s.comp), s.imp > .05 && price != null && Math.abs(s.cost / s.imp - price) > .006 ? [tr("Ø {0} je kWh", money(a, s.cost / s.imp)), tr("gerade {0} je kWh", money(a, price))] : price != null ? tr("{0} je kWh", money(a, price)) : "") : ""}
+      ${src.sol.length ? box(tr("Solarstrom"), kwh(s.sol), [d.fc != null ? tr("Prognose {0}", kwh(d.fc)) : "", fix > 0 ? tr("{0} gespart", money(a, saving(p, fix))) : d.fc != null ? "" : tr("{0} direkt verbraucht", kwh(p.solar))]) : ""}
+      ${src.sol.length ? box(tr("Autarkie"), got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : tr("Keine Daten"), [tr("Solar {0}", kwh(p.solar)), src.dis.length ? tr("Akku {0}", kwh(p.batt)) : ""]) : ""}
       ${src.dis.length ? store : ""}
-      ${src.imp.length ? box("Netzbezug", kwh(s.imp), [reading != null ? `Zähler ${num(reading, 1)}\u00a0${meter.attributes.unit_of_measurement || "kWh"}` : "", src.exp.length && s.exp >= .05 ? `${kwh(s.exp)} eingespeist` : ""]) : ""}</div>`;
+      ${src.imp.length ? box(tr("Netzbezug"), kwh(s.imp), [reading != null ? tr("Zähler {0} {1}", num(reading, 1), meter.attributes.unit_of_measurement || tr("kWh")) : "", src.exp.length && s.exp >= .05 ? tr("{0} eingespeist", kwh(s.exp)) : ""]) : ""}</div>`;
   }
 
   /* ---- Diagramm ---- */
-  const MODES = { use: [["grid", "Netz", "net"], ["solar", "Solar direkt", "sol"], ["batt", "Akku", "bat"]], sun: [["solar", "Direkt verbraucht", "sol"], ["solBatt", "In den Akku", "bat"], ["solGrid", "Ins Netz", "net"]] };
-  const barName = (d, b, long) => (d.span === "day" ? (long ? `${b.from.getHours()} bis ${b.from.getHours() + 1} Uhr` : String(b.from.getHours())) : d.span === "year" ? b.from.toLocaleDateString("de-DE", { month: long ? "long" : "narrow" }) :
-    d.span === "week" && !long ? b.from.toLocaleDateString("de-DE", { weekday: "short" }) : long ? b.from.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" }) : String(b.from.getDate()));
+  const MODES = { use: [["grid", tr("Netz"), "net"], ["solar", tr("Solar direkt"), "sol"], ["batt", tr("Akku"), "bat"]], sun: [["solar", tr("Direkt verbraucht"), "sol"], ["solBatt", tr("In den Akku"), "bat"], ["solGrid", tr("Ins Netz"), "net"]] };
+  const barName = (d, b, long) => (d.span === "day" ? (long ? tr("{0} bis {1} Uhr", b.from.getHours(), b.from.getHours() + 1) : String(b.from.getHours())) : d.span === "year" ? b.from.toLocaleDateString(LOC, { month: long ? "long" : "narrow" }) :
+    d.span === "week" && !long ? b.from.toLocaleDateString(LOC, { weekday: "short" }) : long ? b.from.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short" }) : String(b.from.getDate()));
   function chart(a, d) {
     const e = st(a), sun = e.mode === "sun" && a._enSrc.sol.length, M = MODES[sun ? "sun" : "use"].filter(([k]) => (k === "batt" || k === "solBatt" ? a._enSrc.dis.length : k === "solGrid" ? a._enSrc.exp.length : k === "solar" ? a._enSrc.sol.length : true));
     const all = (b) => M.reduce((n, [k]) => n + b[k], 0), fc = sun && d.fc != null, { top, ticks } = scale(Math.max(...d.bars.map(all), ...(fc ? d.bars.map((b) => b.fc) : [0]))), n = d.bars.length, sel = d.bars[e.at];
-    const dec = top < 1 ? 2 : top < 10 ? 1 : 0, every = d.span === "day" ? 3 : d.span === "month" ? 5 : 1, f = (v) => num(v, v >= 100 ? 0 : v < 1 ? 2 : 1), tip = (b) => [`${barName(d, b, true)}: ${f(all(b))} kWh`, ...M.map(([k, t]) => `${t} ${f(b[k])} kWh`), ...(fc ? [`Prognose ${f(b.fc)} kWh`] : [])];
-    const read = sel ? `<b>${esc(barName(d, sel, true))}</b> <strong>${f(all(sel))} kWh</strong>` : `<b>Gesamt</b> <strong>${f(sun ? d.sum.sol : d.total)} kWh</strong>`;
-    const head = `<div class="ech"><ul>${M.map(([k, t, c]) => `<li><i class="k ${c}"></i>${esc(t)} <span>${f(sel ? sel[k] : d.part[k])} kWh</span></li>`).join("")}${fc ? `<li><i class="k fcl"></i>Prognose <span>${f(sel ? sel.fc : d.fc)} kWh</span></li>` : ""}</ul><p aria-live="polite">${read}</p></div>`;
-    if (!d.any) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<p class="hint">Für diesen Zeitraum gibt es keine Aufzeichnung.</p></div>`;
-    if (e.table) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<div class="etab"><table><thead><tr><th>${{ day: "Stunde", year: "Monat" }[d.span] || "Tag"}</th>${M.map(([, t]) => `<th>${esc(t)}</th>`).join("")}${fc ? "<th>Prognose</th>" : ""}<th>Summe kWh</th></tr></thead><tbody>${d.bars.filter((b) => b.from <= Date.now()).map((b) => `<tr><th>${esc(barName(d, b, true))}</th>${M.map(([k]) => `<td>${f(b[k])}</td>`).join("")}${fc ? `<td>${f(b.fc)}</td>` : ""}<td><b>${f(all(b))}</b></td></tr>`).join("")}</tbody></table></div></div>`;
+    const dec = top < 1 ? 2 : top < 10 ? 1 : 0, every = d.span === "day" ? 3 : d.span === "month" ? 5 : 1, f = (v) => num(v, v >= 100 ? 0 : v < 1 ? 2 : 1), tip = (b) => [tr("{0}: {1} kWh", barName(d, b, true), f(all(b))), ...M.map(([k, t]) => tr("{0} {1} kWh", t, f(b[k]))), ...(fc ? [tr("Prognose {0} kWh", f(b.fc))] : [])];
+    const read = sel ? `<b>${esc(barName(d, sel, true))}</b> <strong>${tr("{0} kWh", f(all(sel)))}</strong>` : `<b>${tr("Gesamt")}</b> <strong>${tr("{0} kWh", f(sun ? d.sum.sol : d.total))}</strong>`;
+    const head = `<div class="ech"><ul>${M.map(([k, t, c]) => `<li><i class="k ${c}"></i>${esc(t)} <span>${tr("{0} kWh", f(sel ? sel[k] : d.part[k]))}</span></li>`).join("")}${fc ? `<li><i class="k fcl"></i>${tr("Prognose")} <span>${tr("{0} kWh", f(sel ? sel.fc : d.fc))}</span></li>` : ""}</ul><p aria-live="polite">${read}</p></div>`;
+    if (!d.any) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<p class="hint">${tr("Für diesen Zeitraum gibt es keine Aufzeichnung.")}</p></div>`;
+    if (e.table) return `<div class="ecard ec" data-key="ec">${modes(a, e)}<div class="etab"><table><thead><tr><th>${{ day: tr("Stunde"), year: tr("Monat") }[d.span] || tr("Tag")}</th>${M.map(([, t]) => `<th>${esc(t)}</th>`).join("")}${fc ? `<th>${tr("Prognose")}</th>` : ""}<th>${tr("Summe kWh")}</th></tr></thead><tbody>${d.bars.filter((b) => b.from <= Date.now()).map((b) => `<tr><th>${esc(barName(d, b, true))}</th>${M.map(([k]) => `<td>${f(b[k])}</td>`).join("")}${fc ? `<td>${f(b.fc)}</td>` : ""}<td><b>${f(all(b))}</b></td></tr>`).join("")}</tbody></table></div></div>`;
     return `<div class="ecard ec" data-key="ec">${modes(a, e)}${head}<div class="epl"><div class="eax" aria-hidden="true">${ticks.map((t) => `<span style="bottom:${(t / top * 100).toFixed(2)}%">${num(t, dec)}</span>`).join("")}</div>
-      <div class="ebs" role="group" aria-label="${sun ? "Solarstrom" : "Verbrauch"} in Kilowattstunden">${ticks.map((t) => `<hr style="bottom:${(t / top * 100).toFixed(2)}%">`).join("")}
+      <div class="ebs" role="group" aria-label="${tr("{0} in Kilowattstunden", sun ? tr("Solarstrom") : tr("Verbrauch"))}">${ticks.map((t) => `<hr style="bottom:${(t / top * 100).toFixed(2)}%">`).join("")}
         ${d.bars.map((b, i) => { const segs = M.filter(([k]) => b[k] / top > .002); return `<button data-act="ebar" data-id="${i}" class="${e.at === i ? "on" : ""}" aria-pressed="${e.at === i}" aria-label="${esc(tip(b).join(", "))}"><span>${segs.map(([k, , c]) => `<i class="${c}" style="height:${(b[k] / top * 100).toFixed(2)}%"></i>`).join("")}</span></button>`; }).join("")}
         ${fc ? `<svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d.bars.map((b, i) => `${i ? "L" : "M"}${i + .5} ${(100 - b.fc / top * 100).toFixed(2)}`).join("")}"/></svg>` : ""}</div>
       <div class="exs" aria-hidden="true">${d.bars.map((b, i) => `<span>${(d.span === "month" ? i % every === 0 : i % every === 0) ? esc(barName(d, b)) : ""}</span>`).join("")}</div></div></div>`;
   }
   const seg = (act, list, cur, name) => `<div class="eseg" role="radiogroup" aria-label="${name}">${list.map(([k, t]) => `<button role="radio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-act="${act}" data-id="${k}">${t}</button>`).join("")}</div>`;
-  const modes = (a, e) => `<div class="emo">${a._enSrc.sol.length ? seg("emode", [["use", "Verbrauch"], ["sun", "Solarstrom"]], e.mode, "Was zeigen") : "<b>Verbrauch</b>"}<button class="rb" data-act="etable" aria-pressed="${!!e.table}" aria-label="${e.table ? "Als Diagramm zeigen" : "Als Tabelle zeigen"}">${ico(e.table ? "mdi:chart-bar" : "mdi:table")}</button></div>`;
+  const modes = (a, e) => `<div class="emo">${a._enSrc.sol.length ? seg("emode", [["use", tr("Verbrauch")], ["sun", tr("Solarstrom")]], e.mode, tr("Was zeigen")) : `<b>${tr("Verbrauch")}</b>`}<button class="rb" data-act="etable" aria-pressed="${!!e.table}" aria-label="${e.table ? tr("Als Diagramm zeigen") : tr("Als Tabelle zeigen")}">${ico(e.table ? "mdi:chart-bar" : "mdi:table")}</button></div>`;
 
   /* ---- Gerade jetzt ---- */
   function now(a) {
@@ -220,36 +221,36 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const g = sum(P.grid), s = sum(P.solar), b = sum(P.batt), cap = a._enSrc.soc.filter(([i]) => val(a, i) != null), soc = cap.length ? cap.reduce((n, [i, c]) => n + val(a, i) * c, 0) / cap.reduce((n, [, c]) => n + c, 0) : null;
     return { g, s, b, soc, home: g == null ? null : pos(g + pos(s) + (b || 0)), x: split({ imp: pos(g), exp: pos(-(g || 0)), sol: pos(s), dis: pos(b), chg: pos(-(b || 0)) }) };
   }
-  function flow(a, title = "Gerade jetzt") {      // ohne Titel im Popup, dort steht er schon im Kopf
+  function flow(a, title = tr("Gerade jetzt")) {      // ohne Titel im Popup, dort steht er schon im Kopf
     const n = now(a), src = a._enSrc, x = n.x, on = (v) => v >= 5;      // unter 5 W gilt als still
     if (n.g === undefined && n.s === undefined) return "";
     // Lage der Punkte in Prozent, Linien im selben Raster
     const L = [["solar", "M50 13C50 42 62 49 84 49", "sol"], ["grid", "M16 49L84 49", "net"], ["batt", "M50 86C50 57 62 49 84 49", "bat"], ["solBatt", "M50 13L50 86", "sol"], ["solGrid", "M50 13C50 42 38 49 16 49", "sol"], ["gridBatt", "M16 49C38 49 50 57 50 86", "net"], ["battGrid", "M50 86C50 57 38 49 16 49", "bat"]];
-    const node = (k, l, t, icon, name, v, sub) => `<div class="en ${k}" style="left:${l}%;top:${t}%"><span>${ico(icon)}</span><b>${v == null ? "Keine Daten" : watt(Math.abs(v))}</b><small>${esc([name, sub].filter(Boolean).join(", "))}</small></div>`;
-    const say = [["solar", "Solar ins Haus"], ["grid", "Netz ins Haus"], ["batt", "Akku ins Haus"], ["solBatt", "Solar in den Akku"], ["solGrid", "Solar ins Netz"], ["gridBatt", "Netz in den Akku"], ["battGrid", "Akku ins Netz"]].filter(([k]) => on(x[k])).map(([k, t]) => `${t} ${watt(x[k])}`).join(", ");
-    return `<section class="ecard" data-key="eflow">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="efl" role="img" aria-label="${esc(say || "Zurzeit fließt fast kein Strom")}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${L.map(([k, p, c]) => (on(x[k]) ? `<path class="ln ${c}" d="${p}"/><path class="mv ${c}" d="${p}"/>` : k === "solar" && n.s !== undefined || k === "grid" && n.g !== undefined || k === "batt" && n.b !== undefined ? `<path class="ln" d="${p}"/>` : "")).join("")}</svg>
-      ${n.s !== undefined ? node("sol", 50, 13, "mdi:solar-power-variant", "Solar", n.s) : ""}${n.g !== undefined ? node("net", 16, 49, "mdi:transmission-tower", n.g < -4 ? "Einspeisung" : "Netz", n.g) : ""}
-      ${node("hom", 84, 49, "mdi:home-lightning-bolt-outline", "Haus", n.home)}${n.b !== undefined || n.soc != null ? node("bat", 50, 86, "mdi:home-battery-outline", n.b < -4 ? "Akku lädt" : n.b > 4 ? "Akku entlädt" : "Akku", n.b, n.soc != null ? `${num(n.soc, 0)} %` : "") : ""}</div></section>`;
+    const node = (k, l, t, icon, name, v, sub) => `<div class="en ${k}" style="left:${l}%;top:${t}%"><span>${ico(icon)}</span><b>${v == null ? tr("Keine Daten") : watt(Math.abs(v))}</b><small>${esc([name, sub].filter(Boolean).join(", "))}</small></div>`;
+    const say = [["solar", tr("Solar ins Haus")], ["grid", tr("Netz ins Haus")], ["batt", tr("Akku ins Haus")], ["solBatt", tr("Solar in den Akku")], ["solGrid", tr("Solar ins Netz")], ["gridBatt", tr("Netz in den Akku")], ["battGrid", tr("Akku ins Netz")]].filter(([k]) => on(x[k])).map(([k, t]) => `${t} ${watt(x[k])}`).join(", ");
+    return `<section class="ecard" data-key="eflow">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="efl" role="img" aria-label="${esc(say || tr("Zurzeit fließt fast kein Strom"))}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${L.map(([k, p, c]) => (on(x[k]) ? `<path class="ln ${c}" d="${p}"/><path class="mv ${c}" d="${p}"/>` : k === "solar" && n.s !== undefined || k === "grid" && n.g !== undefined || k === "batt" && n.b !== undefined ? `<path class="ln" d="${p}"/>` : "")).join("")}</svg>
+      ${n.s !== undefined ? node("sol", 50, 13, "mdi:solar-power-variant", tr("Solar"), n.s) : ""}${n.g !== undefined ? node("net", 16, 49, "mdi:transmission-tower", n.g < -4 ? tr("Einspeisung") : tr("Netz"), n.g) : ""}
+      ${node("hom", 84, 49, "mdi:home-lightning-bolt-outline", tr("Haus"), n.home)}${n.b !== undefined || n.soc != null ? node("bat", 50, 86, "mdi:home-battery-outline", n.b < -4 ? tr("Akku lädt") : n.b > 4 ? tr("Akku entlädt") : tr("Akku"), n.b, n.soc != null ? `${num(n.soc, 0)} %` : "") : ""}</div></section>`;
   }
 
   /* ---- Verbraucher ---- */
   function users(a, d) {
     if (!a._enSrc.devices.length) return "";
     const e = st(a), l = e.all ? d.devices : d.devices.slice(0, 8), max = d.devices[0]?.kwh || 1;
-    return `<section class="ecard" data-key="eusers"><h3>Größte Verbraucher</h3>${l.length ? `<ul class="eus">${l.map((x) => { const w = x.rate ? power(a, x.rate) : null; return `<li data-key="eu-${esc(x.id)}"><button data-act="more" data-e="${esc(H.switchOf(a, x.rate) || (x.rate && S(a)[x.rate] ? x.rate : x.id))}"><span>${esc(x.name || S(a)[x.id]?.attributes.friendly_name || x.id)}</span><em>${w != null && w >= 1 ? watt(w) : ""}</em><b>${num(x.kwh, x.kwh < 10 ? 2 : 1)} kWh</b><i style="--w:${(x.kwh / max * 100).toFixed(1)}%"></i></button></li>`; }).join("")}</ul>` : `<p class="hint">In diesem Zeitraum wurde kein Gerät gemessen.</p>`}
-      ${d.devices.length > 8 ? `<button class="wide" data-act="eall">${e.all ? "Weniger zeigen" : `Alle ${d.devices.length} zeigen`}</button>` : ""}<p class="erest"><span>Nicht einzeln gemessen</span><b>${kwh(d.rest)}</b></p></section>`;
+    return `<section class="ecard" data-key="eusers"><h3>${tr("Größte Verbraucher")}</h3>${l.length ? `<ul class="eus">${l.map((x) => { const w = x.rate ? power(a, x.rate) : null; return `<li data-key="eu-${esc(x.id)}"><button data-act="more" data-e="${esc(H.switchOf(a, x.rate) || (x.rate && S(a)[x.rate] ? x.rate : x.id))}"><span>${esc(x.name || S(a)[x.id]?.attributes.friendly_name || x.id)}</span><em>${w != null && w >= 1 ? watt(w) : ""}</em><b>${tr("{0} kWh", num(x.kwh, x.kwh < 10 ? 2 : 1))}</b><i style="--w:${(x.kwh / max * 100).toFixed(1)}%"></i></button></li>`; }).join("")}</ul>` : `<p class="hint">${tr("In diesem Zeitraum wurde kein Gerät gemessen.")}</p>`}
+      ${d.devices.length > 8 ? `<button class="wide" data-act="eall">${e.all ? tr("Weniger zeigen") : tr("Alle {0} zeigen", d.devices.length)}</button>` : ""}<p class="erest"><span>${tr("Nicht einzeln gemessen")}</span><b>${kwh(d.rest)}</b></p></section>`;
   }
 
   /* ---- Seite ---- */
   // Zeitraum waehlen. Auf dem Tablet steht die Zeile im Kopf, damit darunter alles auf einer Linie beginnt
   function bar(a) {
     const e = st(a);
-    return `<div class="ebar">${seg("espan", SPANS, e.span, "Zeitraum")}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="Früher">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="Später"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div>${a._enSrc.devices.length ? seg("epage", [["", "Übersicht"], ["dev", "Geräte"]], e.page || "", "Ansicht") : ""}</div>`;
+    return `<div class="ebar">${seg("espan", SPANS, e.span, tr("Zeitraum"))}<div class="enav"><button class="rb" data-act="estep" data-v="-1" aria-label="${tr("Früher")}">${ico("mdi:chevron-left")}</button><b>${esc(title(e))}</b><button class="rb" data-act="estep" data-v="1" aria-label="${tr("Später")}"${e.n < 0 ? "" : " disabled"}>${ico("mdi:chevron-right")}</button></div>${a._enSrc.devices.length ? seg("epage", [["", tr("Übersicht")], ["dev", tr("Geräte")]], e.page || "", tr("Ansicht")) : ""}</div>`;
   }
   function main(a) {
     const e = st(a); load(a);
     const d = e.data;
-    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${e.page ? "" : SU.banner(a)}${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? `Die Energiedaten konnten nicht geladen werden: ${esc(e.err)}` : "Energiedaten werden geladen."}</p>`}${a._phone && d && !e.page ? SU.days(a) + users(a, d) : ""}</div>`;
+    return `<div class="energy${e.busy && d && !e.key?.startsWith(e.busy.split("|").slice(0, 2).join("|")) ? " busy" : ""}" data-key="energy">${e.page ? "" : SU.banner(a)}${a._phone ? (e.page ? "" : flow(a)) + bar(a) : ""}${e.page && a._enSrc.devices.length ? U.view(a, e) : d ? tiles(a, d) + chart(a, d) + records(a, d) : `<p class="hint">${e.err ? tr("Die Energiedaten konnten nicht geladen werden: {0}", esc(e.err)) : tr("Energiedaten werden geladen.")}</p>`}${a._phone && d && !e.page ? SU.days(a) + users(a, d) : ""}</div>`;
   }
   // Der Energiefluss steht im Fenster der Solarleistung. Ist die ausgeblendet, bleibt er hier
   const side = (a) => `<div class="eside" data-key="eside">${chip(a) ? "" : flow(a)}${st(a).data ? users(a, st(a).data) : ""}</div>`;
@@ -283,12 +284,12 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   function chip(a) {
     if (!a._enSrc || !SU.on(a) && !HEAD.some(([k]) => a._cfg[k])) return "";
     const n = now(a), c = a._cfg, out = [], say = [], put = (cls, icon, v, extra, words) => { out.push(`<span class="${cls}">${ico(icon)}${v}${extra ? `<small>${extra}</small>` : ""}</span>`); say.push(words); };
-    if (c.head_solar && n.s != null) { const w = watt(pos(n.s)); put("sol", "mdi:solar-power-variant", w, "", `Solaranlage liefert ${w}`); }
-    if (c.head_grid && n.g != null) { const w = watt(Math.abs(n.g)), out2 = n.g < -4; put("net", out2 ? "mdi:transmission-tower-import" : "mdi:transmission-tower", w, out2 ? "Einspeisung" : "", out2 ? `${w} gehen ins Netz` : `${w} kommen aus dem Netz`); }
-    if (c.head_batt && (n.b != null || n.soc != null)) { const w = n.b != null ? watt(Math.abs(n.b)) : "", pc = n.soc != null ? `${num(n.soc, 0)}\u00a0%` : "", way = n.b < -4 ? "lädt mit" : n.b > 4 ? "gibt ab" : "ruht";
-      put("bat", n.b < -4 ? "mdi:battery-arrow-up-outline" : n.b > 4 ? "mdi:battery-arrow-down-outline" : "mdi:battery-outline", w || pc, w ? pc : "", ["Speicher", pc, w && `${way}${way === "ruht" ? "" : ` ${w}`}`].filter(Boolean).join(" ")); }
-    if (SU.on(a)) put("suc", "mdi:weather-sunny", "Überschuss", "", "Solarstrom ist übrig");
-    return out.length ? `<button class="chip pvc${out.length > 1 || a._cfg.head_batt ? " more" : ""}" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="${esc(say.join(", "))}, Energieübersicht zeigen">${out.join("")}</button>` : "";
+    if (c.head_solar && n.s != null) { const w = watt(pos(n.s)); put("sol", "mdi:solar-power-variant", w, "", tr("Solaranlage liefert {0}", w)); }
+    if (c.head_grid && n.g != null) { const w = watt(Math.abs(n.g)), out2 = n.g < -4; put("net", out2 ? "mdi:transmission-tower-import" : "mdi:transmission-tower", w, out2 ? tr("Einspeisung") : "", out2 ? tr("{0} gehen ins Netz", w) : tr("{0} kommen aus dem Netz", w)); }
+    if (c.head_batt && (n.b != null || n.soc != null)) { const w = n.b != null ? watt(Math.abs(n.b)) : "", pc = n.soc != null ? `${num(n.soc, 0)}\u00a0%` : "", way = n.b < -4 ? tr("lädt mit") : n.b > 4 ? tr("gibt ab") : tr("ruht");
+      put("bat", n.b < -4 ? "mdi:battery-arrow-up-outline" : n.b > 4 ? "mdi:battery-arrow-down-outline" : "mdi:battery-outline", w || pc, w ? pc : "", [tr("Speicher"), pc, w && `${way}${way === tr("ruht") ? "" : ` ${w}`}`].filter(Boolean).join(" ")); }
+    if (SU.on(a)) put("suc", "mdi:weather-sunny", tr("Überschuss"), "", tr("Solarstrom ist übrig"));
+    return out.length ? `<button class="chip pvc${out.length > 1 || a._cfg.head_batt ? " more" : ""}" data-key="pvc" data-act="pvopen" aria-haspopup="dialog" aria-label="${tr("{0}, Energieübersicht zeigen", esc(say.join(", ")))}">${out.join("")}</button>` : "";
   }
 
   /* ---- Popup der Kopfzeile: Energiefluss und die Summen von heute ---- */
@@ -297,14 +298,14 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
   function popup(a) {
     if (!a._pv || !a._enSrc) return `<div class="pop"></div>`;
     load(a, a._pv);
-    const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? "Keine Daten" : "Lädt";
+    const d = a._pv.data && +a._pv.data.start === +range("day", 0).start ? a._pv.data : null, src = a._enSrc, p = d?.part, got = p ? p.grid + p.solar + p.batt : 0, { soc } = now(a), wait = a._pv.err ? tr("Keine Daten") : tr("Lädt");
     const cap = src.soc.filter(([i, , real]) => real && val(a, i) != null), all = cap.reduce((n, [, c]) => n + c, 0), left = cap.reduce((n, [i, c]) => n + c * val(a, i) / 100, 0);
     const box = (cls, t, v, sub) => `<div class="et" data-key="pv-${esc(t)}"><h3><i class="k ${cls}"></i>${esc(t)}</h3><b>${esc(v)}</b>${lines(sub)}</div>`;
-    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="Energieübersicht"><header><h2>Energieübersicht</h2><button class="rb" data-act="pvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      ${SU.banner(a)}${flow(a, "")}<div class="ets">${box("use", "Verbrauch", d ? kwh(d.total) : wait, d && compare(d))}${box("sol", "Solar", d ? kwh(d.sum.sol) : wait, d?.fc != null ? `Prognose ${kwh(d.fc)}` : "")}
-        ${box("aut", "Autarkie", d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : "Keine Daten") : wait, d ? `${kwh(p.grid)} aus dem Netz` : "")}
-        ${src.soc.length ? box("bat", "Speicherstand", soc != null ? `${num(soc, 0)} %` : "Keine Daten", all ? `${kwh(left)} von ${kwh(all)}` : "") : ""}</div>
-      ${SU.days(a)}${has(a) ? `<button class="wide" data-act="pvmore">Zur Energie-Ansicht</button>` : ""}</div></div>`;
+    return `<div class="pop on"><div class="pbox pvb" role="dialog" aria-modal="true" aria-label="${tr("Energieübersicht")}"><header><h2>${tr("Energieübersicht")}</h2><button class="rb" data-act="pvclose" aria-label="${tr("Schließen")}">${ico("mdi:close")}</button></header>
+      ${SU.banner(a)}${flow(a, "")}<div class="ets">${box("use", tr("Verbrauch"), d ? kwh(d.total) : wait, d && compare(d))}${box("sol", tr("Solar"), d ? kwh(d.sum.sol) : wait, d?.fc != null ? tr("Prognose {0}", kwh(d.fc)) : "")}
+        ${box("aut", tr("Autarkie"), d ? (got > .01 ? `${num((1 - p.grid / got) * 100, 0)} %` : tr("Keine Daten")) : wait, d ? tr("{0} aus dem Netz", kwh(p.grid)) : "")}
+        ${src.soc.length ? box("bat", tr("Speicherstand"), soc != null ? `${num(soc, 0)} %` : tr("Keine Daten"), all ? tr("{0} von {1}", kwh(left), kwh(all)) : "") : ""}</div>
+      ${SU.days(a)}${has(a) ? `<button class="wide" data-act="pvmore">${tr("Zur Energie-Ansicht")}</button>` : ""}</div></div>`;
   }
   function watch(a) {                    // diese Sensoren muessen sofort mitlaufen: Kopfzeile immer, der Rest nur in der Ansicht
     if (!shown(a) && !a._pv) return [...headIds(a), ...(a._enSrc?.power.solar.flat(2) || [])];      // Solarleistung auch fuer das Schild am Dach
@@ -337,10 +338,10 @@ export function makeEnergy(H) {      // H.makeUsage: Seite "Geraete" aus verbrau
     const n = now(a), done = today(a), all = src.sol.map((i) => { const v = val(a, i); return v == null ? null : v * ({ Wh: .001, MWh: 1000 }[S(a)[i].attributes.unit_of_measurement] || 1); }), sum = all.some((v) => v == null) ? null : all.reduce((x, v) => x + v, 0);
     const live = a._cfg.surplus_state || {}, l = sites(a), top = Math.max(.1, ...l.map(([, , v]) => v));
     const box = (t, v, sub) => `<div class="et" data-key="rf-${esc(t)}"><h3>${esc(t)}</h3><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
-    return `<section data-key="k-solar"><h3>Solaranlage</h3><div class="ets rfs">${src.power.solar.length ? box("Jetzt", n.s == null ? "Keine Daten" : watt(pos(n.s)), "") : ""}${box("Heute", done.kwh != null ? kwh(done.kwh) : done.ready ? "Keine Daten" : "Lädt", live.left != null ? `Noch ${kwh(live.left)} erwartet` : "")}
-      ${live.days?.[1] ? box("Morgen", kwh(live.days[1][1]), "Prognose") : ""}${sum != null ? box("Insgesamt", kwh(sum), "Zählerstand") : ""}</div>
-      ${l.length ? `<div class="ecard rff" data-key="rf-sites"><h3>Prognose heute je Dachfläche</h3><ul class="eus">${l.map(([i, t, v]) => `<li data-key="rs-${esc(i)}"><button data-act="more" data-e="${esc(i)}"><span>${esc(t)}</span><em></em><b>${kwh(v)}</b><i style="--w:${(v / top * 100).toFixed(1)}%"></i></button></li>`).join("")}</ul></div>` : ""}
-      <button class="wide" data-act="pvopen">Energieübersicht</button></section>`;
+    return `<section data-key="k-solar"><h3>${tr("Solaranlage")}</h3><div class="ets rfs">${src.power.solar.length ? box(tr("Jetzt"), n.s == null ? tr("Keine Daten") : watt(pos(n.s)), "") : ""}${box(tr("Heute"), done.kwh != null ? kwh(done.kwh) : done.ready ? tr("Keine Daten") : tr("Lädt"), live.left != null ? tr("Noch {0} erwartet", kwh(live.left)) : "")}
+      ${live.days?.[1] ? box(tr("Morgen"), kwh(live.days[1][1]), tr("Prognose")) : ""}${sum != null ? box(tr("Insgesamt"), kwh(sum), tr("Zählerstand")) : ""}</div>
+      ${l.length ? `<div class="ecard rff" data-key="rf-sites"><h3>${tr("Prognose heute je Dachfläche")}</h3><ul class="eus">${l.map(([i, t, v]) => `<li data-key="rs-${esc(i)}"><button data-act="more" data-e="${esc(i)}"><span>${esc(t)}</span><em></em><b>${kwh(v)}</b><i style="--w:${(v / top * 100).toFixed(1)}%"></i></button></li>`).join("")}</ul></div>` : ""}
+      <button class="wide" data-act="pvopen">${tr("Energieübersicht")}</button></section>`;
   }
   return { areas, roof, sun, wide, setup, has, haPrice, chip, popup, close, shown, bar, main, side, click, hover, watch, found };
 }

@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ async def async_queue(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | N
         }
     except Exception as err:             # Verbindung weg oder in dieser HA-Version anders aufgebaut
         _LOGGER.debug("Warteschlange nicht gelesen", exc_info=True)
-        raise HomeAssistantError("Die Warteschlange lässt sich nicht lesen") from err
+        raise HomeAssistantError(tr("Die Warteschlange lässt sich nicht lesen")) from err
 
 
 async def async_queue_do(hass: HomeAssistant, entity_id: str, item: str, what: str, shift: int) -> None:
@@ -76,7 +77,7 @@ async def async_queue_do(hass: HomeAssistant, entity_id: str, item: str, what: s
     try:
         mass, queue = _find(hass, entity_id)
         if queue is None:
-            raise HomeAssistantError("Hier gibt es keine Warteschlange")
+            raise HomeAssistantError(tr("Hier gibt es keine Warteschlange"))
         queues = mass.player_queues
         if what == "play":
             await queues.play_index(queue.queue_id, item)
@@ -87,4 +88,4 @@ async def async_queue_do(hass: HomeAssistant, entity_id: str, item: str, what: s
     except HomeAssistantError:
         raise
     except Exception as err:
-        raise HomeAssistantError(str(err) or "Music Assistant antwortet nicht") from err
+        raise HomeAssistantError(str(err) or tr("Music Assistant antwortet nicht")) from err

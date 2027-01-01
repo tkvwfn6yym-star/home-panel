@@ -238,6 +238,9 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `config_flow.py` | Einrichtung über die Oberfläche |
 | `const.py` | Adressen, Startwerte, Version |
 | `frontend/home-panel.js` | Oberfläche: Räume, Reinigung, Termine, Bildschirmschoner |
+| `frontend/start.js` | Wird von Home Assistant geladen: erst Sprache, dann Oberfläche |
+| `frontend/texte.js`, `texte.py` | Sprache der Oberfläche und der Meldungen |
+| `frontend/texte/en.json` | Übersetzung Englisch: deutscher Text -> englischer Text |
 | `frontend/settings.js` | Einstellungsseite |
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
@@ -268,3 +271,13 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/farben.js` | Farbschema |
 | `frontend/kamera.js` | Kamerabilder |
 | `frontend/wetter.js` | Wetter-Popup |
+
+## Sprachen
+
+Im Code stehen die Texte auf Deutsch, in `tr("…")`. Übersetzungen liegen in `frontend/texte/<sprache>.json`. So kommt eine Sprache dazu:
+
+1. `frontend/texte/en.json` kopieren, zum Beispiel nach `fr.json`, und die rechte Seite übersetzen. `{0}`, `{1}` und Leerzeichen am Rand stehen lassen, keine geraden Anführungszeichen (`"`) verwenden.
+2. Das Kürzel in `LANGS` eintragen, in `frontend/texte.js` und in `texte.py`.
+3. Tests laufen lassen: `tests/test_texte.py` meldet fehlende und veraltete Texte.
+
+Hat ein deutsches Wort zwei Bedeutungen, unterscheidet sie ein Zusatz, der nie angezeigt wird: `tr("Titel¦Musik")`.

@@ -4,13 +4,14 @@
  * Assistant (shades.py), hier stehen nur Einstellungen und Anzeige. Alles erscheint nur,
  * wenn es passende Geraete gibt (Melder, Steckdosen mit Leistungsmessung, Szenen).
  * ========================================================================== */
-const COMPASS = [[0, "Nord"], [45, "Nordost"], [90, "Ost"], [135, "Südost"], [180, "Süd"], [225, "Südwest"], [270, "West"], [315, "Nordwest"]];
+import { tr, LOC } from "./texte.js?v=0.54.0";
+const COMPASS = [[0, tr("Nord")], [45, tr("Nordost")], [90, tr("Ost")], [135, tr("Südost")], [180, tr("Süd")], [225, tr("Südwest")], [270, tr("West")], [315, tr("Nordwest")]];
 const nearest = (deg) => COMPASS[Math.round(deg / 45) % 8][1];
 
 export function makeAutomations(H, UI) {
   const { esc, ico, num, DEAD } = H, { grp, text, toggle, link, pick, drop } = UI;
   const S = (a) => a._hass.states, name = (a, id) => S(a)[id]?.attributes.friendly_name || id;
-  const sorted = (a, l) => [...l].sort((x, y) => name(a, x).localeCompare(name(a, y), "de"));
+  const sorted = (a, l) => [...l].sort((x, y) => name(a, x).localeCompare(name(a, y), LOC));
   const ready = (a) => "on" in a._cfg.shade_defaults;      // fehlt, solange HA nach einem Update noch nicht neu gestartet ist
   const covers = (a) => !ready(a) ? [] : sorted(a, Object.keys(S(a)).filter((i) => i.startsWith("cover.") && !S(a)[i].attributes.entity_id && a._roomOf(i) && !["awning", "garage", "gate", "door", "damper", "window"].includes(S(a)[i].attributes.device_class) &&
     (S(a)[i].attributes.current_position !== undefined || a._cfg.shades[i])));             // ohne Stellung keine Regel, Gruppen auch nicht
@@ -27,66 +28,66 @@ export function makeAutomations(H, UI) {
   // Zahl mit Minus und Plus, laesst sich auch eintippen. i = Nummer des Geraets, sonst leer
   const number = (c, k, t, sub, v, step, lo, hi, unit, i = "") => { const d = `data-id="${esc(c)}" data-k="${k}" data-i="${i}" data-lo="${lo}" data-hi="${hi}"`,
     b = (n, icon, w) => `<button class="rb" data-act="shstep" ${d} data-v="${n}" aria-label="${esc(t)} ${w}"${n < 0 ? (v <= lo ? " disabled" : "") : v >= hi ? " disabled" : ""}>${ico(icon)}</button>`;
-    return `<div class="sr" data-key="n-${k}${i}">${text(t, sub)}${b(-step, "mdi:minus", "kleiner")}<label class="mtr"><input type="number" inputmode="numeric" step="1" min="${lo}" max="${hi}" value="${v}" id="sh-${k}${i}" data-act="shnum" ${d} aria-label="${esc(t)}"/>${unit}</label>${b(step, "mdi:plus", "größer")}</div>`; };
+    return `<div class="sr" data-key="n-${k}${i}">${text(t, sub)}${b(-step, "mdi:minus", tr("kleiner"))}<label class="mtr"><input type="number" inputmode="numeric" step="1" min="${lo}" max="${hi}" value="${v}" id="sh-${k}${i}" data-act="shnum" ${d} aria-label="${esc(t)}"/>${unit}</label>${b(step, "mdi:plus", tr("größer"))}</div>`; };
   const sw = (c, k, t, sub, on) => toggle(t, sub, on, `data-act="shbool" data-id="${esc(c)}" data-k="${k}"`);
   const set = (c, k) => `data-act="shset" data-id="${esc(c)}" data-k="${k}"`;
 
   /* ---- Klartext ---- */
   function why(a, c) {
     const s = live(a, c), r = rule(a, c), by = (s.by || []).map((i) => name(a, i)).join(", ");
-    if (!a._cfg.shades[c]) return "Noch keine Regel";
-    if (!r.on) return "Regel ist ausgeschaltet";
-    if (!s.reason) return "Wartet auf Home Assistant";
-    const t = { sturm: "Sturm: geschlossen", nacht: "Nacht: geschlossen", fenster: "Fenster ist offen", fenster_nacht: "Nacht, Fenster ist offen",
-      nutzung: `Raum in Nutzung${by ? `: ${by}` : ""}`, sonne: "Sonnenschutz", tag: "Tag: offen" }[s.reason] || s.reason;
-    return s.held != null && !/^(sturm|fenster)/.test(s.reason) ? `Von Hand auf ${s.held} % gestellt` : t;
+    if (!a._cfg.shades[c]) return tr("Noch keine Regel");
+    if (!r.on) return tr("Regel ist ausgeschaltet");
+    if (!s.reason) return tr("Wartet auf Home Assistant");
+    const t = { sturm: tr("Sturm: geschlossen"), nacht: tr("Nacht: geschlossen"), fenster: tr("Fenster ist offen"), fenster_nacht: tr("Nacht, Fenster ist offen"),
+      nutzung: tr("Raum in Nutzung{0}", by ? `: ${by}` : ""), sonne: tr("Sonnenschutz"), tag: tr("Tag: offen") }[s.reason] || s.reason;
+    return s.held != null && !/^(sturm|fenster)/.test(s.reason) ? tr("Von Hand auf {0} % gestellt", s.held) : t;
   }
-  const status = (a) => { const n = covers(a).filter((c) => rule(a, c).on).length; return n ? `${n} aktiv` : "Aus"; };
+  const status = (a) => { const n = covers(a).filter((c) => rule(a, c).on).length; return n ? tr("{0} aktiv", n) : tr("Aus"); };
 
   /* ---- Seiten ---- */
   function listPage(a) {
-    return ["Beschattung", "Eine Regel je Rollladen oder Lamellendach: Zeiten, Sonne, Anwesenheit, laufende Geräte und Sturm. Die Regeln laufen in Home Assistant, auch wenn kein Panel geöffnet ist.",
-      grp("", covers(a).map((c) => link("mdi:window-shutter-auto", name(a, c), [roomName(a, c), why(a, c)].filter(Boolean).join(", "), a._cfg.shades[c] ? (rule(a, c).on ? "Ein" : "Aus") : "", "rolllaeden/" + c)).join(""),
-        "Fensterkontakt und Melder aus demselben Raum sind beim Anlegen schon eingetragen.")];
+    return [tr("Beschattung"), tr("Eine Regel je Rollladen oder Lamellendach: Zeiten, Sonne, Anwesenheit, laufende Geräte und Sturm. Die Regeln laufen in Home Assistant, auch wenn kein Panel geöffnet ist."),
+      grp("", covers(a).map((c) => link("mdi:window-shutter-auto", name(a, c), [roomName(a, c), why(a, c)].filter(Boolean).join(", "), a._cfg.shades[c] ? (rule(a, c).on ? tr("Ein") : tr("Aus")) : "", "rolllaeden/" + c)).join(""),
+        tr("Fensterkontakt und Melder aus demselben Raum sind beim Anlegen schon eingetragen."))];
   }
   function coverPage(a, c) {
     if (!S(a)[c] || !ready(a)) return null;
     const e = esc(c), here = area(a, c), pos = S(a)[c].attributes.current_position;
-    if (!a._cfg.shades[c]) return [name(a, c), roomName(a, c), grp("", "", "Für diesen Rollladen gibt es noch keine Regel. Sie wird ausgeschaltet angelegt, du kannst alles in Ruhe einstellen.") + `<button class="wide go" data-act="shnew" data-id="${e}">Regel anlegen</button>`];
+    if (!a._cfg.shades[c]) return [name(a, c), roomName(a, c), grp("", "", tr("Für diesen Rollladen gibt es noch keine Regel. Sie wird ausgeschaltet angelegt, du kannst alles in Ruhe einstellen.")) + `<button class="wide go" data-act="shnew" data-id="${e}">${tr("Regel anlegen")}</button>`];
     const r = rule(a, c), s = live(a, c), old = others(a, c), busy = old.filter((i) => a._isOn(i)), sun = S(a)["sun.sun"]?.attributes;
     const mel = sensors(a), near = mel.filter((i) => area(a, i) === here || r.presence.includes(i)), far = mel.filter((i) => !near.includes(i));
     const gone = r.presence.filter((i) => !S(a)[i]), pw = meters(a), free = pw.filter((i) => !r.devices.some((d) => d.e === i));
     const label2 = (i) => (area(a, i) && area(a, i) !== here ? `${name(a, i)} (${roomName(a, i)})` : name(a, i));
     const scenes = sorted(a, Object.keys(S(a)).filter((i) => i.startsWith("scene.") && (area(a, i) === here || i === r.scene)));
     const useful = r.presence.length || r.devices.length;
-    let out = grp("", sw(c, "on", "Regel eingeschaltet", busy.length ? "Andere Automationen steuern diesen Rollladen noch, siehe unten" : "", r.on) +
-      `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(why(a, c), pos === undefined ? "Zurzeit nicht erreichbar" : `Steht auf ${pos} % (0 = zu, 100 = offen)`)}${r.on ? `<button class="chip soft" data-act="shgo" data-id="${e}">${s.held != null ? "Automatik fortsetzen" : "Jetzt anwenden"}</button>` : ""}</div>`,
-      "Beim Einschalten bewegt sich nichts. Verstellst du den Rollladen selbst, bleibt er so bis zum nächsten Öffnen oder Schließen nach Uhrzeit.");
-    if (old.length) out += grp("Andere Automationen für diesen Rollladen", old.map((i) => toggle(name(a, i), a._isOn(i) ? "Aktiv" : "Ausgeschaltet", a._isOn(i), `data-act="shold" data-id="${esc(i)}"`)).join(""),
-      "Schalte sie aus, bevor die Regel übernimmt, sonst arbeiten beide gegeneinander. Gelöscht wird nichts, du kannst sie jederzeit wieder einschalten.");
-    out += grp("Zeiten", toggle("Morgens öffnen, abends schließen", "", !!(r.open && r.close), `data-act="shtimes" data-id="${e}"`) +
-      (r.open && r.close ? `<label class="sr">${text("Öffnen")}<input type="time" id="sh-open" ${set(c, "open")} value="${esc(r.open)}"></label><label class="sr">${text("Schließen")}<input type="time" id="sh-close" ${set(c, "close")} value="${esc(r.close)}"></label>` : "") +
-      drop("Zusätzlich geschlossen halten", "Solange dieser Schalter an ist, zum Beispiel ein Schlafmodus", "sh-night", [["", "Kein Schalter"], ...sorted(a, Object.keys(S(a)).filter((i) => i.startsWith("input_boolean."))).map((i) => [i, name(a, i)])], r.night, set(c, "night")));
-    out += grp("Fenster oder Balkontür", drop("Kontakt", "Bei offenem Fenster fährt der Rollladen auf", "sh-window", [["", "Kein Kontakt"], ...contacts(a).sort((x, y) => (area(a, y) === here) - (area(a, x) === here)).map((i) => [i, label2(i)])], r.window, set(c, "window")) +
-      (r.window ? number(c, "vent", "Spalt in der Nacht", "Stellung, wenn nachts gelüftet wird", r.vent, 5, 0, 100, "%") + sw(c, "back", "Nach dem Schließen zurückfahren", r.back ? "" : "Aus: Der Rollladen bleibt stehen", r.back) : ""));
-    out += grp("Sonnenschutz", sw(c, "sun", "Bei Sonne und Wärme absenken", "Folgt dem Sonnenstand, damit es möglichst hell bleibt", r.sun) + (r.sun ? number(c, "temp_on", "Ab Außentemperatur", "", r.temp_on, 1, -10, 45, "°C") +
-      number(c, "temp_off", "Beenden bei", "", r.temp_off, 1, -15, 44, "°C") + number(c, "sun_pos", "Tiefste Stellung", "", r.sun_pos, 5, 0, 100, "%") : ""), r.sun ? "Gilt bei sonnigem oder teils bewölktem Wetter. Nach 10 Minuten schlechtem Wetter endet er." : "");
-    if (r.sun || r.use_sun) out += grp("Richtung des Fensters", pick("Himmelsrichtung", `Eingestellt: ${r.azimuth}°, ${nearest(r.azimuth)}`, "sh-dir", COMPASS, COMPASS.some(([d]) => d === r.azimuth) ? r.azimuth : null, set(c, "azimuth")) +
-      number(c, "azimuth", "Genau in Grad", sun?.azimuth != null ? `Die Sonne steht gerade bei ${num(sun.azimuth, 0)}°` : "", r.azimuth, 1, 0, 359, "°"), "Tipp: Scheint die Sonne genau gerade auf das Fenster, übernimm die Gradzahl der Sonne.");
-    if (mel.length || pw.length || useful) out += grp("Beschattung, solange der Raum genutzt wird",
-      near.map((i) => toggle(label2(i), a._isOn(i) ? "Erkennt gerade jemanden" : DEAD.includes(S(a)[i].state) ? "Nicht erreichbar" : "Zurzeit niemand", r.presence.includes(i), `data-act="shpres" data-id="${e}" data-e="${esc(i)}"`)).join("") +
-      gone.map((i) => toggle(i, "Nicht mehr vorhanden", true, `data-act="shpres" data-id="${e}" data-e="${esc(i)}"`)).join("") +
-      (far.length ? drop("Melder aus einem anderen Raum", "", "sh-padd", [["", "Hinzufügen"], ...far.map((i) => [i, label2(i)])], "", `data-act="shpadd" data-id="${e}"`) : "") +
-      (free.length ? drop("Gerät an einer Steckdose", "Erkannt am Stromverbrauch, zum Beispiel PC, Konsole oder Fernseher", "sh-dadd", [["", "Hinzufügen"], ...free.sort((x, y) => (area(a, y) === here) - (area(a, x) === here)).map((i) => [i, label2(i)])], "", `data-act="shdadd" data-id="${e}"`) : ""),
-      "Es genügt, wenn jemand erkannt wird oder ein Gerät läuft. Geöffnet wird erst, wenn beides vorbei ist.");
+    let out = grp("", sw(c, "on", tr("Regel eingeschaltet"), busy.length ? tr("Andere Automationen steuern diesen Rollladen noch, siehe unten") : "", r.on) +
+      `<div class="sr"><span class="ic">${ico("mdi:information-outline")}</span>${text(why(a, c), pos === undefined ? tr("Zurzeit nicht erreichbar") : tr("Steht auf {0} % (0 = zu, 100 = offen)", pos))}${r.on ? `<button class="chip soft" data-act="shgo" data-id="${e}">${s.held != null ? tr("Automatik fortsetzen") : tr("Jetzt anwenden")}</button>` : ""}</div>`,
+      tr("Beim Einschalten bewegt sich nichts. Verstellst du den Rollladen selbst, bleibt er so bis zum nächsten Öffnen oder Schließen nach Uhrzeit."));
+    if (old.length) out += grp(tr("Andere Automationen für diesen Rollladen"), old.map((i) => toggle(name(a, i), a._isOn(i) ? tr("Aktiv") : tr("Ausgeschaltet"), a._isOn(i), `data-act="shold" data-id="${esc(i)}"`)).join(""),
+      tr("Schalte sie aus, bevor die Regel übernimmt, sonst arbeiten beide gegeneinander. Gelöscht wird nichts, du kannst sie jederzeit wieder einschalten."));
+    out += grp(tr("Zeiten"), toggle(tr("Morgens öffnen, abends schließen"), "", !!(r.open && r.close), `data-act="shtimes" data-id="${e}"`) +
+      (r.open && r.close ? `<label class="sr">${text(tr("Öffnen"))}<input type="time" id="sh-open" ${set(c, "open")} value="${esc(r.open)}"></label><label class="sr">${text(tr("Schließen"))}<input type="time" id="sh-close" ${set(c, "close")} value="${esc(r.close)}"></label>` : "") +
+      drop(tr("Zusätzlich geschlossen halten"), tr("Solange dieser Schalter an ist, zum Beispiel ein Schlafmodus"), "sh-night", [["", tr("Kein Schalter")], ...sorted(a, Object.keys(S(a)).filter((i) => i.startsWith("input_boolean."))).map((i) => [i, name(a, i)])], r.night, set(c, "night")));
+    out += grp(tr("Fenster oder Balkontür"), drop(tr("Kontakt"), tr("Bei offenem Fenster fährt der Rollladen auf"), "sh-window", [["", tr("Kein Kontakt")], ...contacts(a).sort((x, y) => (area(a, y) === here) - (area(a, x) === here)).map((i) => [i, label2(i)])], r.window, set(c, "window")) +
+      (r.window ? number(c, "vent", tr("Spalt in der Nacht"), tr("Stellung, wenn nachts gelüftet wird"), r.vent, 5, 0, 100, "%") + sw(c, "back", tr("Nach dem Schließen zurückfahren"), r.back ? "" : tr("Aus: Der Rollladen bleibt stehen"), r.back) : ""));
+    out += grp(tr("Sonnenschutz"), sw(c, "sun", tr("Bei Sonne und Wärme absenken"), tr("Folgt dem Sonnenstand, damit es möglichst hell bleibt"), r.sun) + (r.sun ? number(c, "temp_on", tr("Ab Außentemperatur"), "", r.temp_on, 1, -10, 45, "°C") +
+      number(c, "temp_off", tr("Beenden bei"), "", r.temp_off, 1, -15, 44, "°C") + number(c, "sun_pos", tr("Tiefste Stellung"), "", r.sun_pos, 5, 0, 100, "%") : ""), r.sun ? tr("Gilt bei sonnigem oder teils bewölktem Wetter. Nach 10 Minuten schlechtem Wetter endet er.") : "");
+    if (r.sun || r.use_sun) out += grp(tr("Richtung des Fensters"), pick(tr("Himmelsrichtung"), tr("Eingestellt: {0}°, {1}", r.azimuth, nearest(r.azimuth)), "sh-dir", COMPASS, COMPASS.some(([d]) => d === r.azimuth) ? r.azimuth : null, set(c, "azimuth")) +
+      number(c, "azimuth", tr("Genau in Grad"), sun?.azimuth != null ? tr("Die Sonne steht gerade bei {0}°", num(sun.azimuth, 0)) : "", r.azimuth, 1, 0, 359, "°"), tr("Tipp: Scheint die Sonne genau gerade auf das Fenster, übernimm die Gradzahl der Sonne."));
+    if (mel.length || pw.length || useful) out += grp(tr("Beschattung, solange der Raum genutzt wird"),
+      near.map((i) => toggle(label2(i), a._isOn(i) ? tr("Erkennt gerade jemanden") : DEAD.includes(S(a)[i].state) ? tr("Nicht erreichbar") : tr("Zurzeit niemand"), r.presence.includes(i), `data-act="shpres" data-id="${e}" data-e="${esc(i)}"`)).join("") +
+      gone.map((i) => toggle(i, tr("Nicht mehr vorhanden"), true, `data-act="shpres" data-id="${e}" data-e="${esc(i)}"`)).join("") +
+      (far.length ? drop(tr("Melder aus einem anderen Raum"), "", "sh-padd", [["", tr("Hinzufügen")], ...far.map((i) => [i, label2(i)])], "", `data-act="shpadd" data-id="${e}"`) : "") +
+      (free.length ? drop(tr("Gerät an einer Steckdose"), tr("Erkannt am Stromverbrauch, zum Beispiel PC, Konsole oder Fernseher"), "sh-dadd", [["", tr("Hinzufügen")], ...free.sort((x, y) => (area(a, y) === here) - (area(a, x) === here)).map((i) => [i, label2(i)])], "", `data-act="shdadd" data-id="${e}"`) : ""),
+      tr("Es genügt, wenn jemand erkannt wird oder ein Gerät läuft. Geöffnet wird erst, wenn beides vorbei ist."));
     out += r.devices.map((d, i) => { const w = watts(a, d.e), on = (s.by || []).includes(d.e);
-      return grp(label2(d.e), `<div class="sr"><span class="ic">${ico("mdi:power-socket-de")}</span>${text(w == null ? "Kein Messwert" : `Braucht gerade ${num(w, 0)} W`, r.on ? (on ? "Gilt als eingeschaltet" : "Gilt als ausgeschaltet") : "")}<button class="rb" data-act="shddel" data-id="${e}" data-i="${i}" aria-label="${esc(name(a, d.e))} entfernen">${ico("mdi:delete-outline")}</button></div>` +
-        number(c, "on", "Eingeschaltet über", "", d.on, 5, d.off, 5000, "W", i) + number(c, "off", "Ausgeschaltet unter", "Etwas über dem Standby-Verbrauch", d.off, 5, 0, d.on, "W", i)); }).join("");
-    if (useful) out += grp("So wird beschattet", number(c, "use_pos", "Stellung", "Steht er schon tiefer, bleibt er so", r.use_pos, 5, 0, 100, "%") + number(c, "use_after", "Nachlauf", "So lange warten, bis wieder geöffnet wird", r.use_after, 1, 0, 120, "min") +
-      sw(c, "use_day", "Nur bei Tag", "Solange die Sonne über dem Horizont steht", r.use_day) + sw(c, "use_sun", "Nur wenn die Sonne auf das Fenster scheint", "Nach Sonnenstand und Wetter", r.use_sun) +
-      (r.devices.length && scenes.length ? drop("Lichtszene bei laufendem Gerät", "Danach wird das Licht wie vorher", "sh-scene", [["", "Licht nicht ändern"], ...scenes.map((i) => [i, name(a, i)])], r.scene, set(c, "scene")) : ""));
-    out += grp("Sturm", toggle("Bei Sturm schließen", "Nur bei geschlossenem Fenster. Hat immer Vorrang", !!r.storm, `data-act="shstorm" data-id="${e}"`) + (r.storm ? number(c, "storm", "Ab Windgeschwindigkeit", "Nach dem Wetterdienst, nicht am Haus gemessen", r.storm, 5, 20, 150, "km/h") : ""));
-    return [name(a, c), roomName(a, c), out + `<button class="wide" data-act="shdel" data-id="${e}">Regel löschen</button>`];
+      return grp(label2(d.e), `<div class="sr"><span class="ic">${ico("mdi:power-socket-de")}</span>${text(w == null ? tr("Kein Messwert") : tr("Braucht gerade {0} W", num(w, 0)), r.on ? (on ? tr("Gilt als eingeschaltet") : tr("Gilt als ausgeschaltet")) : "")}<button class="rb" data-act="shddel" data-id="${e}" data-i="${i}" aria-label="${tr("{0} entfernen", esc(name(a, d.e)))}">${ico("mdi:delete-outline")}</button></div>` +
+        number(c, "on", tr("Eingeschaltet über"), "", d.on, 5, d.off, 5000, "W", i) + number(c, "off", tr("Ausgeschaltet unter"), tr("Etwas über dem Standby-Verbrauch"), d.off, 5, 0, d.on, "W", i)); }).join("");
+    if (useful) out += grp(tr("So wird beschattet"), number(c, "use_pos", tr("Stellung"), tr("Steht er schon tiefer, bleibt er so"), r.use_pos, 5, 0, 100, "%") + number(c, "use_after", tr("Nachlauf"), tr("So lange warten, bis wieder geöffnet wird"), r.use_after, 1, 0, 120, "min") +
+      sw(c, "use_day", tr("Nur bei Tag"), tr("Solange die Sonne über dem Horizont steht"), r.use_day) + sw(c, "use_sun", tr("Nur wenn die Sonne auf das Fenster scheint"), tr("Nach Sonnenstand und Wetter"), r.use_sun) +
+      (r.devices.length && scenes.length ? drop(tr("Lichtszene bei laufendem Gerät"), tr("Danach wird das Licht wie vorher"), "sh-scene", [["", tr("Licht nicht ändern")], ...scenes.map((i) => [i, name(a, i)])], r.scene, set(c, "scene")) : ""));
+    out += grp(tr("Sturm"), toggle(tr("Bei Sturm schließen"), tr("Nur bei geschlossenem Fenster. Hat immer Vorrang"), !!r.storm, `data-act="shstorm" data-id="${e}"`) + (r.storm ? number(c, "storm", tr("Ab Windgeschwindigkeit"), tr("Nach dem Wetterdienst, nicht am Haus gemessen"), r.storm, 5, 20, 150, "km/h") : ""));
+    return [name(a, c), roomName(a, c), out + `<button class="wide" data-act="shdel" data-id="${e}">${tr("Regel löschen")}</button>`];
   }
 
   /* ---- Bedienung ---- */
@@ -111,24 +112,24 @@ export function makeAutomations(H, UI) {
     const c = d.id, r = a._cfg.shades?.[c] ? rule(a, c) : null;
     switch (act) {
       case "shnew": create(a, c); return true;
-      case "shdel": a._ask(`Regel für „${name(a, c)}“ löschen?`, "Löschen", () => { const all = { ...a._cfg.shades }; delete all[c]; a._save({ shades: all }); a._show("settings", "rolllaeden"); }); return true;
+      case "shdel": a._ask(tr("Regel für „{0}“ löschen?", name(a, c)), tr("Löschen"), () => { const all = { ...a._cfg.shades }; delete all[c]; a._save({ shades: all }); a._show("settings", "rolllaeden"); }); return true;
       case "shbool": {
         const busy = d.k === "on" && !r.on ? others(a, c).filter((i) => a._isOn(i)) : [];
-        if (busy.length) a._ask(`${busy.map((i) => `„${name(a, i)}“`).join(" und ")} ausschalten und die neue Regel einschalten?`, "Umstellen", async () => {
+        if (busy.length) a._ask(tr("{0} ausschalten und die neue Regel einschalten?", busy.map((i) => tr("„{0}“", name(a, i))).join(tr(tr(" und ")))), tr("Umstellen"), async () => {
           try { for (const i of busy) await a._hass.callService("automation", "turn_off", {}, { entity_id: i }); }
-          catch (e) { return a._say(`Nicht umgestellt: ${e?.message || "unbekannter Fehler"}`); }      // sonst liefen beide
+          catch (e) { return a._say(tr("Nicht umgestellt: {0}", e?.message || tr("unbekannter Fehler"))); }      // sonst liefen beide
           save(a, c, { on: true }); });
         else save(a, c, { [d.k]: !r[d.k] });
         return true;
       }
       case "shold": {
         const on = a._isOn(c), rival = Object.keys(a._cfg.shades).filter((x) => rule(a, x).on && others(a, x).includes(c));
-        if (!on && rival.length) a._ask(`„${name(a, c)}“ wieder einschalten? Die Regel für ${rival.map((x) => `„${name(a, x)}“`).join(" und ")} wird dafür ausgeschaltet.`, "Zurückstellen", async () => {
+        if (!on && rival.length) a._ask(tr("„{0}“ wieder einschalten? Die Regel für {1} wird dafür ausgeschaltet.", name(a, c), rival.map((x) => tr("„{0}“", name(a, x))).join(tr(tr(" und ")))), tr("Zurückstellen"), async () => {
           await a._save({ shades: { ...a._cfg.shades, ...Object.fromEntries(rival.map((x) => [x, { ...a._cfg.shades[x], on: false }])) } }); service(a, c, true); });
         else service(a, c, !on);
         return true;
       }
-      case "shgo": a._hass.callWS({ type: "home_panel/shade/resume", cover: c }).catch((e) => a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`)); return true;
+      case "shgo": a._hass.callWS({ type: "home_panel/shade/resume", cover: c }).catch((e) => a._say(tr("Hat nicht geklappt: {0}", e?.message || tr("unbekannter Fehler")))); return true;
       case "shtimes": { const D = a._cfg.shade_defaults; save(a, c, r.open && r.close ? { open: "", close: "" } : { open: D.open, close: D.close }); return true; }
       case "shstorm": save(a, c, { storm: r.storm ? 0 : 55 }); return true;
       case "shpres": save(a, c, { presence: r.presence.includes(d.e) ? r.presence.filter((i) => i !== d.e) : [...r.presence, d.e] }); return true;

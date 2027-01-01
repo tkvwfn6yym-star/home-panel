@@ -14,6 +14,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_CONFIG, DOMAIN, LEVEL, OWN_PART, PARTS, PHONE_KEYS, VERSION
+from .texte import tr
 
 ALL_PARTS = [*PARTS, OWN_PART]
 
@@ -145,7 +146,7 @@ class ExportView(HomeAssistantView):
         if "parts" in request.query:               # Auswahl, z. B. ?parts=raeume,licht
             parts = request.query["parts"].split(",")
             if any(part not in ALL_PARTS for part in parts):
-                return web.Response(status=400, text="Unbekannter Teil")
+                return web.Response(status=400, text=tr("Unbekannter Teil"))
         file = snapshot(request.app["hass"], parts)
         body = json.dumps(file, ensure_ascii=False, indent=2)
         kind = "komplett" if len(file["parts"]) == len(ALL_PARTS) else "auswahl"

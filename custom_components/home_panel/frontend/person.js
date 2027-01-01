@@ -6,12 +6,13 @@
  * ("map_tiles", ab 2026.12). Aeltere Versionen zeigen die Ansicht ohne Karte.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
+import { tr } from "./texte.js?v=0.54.0";
 const EMPTY = ["unknown", "unavailable", "none", "", "--", "not connected"];
 const FIND = {                       // Ende der Entity-ID -> Angabe
   level: /_battery_level$/, charge: /_battery_state$/, net: /_(connection|network)_type$/, wifi: /_(ssid|wi_?fi_connection)$/,
   address: /_geocoded_location$/, permission: /_location_permission$/,
 };
-const CHARGE = { charging: "lädt", full: "voll", "not charging": "lädt nicht", not_charging: "lädt nicht", discharging: "lädt nicht" };
+const CHARGE = { charging: tr("lädt"), full: tr("voll"), "not charging": tr("lädt nicht"), not_charging: tr("lädt nicht"), discharging: tr("lädt nicht") };
 
 export function makePerson(H) {
   const { esc, ico, num } = H;
@@ -65,43 +66,43 @@ export function makePerson(H) {
     const S = a._hass.states, p = S[id]; if (!p) return "";
     const name = p.attributes.friendly_name || id, e = esc(id), { main, list } = info(a, id), st = p.state;
     const mode = st === "home" ? "home" : ["unknown", "unavailable"].includes(st) ? "none" : "away";
-    const { latitude: lat, longitude: lon } = p.attributes, place = mode === "none" ? "Ort unbekannt" : mode === "home" ? "Zuhause" : st === "not_home" ? "Abwesend" : st;
+    const { latitude: lat, longitude: lon } = p.attributes, place = mode === "none" ? tr("Ort unbekannt") : mode === "home" ? tr("Zuhause") : st === "not_home" ? tr("Abwesend") : st;
     const since = mode === "none" ? "" : a._since(p.last_changed), far = mode === "away" ? km(a, p) : null;
     if (lat != null) token(a);
     const hasMap = lat != null && a._mapKey, big = hasMap && a._bigMap, zoom = a._zoom || 15, W = a._phone ? Math.min(a._w || 390, 700) : 340;
     const pic = p.attributes.entity_picture, face = `<span class="face ${mode}">${pic ? `<img src="${esc(pic)}" alt="">` : ico("mdi:account")}</span>`;
-    const badge = `<span class="badge ${mode}">${mode === "home" ? "Zuhause" : mode === "away" ? "Unterwegs" : "Kein Standort"}</span>`;
-    const pin = `<i class="pin ${mode}" style="left:${big ? 50 : 82}%;top:50%"></i>`, osm = `<small class="osm">© OpenStreetMap</small>`;
+    const badge = `<span class="badge ${mode}">${mode === "home" ? tr("Zuhause") : mode === "away" ? tr("Unterwegs") : tr("Kein Standort")}</span>`;
+    const pin = `<i class="pin ${mode}" style="left:${big ? 50 : 82}%;top:50%"></i>`, osm = `<small class="osm">${tr("© OpenStreetMap")}</small>`;
     const hero = big
-      ? `<div class="ph big" data-key="ph-big">${map(a, lat, lon, zoom, W, 440, .5, .5)}${pin}${osm}<div class="zoom"><button class="rb" data-act="mapzoom" data-v="1" aria-label="Karte vergrößern"${zoom >= 18 ? " disabled" : ""}>${ico("mdi:plus")}</button><button class="rb" data-act="mapzoom" data-v="-1" aria-label="Karte verkleinern"${zoom <= 5 ? " disabled" : ""}>${ico("mdi:minus")}</button></div></div>`
+      ? `<div class="ph big" data-key="ph-big">${map(a, lat, lon, zoom, W, 440, .5, .5)}${pin}${osm}<div class="zoom"><button class="rb" data-act="mapzoom" data-v="1" aria-label="${tr("Karte vergrößern")}"${zoom >= 18 ? " disabled" : ""}>${ico("mdi:plus")}</button><button class="rb" data-act="mapzoom" data-v="-1" aria-label="${tr("Karte verkleinern")}"${zoom <= 5 ? " disabled" : ""}>${ico("mdi:minus")}</button></div></div>`
       : `<div class="ph${hasMap ? " withmap" : ""}" data-key="ph">${hasMap ? map(a, lat, lon, 15, W, 190, .82, .5) + pin + osm : ""}<div class="who2">${face}<div>${mode === "away" ? badge : ""}<b class="place">${esc(place)}</b></div></div></div>`;
     /* Angaben als Zeilen ueber die ganze Breite. Akku, Verbindung und Adresse stehen bei jeder Person,
        auch wenn das Handy sie nicht meldet. So sehen alle Personen gleich aus. */
     const fact = (icon, t, sub, val = "", key = t, extra = "", off = false) => `<li class="${off ? "off" : ""}" data-key="fa-${esc(key)}">${ico(icon)}<div><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${extra}</div>${val ? `<span>${esc(val)}</span>` : ""}</li>`;
-    const facts = [], d = main || {}, NONE = "Vom Handy nicht gemeldet";
+    const facts = [], d = main || {}, NONE = tr("Vom Handy nicht gemeldet");
     if (main) {
       const l = d.level != null && !isNaN(d.level) ? Math.round(d.level) : null, c = CHARGE[String(d.charge).toLowerCase()];
-      facts.push(l == null ? fact("mdi:battery-unknown", "Akku", NONE, "", "akku", "", true) : fact(c === "lädt" ? "mdi:battery-charging" : l <= 20 ? "mdi:battery-alert-variant-outline" : "mdi:battery", "Akku", c ? c[0].toUpperCase() + c.slice(1) : "", `${l} %`, "akku", `<span class="lvl${l <= 20 ? " low" : ""}"><i style="width:${l}%"></i></span>`));
+      facts.push(l == null ? fact("mdi:battery-unknown", tr("Akku"), NONE, "", "akku", "", true) : fact(c === CHARGE.charging ? "mdi:battery-charging" : l <= 20 ? "mdi:battery-alert-variant-outline" : "mdi:battery", tr("Akku"), c ? c[0].toUpperCase() + c.slice(1) : "", `${l} %`, "akku", `<span class="lvl${l <= 20 ? " low" : ""}"><i style="width:${l}%"></i></span>`));
       const cell = /cell|mobil/i.test(d.net), wifi = /wi-?fi|wlan/i.test(d.net);
-      facts.push(!d.net ? fact("mdi:wifi-strength-off-outline", "Verbindung", NONE, "", "netz", "", true) : fact(wifi ? "mdi:wifi" : "mdi:signal", wifi ? "WLAN" : cell ? "Mobilfunk" : d.net, wifi ? d.wifi || "Verbunden" : "Kein WLAN", "", "netz"));
+      facts.push(!d.net ? fact("mdi:wifi-strength-off-outline", tr("Verbindung"), NONE, "", "netz", "", true) : fact(wifi ? "mdi:wifi" : "mdi:signal", wifi ? "WLAN" : cell ? tr("Mobilfunk") : d.net, wifi ? d.wifi || tr("Verbunden") : tr("Kein WLAN"), "", "netz"));
     }
-    if (far != null) facts.push(fact("mdi:map-marker-distance", "Entfernung", "Luftlinie bis nach Hause", far < 1 ? `${Math.round(far * 100) * 10} m` : `${num(far)} km`, "weg"));
+    if (far != null) facts.push(fact("mdi:map-marker-distance", tr("Entfernung"), tr("Luftlinie bis nach Hause"), far < 1 ? `${Math.round(far * 100) * 10} m` : tr("{0} km", num(far)), "weg"));
     if (main && mode !== "none") {     // erste Zeile Strasse, darunter der Ort. Das eigene Land ist ueberfluessig
       const [street, ...rest] = String(d.address || "").split(/\s*(?:\n|, )\s*/).filter((x) => x && x !== "Deutschland");
-      facts.push(street ? fact("mdi:map-marker-outline", street, rest.join(", ") || "Adresse", "", "adresse") : fact("mdi:map-marker-outline", "Adresse", NONE, "", "adresse", "", true));
+      facts.push(street ? fact("mdi:map-marker-outline", street, rest.join(", ") || tr("Adresse"), "", "adresse") : fact("mdi:map-marker-outline", tr("Adresse"), NONE, "", "adresse", "", true));
     }
     const plan = a._absence(id), t = H.isoDay(new Date());
-    if (plan) facts.push(fact("mdi:calendar-clock", plan.text || "Abwesend", `${plan.from <= t ? "" : `ab ${H.dayText(plan.from)} `}bis ${H.dayText(plan.to)}`, "", "plan"));
+    if (plan) facts.push(fact("mdi:calendar-clock", plan.text || tr("Abwesend"), tr("{0}bis {1}", plan.from <= t ? "" : tr("ab {0} ", H.dayText(plan.from)), H.dayText(plan.to)), "", "plan"));
     // Haeufige Ursachen fuer einen fehlenden Ort beim Namen nennen
     const locked = list.length && list.every((x) => x.permission && !/^authorized|^always|^when/i.test(x.permission));
-    const why = mode !== "none" ? "" : !list.length ? "Dieser Person ist kein Gerät zugeordnet. Das geht in den Einstellungen unter Räume und Geräte > Personen."
-      : locked ? "Das Handy gibt der Home-Assistant-App den Standort nicht frei. Erlaube ihn auf dem Handy mit „Immer“, dann erscheint hier der Ort." : "Das zugeordnete Gerät meldet gerade keinen Ort.";
-    const upd = d.tracker && S[d.tracker], age = upd && mode !== "none" ? a._since(upd.last_updated).replace(/^seit (\d+ min)$/, "vor $1").replace(/^seit (\d\d:\d\d)$/, "um $1 Uhr").replace(/^seit /, "am ") : "";
-    return a._side(name, "", `${since ? `<p class="hint top">${esc(place === "Abwesend" ? "Unterwegs" : place)} ${esc(since)}</p>` : ""}${hero}
+    const why = mode !== "none" ? "" : !list.length ? tr("Dieser Person ist kein Gerät zugeordnet. Das geht in den Einstellungen unter Räume und Geräte > Personen.")
+      : locked ? tr("Das Handy gibt der Home-Assistant-App den Standort nicht frei. Erlaube ihn auf dem Handy mit „Immer“, dann erscheint hier der Ort.") : tr("Das zugeordnete Gerät meldet gerade keinen Ort.");
+    const upd = d.tracker && S[d.tracker], age = upd && mode !== "none" ? a._ago(upd.last_updated) : "";
+    return a._side(name, "", `${since ? `<p class="hint top">${esc(place === tr("Abwesend") ? tr("Unterwegs") : place)} ${esc(since)}</p>` : ""}${hero}
       ${why ? `<p class="warn">${ico("mdi:map-marker-off-outline")}<span>${why}</span></p>` : ""}
       ${facts.length ? `<ul class="facts">${facts.join("")}</ul>` : ""}
-      ${upd ? `<p class="hint src">${ico("mdi:clock-outline")}<span>Daten von ${esc(upd.attributes.friendly_name || d.tracker)}${age ? `, ${esc(age)}` : ""}</span></p>` : ""}
-      <div class="pair acts">${hasMap ? `<button class="wide" data-act="bigmap">${ico("mdi:map-outline")}${big ? "Karte schließen" : "Auf der Karte"}</button>` : ""}<button class="wide" data-act="more" data-e="${e}">${ico("mdi:dots-horizontal")}Mehr</button></div>`, "person-" + id);
+      ${upd ? `<p class="hint src">${ico("mdi:clock-outline")}<span>${tr("Daten von {0}", esc(upd.attributes.friendly_name || d.tracker))}${age ? `, ${esc(age)}` : ""}</span></p>` : ""}
+      <div class="pair acts">${hasMap ? `<button class="wide" data-act="bigmap">${ico("mdi:map-outline")}${big ? tr("Karte schließen") : tr("Auf der Karte")}</button>` : ""}<button class="wide" data-act="more" data-e="${e}">${ico("mdi:dots-horizontal")}${tr("Mehr")}</button></div>`, "person-" + id);
   }
   function click(a, act, d) {
     if (act === "person") { a._bigMap = false; a._zoom = 15; a._show("person", d.id); return true; }

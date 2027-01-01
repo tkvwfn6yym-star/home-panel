@@ -26,6 +26,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from .const import URL_STATIC
+from .texte import german
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ FLOORS = {"KG": "Keller", "UG": "Untergeschoss", "EG": "Erdgeschoss", "OG": "Obe
 
 def spoken(text: str) -> str:
     """Abkuerzungen so, wie man sie spricht: "Bad, EG" -> "Bad, Erdgeschoss"."""
+    if not german():
+        return text
     return re.sub(r"\b(KG|UG|EG|OG|DG)\b", lambda m: FLOORS[m[1]], text)
 
 

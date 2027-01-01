@@ -31,6 +31,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_CONFIG, TABLET_DEFAULTS
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -246,17 +247,17 @@ class TabletManager:
         """Probe: Bildschirm kurz aus und wieder ein."""
         screen = self.rule()["screen"]
         if self._state(screen) in MISSING:
-            raise HomeAssistantError("Das Tablet ist gerade nicht erreichbar")
+            raise HomeAssistantError(tr("Das Tablet ist gerade nicht erreichbar"))
         if self._testing:
-            raise HomeAssistantError("Die Probe läuft bereits")
+            raise HomeAssistantError(tr("Die Probe läuft bereits"))
         self._testing = True
         try:
             async with self._lock:
                 if not await self._switch(screen, False):
-                    raise HomeAssistantError("Der Bildschirm lässt sich nicht ausschalten")
+                    raise HomeAssistantError(tr("Der Bildschirm lässt sich nicht ausschalten"))
                 await asyncio.sleep(TEST_SECONDS)
                 if not (await self._switch(screen, True) or await self._switch(screen, True)):
-                    raise HomeAssistantError("Der Bildschirm lässt sich nicht wieder einschalten")
+                    raise HomeAssistantError(tr("Der Bildschirm lässt sich nicht wieder einschalten"))
                 self._dark, self._last = False, dt_util.utcnow()
         finally:
             self._testing = False

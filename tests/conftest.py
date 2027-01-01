@@ -15,3 +15,11 @@ def hass_config_dir():
     from pathlib import Path
 
     return str(Path(__file__).parent.parent)
+
+
+@pytest.fixture(autouse=True)
+def _german(request):
+    """Die Tests pruefen die deutschen Texte. Mit @pytest.mark.english gilt Englisch."""
+    if "hass" in request.fixturenames:
+        hass = request.getfixturevalue("hass")
+        hass.config.language = "en" if request.node.get_closest_marker("english") else "de"

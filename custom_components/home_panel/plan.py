@@ -24,6 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, PLAN_DEFAULTS, SIGNAL_CONFIG, STORAGE_VERSION
+from .texte import tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -143,14 +144,14 @@ class PlanManager:
         late = now - slot > WINDOW
         if late:                           # auch nach laengerem Ausfall von Home Assistant
             reason = run.get("text") if run.get("result") == "warten" else None
-            self._note(run, "fehler", reason or "Home Assistant war zur geplanten Zeit nicht aktiv", day)
+            self._note(run, "fehler", reason or tr("Home Assistant war zur geplanten Zeit nicht aktiv"), day)
             if not run.pop("quiet", False):
                 self._tell(key, plan, run["text"])
             return
         if there := [p for p in plan["away"] if self._home(p)]:
             names = ", ".join(self._name(p) for p in there)
             run["quiet"] = True            # niemand weg: kein Fehler, also keine Meldung
-            self._note(run, "warten", f"Noch zu Hause oder unbekannt: {names}")
+            self._note(run, "warten", tr("Noch zu Hause oder unbekannt: {0}", names))
             return
         run.pop("quiet", None)
         options = {k: plan[k] for k in ("mode", "fan", "water", "route", "passes") if plan[k]}
@@ -185,9 +186,9 @@ class PlanManager:
     def _tell(self, key: str, plan: dict[str, Any], reason: str) -> None:
         persistent_notification.async_create(
             self.hass,
-            f"{self._name(plan['vacuum'])} sollte um {plan['time']} Uhr reinigen, ist aber nicht gestartet. "
-            f"Grund: {reason}",
-            "Home-Panel: Reinigung ausgefallen",
+            tr("{0} sollte um {1} Uhr reinigen, ist aber nicht gestartet. Grund: {2}",
+               self._name(plan["vacuum"]), plan["time"], reason),
+            tr("Home-Panel: Reinigung ausgefallen"),
             f"{DOMAIN}_plan_{key}",
         )
 

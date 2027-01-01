@@ -6,9 +6,10 @@
  * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
+import { tr, LOC } from "./texte.js?v=0.54.0";
 const HOUR = 36e5, DAY = 864e5, HOLD = 2500;      // HOLD: so lange gilt der eigene Wert, bis HA ihn bestaetigt (ms)
-const TIMES = [[15, "15 Min."], [30, "30 Min."], [60, "1 Std."], [120, "2 Std."]];
-const COLORS = [["Rot", 4, 82], ["Orange", 26, 75], ["Gelb", 45, 70], ["Grün", 90, 60], ["Mint", 145, 50], ["Hellblau", 200, 60], ["Blau", 232, 75], ["Violett", 268, 65], ["Pink", 312, 65]];
+const TIMES = [[15, tr("15 Min.")], [30, tr("30 Min.")], [60, tr("1 Std.")], [120, tr("2 Std.")]];
+const COLORS = [[tr("Rot"), 4, 82], [tr("Orange"), 26, 75], [tr("Gelb"), 45, 70], [tr("Grün"), 90, 60], [tr("Mint"), 145, 50], [tr("Hellblau"), 200, 60], [tr("Blau"), 232, 75], [tr("Violett"), 268, 65], [tr("Pink"), 312, 65]];
 
 /* Verlauf zu Stufen verdichten: je Abschnitt der hoechste Wert, damit kurze Spitzen sichtbar bleiben.
    rows = [[Zeit ms, Wert]], Rueckgabe je Abschnitt eine Zahl oder null (keine Daten) */
@@ -35,8 +36,8 @@ export function spans(rows, from, to, gap = 6e5) {
 }
 
 /* Effekte stehen an der Lampe selbst (effect_list). Unbekannte Namen erscheinen so, wie das Geraet sie meldet */
-const EFFECTS = { candle: "Kerze", fire: "Feuer", prism: "Prisma", sparkle: "Funkeln", opal: "Opal", glisten: "Glitzern", underwater: "Unterwasser", cosmos: "Kosmos", sunbeam: "Sonnenstrahl", enchant: "Zauber", sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang",
-  breathing: "Atmen", breathe: "Atmen", chasing: "Lauflicht", dash: "Striche", flash: "Blitzen", flicker: "Flackern", hopping: "Springen", rainbow: "Regenbogen", colorloop: "Farbwechsel", blink: "Blinken" };
+const EFFECTS = { candle: tr("Kerze"), fire: tr("Feuer"), prism: tr("Prisma"), sparkle: tr("Funkeln"), opal: tr("Opal"), glisten: tr("Glitzern"), underwater: tr("Unterwasser"), cosmos: tr("Kosmos"), sunbeam: tr("Sonnenstrahl"), enchant: tr("Zauber"), sunrise: tr("Sonnenaufgang"), sunset: tr("Sonnenuntergang"),
+  breathing: tr("Atmen"), breathe: tr("Atmen"), chasing: tr("Lauflicht"), dash: tr("Striche"), flash: tr("Blitzen"), flicker: tr("Flackern"), hopping: tr("Springen"), rainbow: tr("Regenbogen"), colorloop: tr("Farbwechsel"), blink: tr("Blinken") };
 export const effectName = (e) => { const [, base, n] = /^(.*?)[ _]?(\d*)$/.exec(e), t = EFFECTS[base.toLowerCase()]; return t ? `${t}${n ? ` ${n}` : ""}` : (e.charAt(0).toUpperCase() + e.slice(1)).replace(/_/g, " "); };
 /* Musikmodus (z. B. Aqara LED Strip T1): Zigbee2MQTT legt dafuer am selben Geraet einen Schalter "..._audio" und
    Auswahlen "..._audio_effect", "..._audio_sensitivity" an. Eine Lampengruppe bedient alle ihre Streifen. */
@@ -49,7 +50,7 @@ export function musicFor(states, entities, id, seen = new Set()) {
   const sw = own.find((i) => i.startsWith("switch.") && i.endsWith("_audio")), effect = end("_audio_effect");
   return sw && effect ? [{ sw, effect, sens: end("_audio_sensitivity") }] : [];
 }
-const MUSIC = { random: "Zufall", blink: "Blinken", rainbow: "Regenbogen", wave: "Welle", low: "Niedrig", high: "Hoch" };
+const MUSIC = { random: tr("Zufall"), blink: tr("Blinken"), rainbow: tr("Regenbogen"), wave: tr("Welle"), low: tr("Niedrig"), high: tr("Hoch") };
 /* Szenen, die eine Lampe mitschalten: [{ name, count, scenes: [entity_id] }], kleinste Gruppe zuerst.
    Hue: Szene und Raumlampe (is_hue_group) haengen am selben Geraet, die Raumlampe nennt ihre Lampen.
    Szenen aus Home Assistant nennen ihre Lampen selbst. */
@@ -66,7 +67,7 @@ export function scenesFor(states, entities, id) {
     groups.get(key).scenes.push(s);
   }
   const text = (s) => String(states[s].attributes.name || states[s].attributes.friendly_name || s);
-  return [...groups.values()].map((g) => ({ ...g, scenes: g.scenes.sort((a, b) => text(a).localeCompare(text(b), "de")) })).sort((a, b) => a.count - b.count);
+  return [...groups.values()].map((g) => ({ ...g, scenes: g.scenes.sort((a, b) => text(a).localeCompare(text(b), LOC)) })).sort((a, b) => a.count - b.count);
 }
 
 /* Szenen eines Raums nach Hue-Raum oder -Zone getrennt: [{ name, scenes: [[Kennung, Anzeigename]] }].
@@ -79,7 +80,7 @@ export function sceneGroups(states, ids, room, text) {
     out.get(g).scenes.push([i, g && at.name ? String(at.name) : text(i)]);
   }
   const rank = (g) => (g.name.toLowerCase() === String(room).toLowerCase() ? 0 : g.name ? 1 : 2);
-  return [...out.values()].map((g) => ({ ...g, scenes: g.scenes.sort((x, y) => x[1].localeCompare(y[1], "de")) })).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, "de"));
+  return [...out.values()].map((g) => ({ ...g, scenes: g.scenes.sort((x, y) => x[1].localeCompare(y[1], LOC)) })).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, LOC));
 }
 
 /* Gemeinsame Werte mehrerer Lampen fuer ein Fenster. states = Zustaende, ids = Lampen, wanted = "an" | "alle".
@@ -141,7 +142,7 @@ export function makeDetail(H) {
     if (v.key === key || v.busy) return;
     v.busy = true;
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()), month = new Date(now.getFullYear(), now.getMonth(), 1), week = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 6), hour = new Date(Math.floor(now / HOUR) * HOUR), from = new Date(now - DAY);
-    const stat = (period, start) => (e ? ws(a, { type: "recorder/statistics_during_period", statistic_ids: [e], period, types: ["change"], units: { energy: "kWh" }, start_time: start.toISOString(), end_time: now.toISOString() }).then((r) => r[e] || []) : []);
+    const stat = (period, start) => (e ? ws(a, { type: "recorder/statistics_during_period", statistic_ids: [e], period, types: ["change"], units: { energy: tr("kWh") }, start_time: start.toISOString(), end_time: now.toISOString() }).then((r) => r[e] || []) : []);
     const [days, hours, cur, hist] = await Promise.all([stat("day", new Date(Math.min(month, week))), stat("hour", new Date(hour - 23 * HOUR)), stat("5minute", hour),
       ws(a, { type: "history/history_during_period", entity_ids: [v.id, p].filter(Boolean), start_time: from.toISOString(), end_time: now.toISOString(), minimal_response: true, no_attributes: true, significant_changes_only: false })]);
     if (a._dv !== v) return;                          // inzwischen geschlossen
@@ -158,11 +159,13 @@ export function makeDetail(H) {
   const chip = (act, t, data = "", on = false) => `<button class="opt${on ? " on" : ""}" data-act="${act}" ${data}>${esc(t)}</button>`;
   function timer(a, id, on) {
     if (!a._cfg.timers) return "";                    // fehlt, solange HA nach einem Update noch nicht neu gestartet ist
-    const at = a._cfg.timers[id];
-    if (at) { const t = new Date(at), left = Math.max(0, Math.ceil((t - Date.now()) / 6e4)); return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}Schaltet um ${HM(t)} Uhr aus</h3><div class="dvt"><span>${left > 1 ? `Noch ${left >= 60 ? `${Math.floor(left / 60)} Std. ${left % 60 ? `${left % 60} Min.` : ""}` : `${left} Min.`}` : "Gleich"}</span>${chip("dvtime", "Timer abbrechen", 'data-v="0"')}</div></section>`; }
+    return timerBox(a, a._cfg.timers[id], on);
+  }
+  function timerBox(a, at, on) {                     // laufender Timer oder Auswahl der Zeit
+    if (at) { const t = new Date(at), left = Math.max(0, Math.ceil((t - Date.now()) / 6e4)); return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}${tr("Schaltet um {0} Uhr aus", HM(t))}</h3><div class="dvt"><span>${left > 1 ? tr("Noch {0}", left >= 60 ? tr("{0} Std. {1}", Math.floor(left / 60), left % 60 ? tr("{0} Min.", left % 60) : "") : tr("{0} Min.", left)) : tr("Gleich")}</span>${chip("dvtime", tr("Timer abbrechen"), 'data-v="0"')}</div></section>`; }
     if (!on) return "";
-    return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}Ausschalten in</h3><div class="seg">${TIMES.map(([m, t]) => chip("dvtime", t, `data-v="${m}"`)).join("")}${chip("dvother", "Andere Zeit", `aria-expanded="${!!a._dv.other}"`, a._dv.other)}</div>
-      ${a._dv.other ? `<div class="dvt"><label class="mtr"><input type="number" inputmode="numeric" min="1" max="1440" step="1" value="45" id="dv-min" data-act="dvmin" aria-label="Minuten bis zum Ausschalten"/>Minuten</label><button class="opt go" data-act="dvstart">Starten</button></div>` : ""}</section>`;
+    return `<section class="dvc" data-key="dv-timer"><h3>${ico("mdi:timer-outline")}${tr("Ausschalten in")}</h3><div class="seg">${TIMES.map(([m, t]) => chip("dvtime", t, `data-v="${m}"`)).join("")}${chip("dvother", tr("Andere Zeit"), `aria-expanded="${!!a._dv.other}"`, a._dv.other)}</div>
+      ${a._dv.other ? `<div class="dvt"><label class="mtr"><input type="number" inputmode="numeric" min="1" max="1440" step="1" value="45" id="dv-min" data-act="dvmin" aria-label="${tr("Minuten bis zum Ausschalten")}"/>${tr("Minuten")}</label><button class="opt go" data-act="dvstart">${tr("Starten")}</button></div>` : ""}</section>`;
   }
   // Regler: Wert waehrend des Ziehens und kurz danach aus a._dv.drag, sonst aus HA
   const held = (a, k, v) => { const d = a._dv.drag?.[k]; return d && (d.until == null || d.until > Date.now()) ? d.v : v; };
@@ -172,43 +175,43 @@ export function makeDetail(H) {
     const at = s.attributes, modes = at.supported_color_modes || [], dim = modes.some((m) => m !== "onoff"), bri = Math.round(held(a, "bri", on ? (at.brightness ?? 255) / 2.55 : 0));
     const [lo, hi] = kelvin(s), ct = Math.min(hi, Math.max(lo, held(a, "ct", at.color_temp_kelvin || 2700))), hue = at.color_mode && at.color_mode !== "color_temp" ? at.hs_color : null;
     const tint = at.rgb_color && on ? `rgb(${at.rgb_color.join(",")})` : "#f7d9a8";
-    return `${dim ? slide("bri", "up", bri, 0, 100, `${bri} %`, "Helligkeit", `--c:${tint}`) : ""}
-      ${modes.includes("color_temp") ? slide("ct", "ct", ct, lo, hi, `${Math.round(ct)} Kelvin`, "Lichtfarbe, warm bis kühl", "") : ""}
-      ${modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)) ? `<div class="dvf" role="group" aria-label="Farbe">${COLORS.map(([n, h, l]) => { const sel = hue && hue[1] > 35 && Math.min(Math.abs(hue[0] - h), 360 - Math.abs(hue[0] - h)) < 9; return `<button class="sq${sel ? " on" : ""}" data-act="dvcol" data-v="${h}" aria-label="${n}" aria-pressed="${!!sel}" style="background:hsl(${h} ${l}% 58%)"></button>`; }).join("")}</div>` : ""}`;
+    return `${dim ? slide("bri", "up", bri, 0, 100, `${bri} %`, tr("Helligkeit"), `--c:${tint}`) : ""}
+      ${modes.includes("color_temp") ? slide("ct", "ct", ct, lo, hi, tr("{0} Kelvin", Math.round(ct)), tr("Lichtfarbe, warm bis kühl"), "") : ""}
+      ${modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)) ? `<div class="dvf" role="group" aria-label="${tr("Farbe")}">${COLORS.map(([n, h, l]) => { const sel = hue && hue[1] > 35 && Math.min(Math.abs(hue[0] - h), 360 - Math.abs(hue[0] - h)) < 9; return `<button class="sq${sel ? " on" : ""}" data-act="dvcol" data-v="${h}" aria-label="${n}" aria-pressed="${!!sel}" style="background:hsl(${h} ${l}% 58%)"></button>`; }).join("")}</div>` : ""}`;
   }
   function effects(a, id, s) {
     const all = s.attributes.effect_list; if (!Array.isArray(all) || !all.length) return "";
     const l = all.filter((e) => e !== "off"), cur = s.state === "on" && s.attributes.effect !== "off" ? s.attributes.effect : null, one = (v, t, on) => `<button class="opt${on ? " on" : ""}" data-act="dveff" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
-    return l.length ? `<section class="dvc" data-key="dv-eff"><h3>${ico("mdi:creation")}Effekt</h3><div class="seg">${one("off", "Kein Effekt", !cur && all.includes("off"))}${l.map((e) => one(e, effectName(e), e === cur)).join("")}</div></section>` : "";
+    return l.length ? `<section class="dvc" data-key="dv-eff"><h3>${ico("mdi:creation")}${tr("Effekt")}</h3><div class="seg">${one("off", tr("Kein Effekt"), !cur && all.includes("off"))}${l.map((e) => one(e, effectName(e), e === cur)).join("")}</div></section>` : "";
   }
   const strips = (a, id) => memo(a, id + "music", () => musicFor(S(a), a._hass.entities, id));
   function music(a, id) {
     const m = strips(a, id).filter((x) => S(a)[x.sw] && !DEAD.includes(S(a)[x.sw].state)); if (!m.length) return "";
-    const run = m.some((x) => S(a)[x.sw].state === "on"), of = (k) => S(a)[m[0][k]], one = (act, v, on) => `<button class="opt${on ? " on" : ""}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(v === "off" ? "Aus" : MUSIC[v] || effectName(v))}</button>`;
-    return `<section class="dvc" data-key="dv-mus"><h3>${ico("mdi:music")}Musikmodus</h3><div class="seg">${one("dvmus", "off", !run)}${(of("effect")?.attributes.options || []).map((v) => one("dvmus", v, run && of("effect").state === v)).join("")}</div>
-      ${run && m[0].sens ? `<h3 class="dvs">Empfindlichkeit</h3><div class="seg">${(of("sens")?.attributes.options || []).map((v) => one("dvsen", v, of("sens").state === v)).join("")}</div>` : ""}</section>`;
+    const run = m.some((x) => S(a)[x.sw].state === "on"), of = (k) => S(a)[m[0][k]], one = (act, v, on) => `<button class="opt${on ? " on" : ""}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(v === "off" ? tr("Aus") : MUSIC[v] || effectName(v))}</button>`;
+    return `<section class="dvc" data-key="dv-mus"><h3>${ico("mdi:music")}${tr("Musikmodus")}</h3><div class="seg">${one("dvmus", "off", !run)}${(of("effect")?.attributes.options || []).map((v) => one("dvmus", v, run && of("effect").state === v)).join("")}</div>
+      ${run && m[0].sens ? `<h3 class="dvs">${tr("Empfindlichkeit")}</h3><div class="seg">${(of("sens")?.attributes.options || []).map((v) => one("dvsen", v, of("sens").state === v)).join("")}</div>` : ""}</section>`;
   }
   // Szenen gelten immer fuer die ganze Gruppe, deshalb steht die Zahl der Lampen dabei
   function scenes(a, id) {
-    return memo(a, id + "scenes", () => scenesFor(S(a), a._hass.entities, id)).map((g, n) => { const l = g.scenes.filter((i) => S(a)[i] && !a._cfg.hidden_entities.includes(i)); return !l.length ? "" : `<section class="dvc" data-key="dv-sc${n}"><h3>${ico("mdi:palette-outline")}${esc(g.name ? `Szenen ${g.name}` : "Szenen")}${g.count > 1 ? `<span>${g.count} Lampen</span>` : ""}</h3>
+    return memo(a, id + "scenes", () => scenesFor(S(a), a._hass.entities, id)).map((g, n) => { const l = g.scenes.filter((i) => S(a)[i] && !a._cfg.hidden_entities.includes(i)); return !l.length ? "" : `<section class="dvc" data-key="dv-sc${n}"><h3>${ico("mdi:palette-outline")}${esc(g.name ? tr("Szenen {0}", g.name) : tr("Szenen"))}${g.count > 1 ? `<span>${tr("{0} Lampen", g.count)}</span>` : ""}</h3>
       <div class="seg">${l.map((i) => `<button class="opt" data-key="${esc(i)}" data-act="scene" data-e="${esc(i)}">${esc(S(a)[i].attributes.name || label(a._hass, i, a._hass.areas[a._areaOf(i)]))}</button>`).join("")}</div></section>`; }).join("");
   }
-  const kwh = (v) => `${num(v, v < 10 ? 2 : 1)} kWh`;
+  const kwh = (v) => tr("{0} kWh", num(v, v < 10 ? 2 : 1));
   function usage(a, id, on) {
-    const v = a._dv, p = power(a, id), w = p ? watts(a, p) : null, fix = a._cfg.energy_price || H.price(a), eur = (x) => { try { return x.toLocaleString("de-DE", { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(x, 2); } };
-    let out = p ? `<section class="dvc now1" data-key="dv-now">${ico("mdi:flash")}<div><h3>Leistung jetzt</h3><b>${w == null ? "Keine Daten" : `${num(w, w < 10 ? 1 : 0)} W`}</b></div></section>` : "";
-    if (v.busy && v.key == null) return out + `<p class="hint">Verlauf wird geladen.</p>`;
-    if (v.sums) out += `<div class="dv3" data-key="dv-sums">${[["Heute", v.sums.day], ["Letzte 7 Tage", v.sums.week], ["Dieser Monat", v.sums.month]].map(([t, x]) => `<div class="dvc"><h3>${t}</h3><b>${kwh(x)}</b>${fix > 0 ? `<small>${eur(x * fix)}</small>` : ""}</div>`).join("")}</div>`;
-    if (v.bars) { const max = Math.max(...v.bars.map((b) => b.kwh)); out += `<section class="dvc" data-key="dv-bars"><h3>Verbrauch, letzte 24 Stunden<span>${max > 0 ? `bis ${kwh(max)} je Stunde` : "nichts verbraucht"}</span></h3>
-      <div class="dvb" role="img" aria-label="Verbrauch je Stunde, höchstens ${kwh(max)}">${v.bars.map((b) => `<i style="height:${max > 0 ? (b.kwh / max * 100).toFixed(1) : 0}%"></i>`).join("")}</div><p class="dvx"><span>${HM(new Date(v.bars[0].from))}</span><span>Jetzt</span></p></section>`; }
+    const v = a._dv, p = power(a, id), w = p ? watts(a, p) : null, fix = a._cfg.energy_price || H.price(a), eur = (x) => { try { return x.toLocaleString(LOC, { style: "currency", currency: a._hass.config?.currency || "EUR" }); } catch { return num(x, 2); } };
+    let out = p ? `<section class="dvc now1" data-key="dv-now">${ico("mdi:flash")}<div><h3>${tr("Leistung jetzt")}</h3><b>${w == null ? tr("Keine Daten") : `${num(w, w < 10 ? 1 : 0)} W`}</b></div></section>` : "";
+    if (v.busy && v.key == null) return out + `<p class="hint">${tr("Verlauf wird geladen.")}</p>`;
+    if (v.sums) out += `<div class="dv3" data-key="dv-sums">${[[tr("Heute"), v.sums.day], [tr("Letzte 7 Tage"), v.sums.week], [tr("Dieser Monat"), v.sums.month]].map(([t, x]) => `<div class="dvc"><h3>${t}</h3><b>${kwh(x)}</b>${fix > 0 ? `<small>${eur(x * fix)}</small>` : ""}</div>`).join("")}</div>`;
+    if (v.bars) { const max = Math.max(...v.bars.map((b) => b.kwh)); out += `<section class="dvc" data-key="dv-bars"><h3>${tr("Verbrauch, letzte 24 Stunden")}<span>${max > 0 ? tr("bis {0} je Stunde", kwh(max)) : tr("nichts verbraucht")}</span></h3>
+      <div class="dvb" role="img" aria-label="${tr("Verbrauch je Stunde, höchstens {0}", kwh(max))}">${v.bars.map((b) => `<i style="height:${max > 0 ? (b.kwh / max * 100).toFixed(1) : 0}%"></i>`).join("")}</div><p class="dvx"><span>${HM(new Date(v.bars[0].from))}</span><span>${tr("Jetzt")}</span></p></section>`; }
     const l = v.watt?.filter((x) => x != null) || [];
     if (l.length || v.rows) {
       const max = Math.max(...l, 1), min = Math.min(...l), n = v.watt?.length || 1; let path = "", area = "", open = null;
       v.watt?.forEach((x, i) => { if (x == null) { if (open != null) area += `L${i} 100Z`; open = null; return; } const y = (100 - x / max * 94).toFixed(1); path += `${open == null ? "M" : "L"}${i} ${y}L${i + 1} ${y}`; area += `${open == null ? `M${i} 100L` : "L"}${i} ${y}L${i + 1} ${y}`; open = i; }); if (open != null) area += `L${n} 100Z`;
       const T = v.to - v.from, last = v.on.at(-1), whole = last && last[0] <= v.from + 1000;
-      const since = on ? (last ? (whole ? "An seit mehr als 24 Stunden" : `An seit ${HM(new Date(last[0]))} Uhr`) : "") : last ? `Aus seit ${HM(new Date(last[1]))} Uhr` : "Aus seit mehr als 24 Stunden";
-      out += `<section class="dvc" data-key="dv-hist"><h3>${l.length ? "Leistung" : "Verlauf"}, letzte 24 Stunden${l.length ? `<span>${num(min, 0) === num(max, 0) ? "" : `${num(min, 0)} bis `}${num(max, 0)} W</span>` : ""}</h3>
-        ${l.length ? `<svg class="dvl" viewBox="0 0 ${n} 100" preserveAspectRatio="none" role="img" aria-label="Leistung zwischen ${num(min, 0)} und ${num(max, 0)} Watt"><path class="ar" d="${area}"/><path d="${path}"/></svg>` : ""}
+      const since = on ? (last ? (whole ? tr("An seit mehr als 24 Stunden") : tr("An seit {0} Uhr", HM(new Date(last[0])))) : "") : last ? tr("Aus seit {0} Uhr", HM(new Date(last[1]))) : tr("Aus seit mehr als 24 Stunden");
+      out += `<section class="dvc" data-key="dv-hist"><h3>${tr("{0}, letzte 24 Stunden", l.length ? tr("Leistung") : tr("Verlauf"))}${l.length ? `<span>${num(min, 0) === num(max, 0) ? "" : tr("{0} bis ", num(min, 0))}${num(max, 0)} W</span>` : ""}</h3>
+        ${l.length ? `<svg class="dvl" viewBox="0 0 ${n} 100" preserveAspectRatio="none" role="img" aria-label="${tr("Leistung zwischen {0} und {1} Watt", num(min, 0), num(max, 0))}"><path class="ar" d="${area}"/><path d="${path}"/></svg>` : ""}
         ${v.rows ? `<div class="dvo" aria-hidden="true">${v.on.map(([x, y]) => `<i style="left:${((x - v.from) / T * 100).toFixed(2)}%;width:${((y - x) / T * 100).toFixed(2)}%"></i>`).join("")}</div>` : ""}<p class="dvx"><span>${esc(since)}</span></p></section>`;
     }
     return out;
@@ -217,15 +220,16 @@ export function makeDetail(H) {
   /* ---- Fenster fuer mehrere Lampen ---- */
   const group = (a) => { const v = a._dv, n = a._lampsOf(v.all), g = lampSet(S(a), n, v.wanted, v.last); if (g.lit.length) v.last = g.lit; return { sc: a._lightScope(v.all), n, ...g }; };
   function viewAll(a) {
-    const g = group(a), on = g.lit.length > 0, bri = Math.round(held(a, "bri", g.bri)), ct = Math.min(g.hi, Math.max(g.lo, held(a, "ct", g.ct))), name = `Licht ${g.sc.name}`, rest = g.use.length - g.color.length;
+    const g = group(a), on = g.lit.length > 0, bri = Math.round(held(a, "bri", g.bri)), ct = Math.min(g.hi, Math.max(g.lo, held(a, "ct", g.ct))), name = tr("Licht {0}", g.sc.name), rest = g.use.length - g.color.length;
     const opt = (v, t) => `<button class="opt${g.mode === v ? " on" : ""}" aria-pressed="${g.mode === v}" data-act="dvwho" data-v="${v}">${t}</button>`;
-    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-all" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2><small>${g.lit.length} von ${g.n.length} an</small></div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      <div class="dvh${on ? " on" : ""}"><span class="ic"${on ? ' style="background:#f7c04f;color:#2b2114"' : ""}>${ico(on ? "mdi:lightbulb-group" : "mdi:lightbulb-group-outline")}</span><b>${on ? (g.dim.length ? `${bri} %` : "An") : "Aus"}</b><button class="opt pw${on ? "" : " go"}" data-act="lscall" data-id="${esc(g.sc.key)}" data-v="${on ? "aus" : "an"}">${ico("mdi:power")}${on ? "Ausschalten" : "Einschalten"}</button></div>
-      ${g.some.length && g.some.length < g.n.length ? `<div class="seg dvw" data-key="dv-who" role="group" aria-label="Gilt für">${opt("an", on ? `${g.some.length} eingeschaltete` : `${g.some.length} von eben`)}${opt("alle", `Alle ${g.n.length}`)}</div>` : ""}
-      ${g.dim.length ? slide("bri", "up", bri, 0, 100, `${bri} %`, "Helligkeit", "--c:#f7d9a8") : ""}
-      ${g.white.length ? slide("ct", "ct", ct, g.lo, g.hi, `${Math.round(ct)} Kelvin`, "Lichtfarbe, warm bis kühl", "") : ""}
-      ${g.color.length ? `<div class="dvf" role="group" aria-label="Farbe">${COLORS.map(([n, h, l]) => `<button class="sq" data-act="dvcol" data-v="${h}" aria-label="${n}" style="background:hsl(${h} ${l}% 58%)"></button>`).join("")}</div>${rest ? `<p class="hint dvn">${rest === 1 ? "Eine Lampe kann" : `${rest} Lampen können`} keine Farbe und ${rest === 1 ? "bleibt" : "bleiben"} dabei unverändert.</p>` : ""}` : ""}
-      ${g.use.length > g.lit.length ? `<p class="hint dvn">Ausgeschaltete Lampen gehen dabei an.</p>` : ""}</div></div>`;
+    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-all" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2><small>${tr("{0} von {1} an", g.lit.length, g.n.length)}</small></div><button class="rb" data-act="dvclose" aria-label="${tr("Schließen")}">${ico("mdi:close")}</button></header>
+      <div class="dvh${on ? " on" : ""}"><span class="ic"${on ? ' style="background:#f7c04f;color:#2b2114"' : ""}>${ico(on ? "mdi:lightbulb-group" : "mdi:lightbulb-group-outline")}</span><b>${on ? (g.dim.length ? `${bri} %` : tr("An")) : tr("Aus")}</b><button class="opt pw${on ? "" : " go"}" data-act="lscall" data-id="${esc(g.sc.key)}" data-v="${on ? "aus" : "an"}">${ico("mdi:power")}${on ? tr("Ausschalten") : tr("Einschalten")}</button></div>
+      ${g.some.length && g.some.length < g.n.length ? `<div class="seg dvw" data-key="dv-who" role="group" aria-label="${tr("Gilt für")}">${opt("an", on ? tr("{0} eingeschaltete", g.some.length) : tr("{0} von eben", g.some.length))}${opt("alle", tr("Alle {0}", g.n.length))}</div>` : ""}
+      ${g.dim.length ? slide("bri", "up", bri, 0, 100, `${bri} %`, tr("Helligkeit"), "--c:#f7d9a8") : ""}
+      ${g.white.length ? slide("ct", "ct", ct, g.lo, g.hi, tr("{0} Kelvin", Math.round(ct)), tr("Lichtfarbe, warm bis kühl"), "") : ""}
+      ${g.color.length ? `<div class="dvf" role="group" aria-label="${tr("Farbe")}">${COLORS.map(([n, h, l]) => `<button class="sq" data-act="dvcol" data-v="${h}" aria-label="${n}" style="background:hsl(${h} ${l}% 58%)"></button>`).join("")}</div>${rest ? `<p class="hint dvn">${tr("{0} keine Farbe und {1} dabei unverändert.", rest === 1 ? tr("Eine Lampe kann") : tr("{0} Lampen können", rest), rest === 1 ? tr("bleibt") : tr("bleiben"))}</p>` : ""}` : ""}
+      ${g.use.length > g.lit.length ? `<p class="hint dvn">${tr("Ausgeschaltete Lampen gehen dabei an.")}</p>` : ""}
+      ${a._cfg.timer_groups ? timerBox(a, a._cfg.timer_groups[g.sc.key], on) : ""}</div></div>`;
   }
 
   /* ---- Fenster ---- */
@@ -234,18 +238,18 @@ export function makeDetail(H) {
     const id = a._dv?.id, s = id && S(a)[id]; if (!s) return `<div class="pop"></div>`;
     const sw = kind(id) === "switch"; if (sw) load(a);
     const on = s.state === "on", dead = DEAD.includes(s.state), area = a._hass.areas[a._areaOf(id)], name = label(a._hass, id, area), modes = s.attributes.supported_color_modes || [];
-    const bri = Math.round(held(a, "bri", (s.attributes.brightness ?? 255) / 2.55)), text = dead ? "Nicht erreichbar" : !on ? "Aus" : !sw && modes.some((m) => m !== "onoff") ? `${bri} %` : "An";
+    const bri = Math.round(held(a, "bri", (s.attributes.brightness ?? 255) / 2.55)), text = dead ? tr("Nicht erreichbar") : !on ? tr("Aus") : !sw && modes.some((m) => m !== "onoff") ? `${bri} %` : tr("An");
     const tint = !sw && on ? ` style="background:${s.attributes.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "#f7c04f"};color:#2b2114"` : "";
-    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="Schließen">${ico("mdi:close")}</button></header>
-      <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead || a._fixed(id) ? " disabled" : ""}>${ico(a._fixed(id) ? "mdi:shield-lock-outline" : "mdi:power")}${a._fixed(id) ? "Geschützt" : on ? "Ausschalten" : "Einschalten"}</button></div>
+    return `<div class="pop on"><div class="pbox dvb0" data-key="dv-${esc(id)}" role="dialog" aria-modal="true" aria-label="${esc(name)}"><header><div><h2>${esc(name)}</h2>${area ? `<small>${esc(area.name)}</small>` : ""}</div><button class="rb" data-act="dvclose" aria-label="${tr("Schließen")}">${ico("mdi:close")}</button></header>
+      <div class="dvh${on ? " on" : ""}"><span class="ic"${tint}>${ico(s.attributes.icon || (sw ? "mdi:power-socket-de" : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}</span><b>${text}</b><button class="opt pw${on ? "" : " go"}" data-act="${sw ? "switch" : "toggle"}" data-e="${esc(id)}"${dead || a._fixed(id) ? " disabled" : ""}>${ico(a._fixed(id) ? "mdi:shield-lock-outline" : "mdi:power")}${a._fixed(id) ? tr("Geschützt") : on ? tr("Ausschalten") : tr("Einschalten")}</button></div>
       ${dead ? "" : sw ? "" : lamp(a, id, s, on) + effects(a, id, s) + music(a, id) + scenes(a, id)}${dead || a._fixed(id) ? "" : timer(a, id, on)}${sw ? usage(a, id, on) : ""}
-      <button class="wide" data-act="dvmore" data-e="${esc(id)}">Mehr in Home Assistant</button></div></div>`;
+      <button class="wide" data-act="dvmore" data-e="${esc(id)}">${tr("Mehr in Home Assistant")}</button></div></div>`;
   }
 
   /* ---- Bedienung ---- */
   async function set(a, minutes) {
-    const id = a._dv.id; a._dv.other = false;
-    try { await a._hass.callWS({ type: "home_panel/timer/set", entity: id, minutes }); } catch (x) { a._say(`Timer nicht gestellt: ${x?.message || "unbekannter Fehler"}`); }
+    const id = a._dv.id, all = a._dv.all; a._dv.other = false;
+    try { await a._hass.callWS(all ? { type: "home_panel/timer/group", key: a._lightScope(all).key, entities: a._lampsOf(all), minutes } : { type: "home_panel/timer/set", entity: id, minutes }); } catch (x) { a._say(tr("Timer nicht gestellt: {0}", x?.message || tr("unbekannter Fehler"))); }
     a._queue();
   }
   // Musikmodus: erst das Muster waehlen, dann einschalten. Ausschalten laesst die Lampe an
@@ -260,7 +264,7 @@ export function makeDetail(H) {
     else if (act === "dvmore") { close(a); a.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: d.e } })); }
     else if (act === "dvtime") set(a, Number(d.v));
     else if (act === "dvother") { a._dv.other = !a._dv.other; a._queue(); }
-    else if (act === "dvstart") { const n = Math.round(Number(a.shadowRoot.getElementById("dv-min")?.value)); if (n >= 1 && n <= 1440) set(a, n); else a._say("Bitte 1 bis 1440 Minuten eingeben"); }
+    else if (act === "dvstart") { const n = Math.round(Number(a.shadowRoot.getElementById("dv-min")?.value)); if (n >= 1 && n <= 1440) set(a, n); else a._say(tr("Bitte 1 bis 1440 Minuten eingeben")); }
     else if (act === "dvwho") { a._dv.wanted = d.v; a._queue(); }
     else if (act === "dvcol" && a._dv.all) a._call("light", "turn_on", group(a).color, { hs_color: [Number(d.v), 100] });
     else if (act === "dvcol") a._call("light", "turn_on", a._dv.id, { hs_color: [Number(d.v), 100] });

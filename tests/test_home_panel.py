@@ -33,8 +33,8 @@ async def test_panels_reload_and_unload(hass, hass_client):
     panels = hass.data["frontend_panels"]
     assert {"home-panel", "home-panel-mobil"} <= set(panels)
     client = await hass_client()
-    res = await client.get("/home_panel_static/home-panel.js")
-    assert res.status == 200 and "home-panel-app" in await res.text()
+    res = await client.get("/home_panel_static/start.js")
+    assert res.status == 200 and "home-panel-start" in await res.text()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert "home-panel" in panels
     assert await hass.config_entries.async_remove(entry.entry_id)
@@ -399,7 +399,7 @@ def test_license_text():
 async def test_floor_for_all_rooms(hass, hass_ws_client):
     """Jeder Boden aus raum.js laesst sich fuer alle Raeume speichern, unbekannte nicht."""
     text = (Path(__file__).parent.parent / "custom_components/home_panel/frontend/raum.js").read_text()
-    floors = re.findall(r"(\w+): \[\"", re.search(r"export const FLOORS = \{(.*?)\};", text, re.S)[1])
+    floors = re.findall(r"(\w+): \[tr\(\"", re.search(r"export const FLOORS = \{(.*?)\};", text, re.S)[1])
     assert "eiche" in floors and "sand" in floors
     await _setup(hass)
     ws = await hass_ws_client(hass)
@@ -538,7 +538,7 @@ def test_side_kinds_match_frontend():
     from custom_components.home_panel.const import SIDE_KINDS
     code = (Path(__file__).parents[1] / "custom_components/home_panel/frontend/settings.js").read_text("utf-8")
     line = re.search(r"export const SIDE = \{(.*?)\};", code)[1]
-    assert re.findall(r"(\w+): \"", line) == SIDE_KINDS
+    assert re.findall(r"(\w+): tr\(\"", line) == SIDE_KINDS
 
 
 async def test_sign_per_room(hass, hass_ws_client):

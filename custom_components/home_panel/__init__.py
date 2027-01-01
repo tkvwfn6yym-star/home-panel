@@ -39,6 +39,7 @@ from .surplus import SurplusManager
 from .tablet import TabletManager
 from .timers import TimerManager
 from .websocket import async_register_commands
+from .texte import async_load as async_load_texts
 
 # Keine Einrichtung ueber configuration.yaml, nur ueber die Oberflaeche.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -58,6 +59,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     upgrade(saved)
     if saved:                                # sonst kaeme nach dem naechsten Start wieder, was abgewaehlt wurde
         saved["level"] = LEVEL
+    await async_load_texts(hass)               # Sprache fuer Meldungen und Durchsagen
     hass.data[DOMAIN] = {
         "store": store,
         "config": saved,
@@ -106,7 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             webcomponent_name=WEBCOMPONENT,
             sidebar_title=title,
             sidebar_icon=icon,
-            module_url=f"{URL_STATIC}/home-panel.js?v={VERSION}",
+            module_url=f"{URL_STATIC}/start.js?v={VERSION}",
             embed_iframe=False,
             require_admin=False,
             config={"layout": layout},
