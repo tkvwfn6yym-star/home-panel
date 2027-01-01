@@ -9,25 +9,25 @@
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.50.0";
-import * as R from "./raum.js?v=0.50.0";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.50.0";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.50.0";
-import { makeAutomations } from "./automationen.js?v=0.50.0";
-import { makeBattery } from "./akku.js?v=0.50.0";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.50.0";
-import { makeRules } from "./regeln.js?v=0.50.0";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.50.0";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.50.0";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.50.0";
-import { makeTablet } from "./tablet.js?v=0.50.0";
-import { makeBackup } from "./sicherung.js?v=0.50.0";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.50.0";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.50.0";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.50.0";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.50.0";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.50.0";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.50.0";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.51.0";
+import * as R from "./raum.js?v=0.51.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.51.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.51.0";
+import { makeAutomations } from "./automationen.js?v=0.51.0";
+import { makeBattery } from "./akku.js?v=0.51.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.51.0";
+import { makeRules } from "./regeln.js?v=0.51.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.51.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.51.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.51.0";
+import { makeTablet } from "./tablet.js?v=0.51.0";
+import { makeBackup } from "./sicherung.js?v=0.51.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.51.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.51.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.51.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.51.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.51.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.51.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -408,7 +408,7 @@ class HomePanelApp extends HTMLElement {
 
   /* Bildschirmschoner: liegt in der obersten Ebene ueber allem, auch ueber HA. */
   _setSaver(on) {
-    if (!!on === !!this._saver || on && SM.active(this).length) return;
+    if (!!on === !!this._saver || on && SM.loud(this)) return;
     this._saver = !!on;
     const el = this.shadowRoot.getElementById("saver");
     el.classList.toggle("on", this._saver);
@@ -461,7 +461,7 @@ class HomePanelApp extends HTMLElement {
     const h = this._hass;
     if (this._kind !== this._which) this._apply();      // Fenster schmal oder breit gezogen: anderes Dashboard
     this._feeds(); WP.step(this);
-    if (this._saver && SM.active(this).length) this._setSaver(false);      // Rauchalarm geht vor
+    if (this._saver && SM.loud(this)) this._setSaver(false);      // Rauchalarm geht vor
     const sv = document.createElement("div"); sv.innerHTML = this._saver ? this._saverView() : "";
     const el = this.shadowRoot.getElementById("saver"), a = [...el.childNodes], b = [...sv.childNodes];
     b.forEach((n, i) => (a[i] ? morph(a[i], n) : el.appendChild(n))); a.slice(b.length).forEach((n) => n.remove());

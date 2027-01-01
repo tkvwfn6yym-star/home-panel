@@ -255,3 +255,112 @@ async def test_probe(hass, haus, hass_ws_client, monkeypatch):
     await haus.wait()
     assert not (await ask(type="home_panel/smoke/test", what="siren"))["success"]
     assert (await ask(type="home_panel/smoke/ack"))["success"] and haus.state()["ack"]
+
+
+def _siren(hass, key, state="on"):
+    hass.states.async_set(f"siren.{key}_siren", state, {"available_tones": ["smoke", "burglar"]})
+
+
+async def _soon(hass, freezer, seconds):
+    freezer.tick(timedelta(seconds=seconds))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_sirens_without_smoke(hass, haus, freezer):
+    """01.01.2027 in echt: alle Sirenen heulen, kein Melder meldet Rauch. Das muss ein Alarm sein."""
+    haus.rule(**ALL)
+    for key in ("buero", "kind", "keller"):
+        _siren(hass, key)
+    await hass.async_block_till_done()
+    assert haus.state()["siren"] is None                       # erst kurz auf "Rauch" warten
+    await _soon(hass, freezer, 4)
+    assert haus.state()["siren"]["places"][:2] == ["buero, EG", "kind, EG"] and not haus.state()["alarms"]
+    push = haus.calls("notify.mobile_app_iphone_von_t")
+    assert len(push) == 1 and push[0]["title"] == "Rauchmelder heulen!" and push[0]["data"]["push"]["interruption-level"] == "critical"
+    assert not haus.calls("light.turn_on") and not haus.calls("cover.open_cover") and not haus.calls("siren.turn_on")
+    await haus.wait(120)
+    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2          # wiederholt, bis jemand reagiert
+    mgr = hass.data[DOMAIN]["smoke"]
+    mgr.async_ack()
+    await haus.wait(240)
+    assert len(haus.calls("notify.mobile_app_iphone_von_t")) == 2 and haus.state()["ack"]
+    await mgr.async_silence()
+    assert len(haus.calls("siren.turn_off")) == 3
+    for key in ("buero", "kind", "keller"):
+        _siren(hass, key, "off")
+    await haus.wait()
+    state = haus.state()
+    assert state["siren"] is None and not state["ack"] and state["log"][0]["kind"] == "Sirene"
+    assert haus.calls("notify.mobile_app_iphone_von_t")[-1]["title"] == "Sirenen sind aus"
+
+
+async def test_smoke_beats_siren(hass, haus, freezer):
+    """Kommt zur Sirene der Rauch, gilt der normale Alarm mit allen Massnahmen."""
+    haus.rule(**ALL)
+    _siren(hass, "buero")
+    await _soon(hass, freezer, 4)
+    assert haus.state()["siren"]
+    haus.rauch("buero")
+    await haus.wait()
+    state = haus.state()
+    assert state["siren"] is None and list(state["alarms"]) == ["binary_sensor.buero_smoke"]
+    assert haus.calls("notify.mobile_app_iphone_von_t")[-1]["title"] == "Rauch erkannt!"
+    # Rauch zuerst, Sirene kurz darauf: kein zweiter Alarm
+    await hass.data[DOMAIN]["smoke"].async_silence()
+    assert not haus.calls("siren.turn_off")                    # bei Rauch schaltet die Taste nichts aus
+
+
+async def test_siren_still_on_after_smoke(hass, haus, freezer):
+    haus.rule(phones=ALL["phones"])
+    _siren(hass, "buero")
+    haus.rauch("buero")
+    await haus.wait()
+    haus.rauch("buero", "off")
+    await haus.wait(30)
+    assert haus.state()["siren"]                               # Sirene laeuft weiter: wieder ein Alarm
+
+
+async def test_own_sirens_are_no_alarm(hass, haus, freezer, monkeypatch):
+    """Sirenenprobe: kein Alarm. Bleibt eine haengen, wird einmal nachgefasst, danach ist es einer."""
+    monkeypatch.setattr(smoke, "SIREN_TEST", 0)
+    haus.rule(phones=ALL["phones"])
+    mgr = hass.data[DOMAIN]["smoke"]
+    await mgr.async_test("siren")
+    assert haus.state()["probe"]["place"] == "Sirenentest"
+    _siren(hass, "buero")                                      # Rueckmeldung kommt verspaetet
+    off = len(haus.calls("siren.turn_off"))
+    await _soon(hass, freezer, 4)
+    assert haus.state()["siren"] is None
+    await _soon(hass, freezer, 14)
+    assert len(haus.calls("siren.turn_off")) == off + 1 and haus.state()["siren"] is None
+    await _soon(hass, freezer, 17)
+    assert haus.state()["siren"] and haus.state()["probe"] is None
+
+
+async def test_probe_everywhere(hass, haus, freezer):
+    """Probealarm und Prueftaste: Bild auf allen Geraeten, endet von selbst, echter Alarm geht vor."""
+    haus.rule(phones=ALL["phones"])
+    mgr = hass.data[DOMAIN]["smoke"]
+    await mgr.async_test("push")
+    assert haus.state()["probe"]["place"] == "Testmeldung" and mgr.wake
+    await _soon(hass, freezer, 61)
+    assert haus.state()["probe"] is None and not mgr.wake
+    device = er.async_get(hass).async_get("binary_sensor.buero_smoke").device_id
+    knopf = er.async_get(hass).async_get_or_create("binary_sensor", "mqtt", "0x1_button_pushed_zigbee2mqtt", device_id=device).entity_id
+    hass.states.async_set(knopf, "unknown")
+    hass.states.async_set(knopf, "on")                         # nach einem HA-Start: keine Probe
+    await haus.wait()
+    assert haus.state()["probe"] is None
+    hass.states.async_set(knopf, "off")
+    hass.states.async_set(knopf, "on")
+    await haus.wait()
+    assert haus.state()["probe"]["place"] == "buero, EG" and "Prüftaste" in haus.calls("notify.mobile_app_iphone_von_t")[-1]["message"]
+    mgr.async_ack()
+    assert haus.state()["probe"] is None and not haus.state()["ack"]
+    hass.states.async_set(knopf, "off")
+    hass.states.async_set(knopf, "on")
+    await haus.wait()
+    haus.rauch("kind")
+    await haus.wait()
+    assert haus.state()["probe"] is None and haus.state()["alarms"]

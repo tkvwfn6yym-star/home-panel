@@ -9,6 +9,10 @@ Grundsaetze:
   - Ausgeloest wird nur durch die Melder, die Rauch erkannt haben. Meldet ein Geraet wegen der
     mitlaufenden Sirene selbst Rauch, haelt das den Alarm nicht endlos am Leben.
   - Den ausloesenden Melder kann Home Assistant nicht stummschalten, das geht nur am Geraet.
+  - Heult die Sirene eines Melders, ohne dass Home-Panel sie eingeschaltet hat und ohne dass ein Melder
+    Rauch meldet, ist das ebenfalls ein Alarm ("siren"): Bild und Meldung, aber kein Licht, keine Rolllaeden.
+  - Proben (Meldung, Sirenen, Prueftaste am Melder) zeigen das Alarmbild auf allen Geraeten, klar als
+    Probe gekennzeichnet. Ein echter Alarm verdraengt jede Probe.
 """
 
 from __future__ import annotations
@@ -48,6 +52,10 @@ CHECK = timedelta(minutes=1)          # Melder und Batterien pruefen
 LOST = timedelta(hours=1)             # so lange nicht erreichbar, dann melden
 LOW = 10                              # Batterie schwach ab diesem Stand (%)
 SIREN_TEST = 5                        # Dauer der Sirenenprobe (s)
+SETTLE = 3                            # Sirene laeuft: so lange auf "Rauch" desselben Alarms warten (s)
+QUIET = 15                            # nach eigenen Sirenen: so lange duerfen Rueckmeldungen nachlaufen (s)
+PROBE = 60                            # Probealarm so lange anzeigen (s)
+PROBES = ("button_pushed", "test_mode")      # Prueftaste und Testmodus, erkannt an der unique_id (Zigbee2MQTT)
 NOTE = f"{DOMAIN}_smoke"
 
 
@@ -64,6 +72,14 @@ class SmokeManager:
         self._sounding: set[str] = set()       # von hier eingeschaltete Sirenen
         self._later: CALLBACK_TYPE | None = None
         self._retry: CALLBACK_TYPE | None = None
+        self._wail: str | None = None          # Sirenen heulen von selbst, seit (UTC, ISO)
+        self._wailing: list[str] = []          # Melder, deren Sirenen das sind oder waren
+        self._siren_later: CALLBACK_TYPE | None = None
+        self._quiet: datetime | None = None    # bis dahin gehoeren laufende Sirenen noch zu uns
+        self._cleanup = False                  # eigene Sirenen danach einmal nachfassen
+        self._testing = False                  # Sirenenprobe laeuft
+        self._probe: dict[str, str] | None = None
+        self._probe_later: CALLBACK_TYPE | None = None
         self._count = self._fails = 0
         self._known: list[dict[str, Any]] = []
         self._reach: dict[str, str] = {}
@@ -71,13 +87,23 @@ class SmokeManager:
     # ---- Start und Ende -------------------------------------------------------
     async def async_setup(self, entry: ConfigEntry) -> None:
         self._data = {"told": {}, "log": [], **(await self._store.async_load() or {})}
-        tracker = async_track_state_change_filtered(self.hass, TrackStates(False, set(), {"binary_sensor"}), self._event)
+        tracker = async_track_state_change_filtered(self.hass, TrackStates(False, set(), {"binary_sensor", "siren", "switch"}), self._event)
         entry.async_on_unload(tracker.async_remove)
         entry.async_on_unload(async_track_time_interval(self.hass, self._check, CHECK))
         entry.async_on_unload(self._stop)
         for state in self._detectors():        # brennt es schon beim Start?
             if state.state == STATE_ON:
                 self._raise(state)
+        if self._loud():
+            self._look(SETTLE)
+        entry.async_on_unload(self._cancel_looks)
+
+    @callback
+    def _cancel_looks(self) -> None:
+        for later in (self._siren_later, self._probe_later):
+            if later:
+                later()
+        self._siren_later = self._probe_later = None
 
     @callback
     def _stop(self) -> None:
@@ -153,6 +179,8 @@ class SmokeManager:
         return {
             "alarms": dict(self._alarms),
             "ack": self._ack,
+            "siren": {"at": self._wail, "places": [self._place(e) for e in self._wailing]} if self._wail else None,
+            "probe": self._probe,
             "detectors": self._known,
             "phones": self._reach,
             "log": self._data.get("log", []),
@@ -162,7 +190,15 @@ class SmokeManager:
     @callback
     def _event(self, event: Event) -> None:
         new: State | None = event.data["new_state"]
-        if new is None or new.attributes.get("device_class") not in KINDS:
+        if new is None:
+            return
+        if new.domain == "siren":
+            self._siren_event(new)
+            return
+        if new.domain == "switch" or new.attributes.get("device_class") not in KINDS:
+            old: State | None = event.data["old_state"]
+            if new.state == STATE_ON and old is not None and old.state == STATE_OFF:
+                self._button(new.entity_id)
             return
         if new.state == STATE_ON and new.entity_id not in self._alarms:
             self._raise(new)
@@ -171,6 +207,7 @@ class SmokeManager:
 
     @callback
     def _raise(self, state: State) -> None:
+        self._wail, self._probe = None, None   # Rauch geht vor
         entity, rule, first = state.entity_id, self.rule(), not self._alarms or self._ack      # nach "Gesehen" ein neuer Ort: wieder alles
         if self._alarms and self._related(entity).get("siren") in self._sounding:
             # Meldet nur, weil wir seine Sirene eingeschaltet haben? Manche Anbindungen tun das.
@@ -203,6 +240,7 @@ class SmokeManager:
             self._run(self._sirens(False))
         if not self._alarms:
             self._ack = False
+            self._look(QUIET)                  # heult danach noch etwas?
             persistent_notification.async_dismiss(self.hass, NOTE)
             self._run(self._send("Entwarnung", f"Kein Melder erkennt mehr {log[0]['kind']}. Zuletzt: {log[0]['place']}", critical=False))
         else:
@@ -212,7 +250,8 @@ class SmokeManager:
     @callback
     def async_ack(self) -> None:
         """Jemand hat den Alarm gesehen: keine weiteren Meldungen, mitlaufende Sirenen aus."""
-        if not self._alarms:
+        if not self._alarms and not self._wail:
+            self._end_probe()
             return
         self._ack = True
         self._stop()
@@ -220,9 +259,13 @@ class SmokeManager:
         self._changed()
 
     def _title(self) -> str:
+        if not self._alarms:
+            return "Rauchmelder heulen!"
         return f"{' und '.join(sorted({self._kind(e) for e in self._alarms}))} erkannt!"
 
     def _body(self) -> str:
+        if not self._alarms:
+            return f"{'; '.join(self._place(e) for e in self._wailing)}. Kein Melder hat Rauch gemeldet, bitte nachsehen."
         return "; ".join(self._place(e) for e in self._alarms)
 
     @callback
@@ -237,14 +280,14 @@ class SmokeManager:
         wanted = self.rule()["phones"] if only is None else only
         done = await self._send(self._title(), self._body(), critical=True, phones=wanted)
         missed = [p for p in wanted if p not in done]
-        if missed and self._alarms and not self._ack and self._fails < MAX_RETRY:
+        if missed and self._hot and not self._ack and self._fails < MAX_RETRY:
             self._fails += 1
             self._cancel_retry()
 
             @callback
             def retry(_now: datetime) -> None:
                 self._retry = None
-                if self._alarms and not self._ack:
+                if self._hot and not self._ack:
                     self._run(self._alert(missed))
 
             self._retry = async_call_later(self.hass, RETRY, retry)
@@ -263,12 +306,126 @@ class SmokeManager:
         @callback
         def again(_now: datetime) -> None:
             self._later = None
-            if self._alarms and not self._ack and self._count < MAX_REPEAT:
+            if self._hot and not self._ack and self._count < MAX_REPEAT:
                 self._count += 1
                 self._plan()
                 self._run(self._alert())
 
         self._later = async_call_later(self.hass, REPEAT, again)
+
+    # ---- Sirenen, die von selbst heulen -------------------------------------------
+    @property
+    def _hot(self) -> bool:
+        return bool(self._alarms or self._wail)
+
+    @property
+    def wake(self) -> bool:
+        """Soll das Wandpanel an sein? Auch fuer eine Probe, sonst saehe man sie dort nicht."""
+        return self._hot or self._probe is not None
+
+    @callback
+    def _loud(self) -> dict[str, str]:
+        """Laufende Sirenen von Meldern, die nicht von hier eingeschaltet wurden: Sirene -> Melder."""
+        out = {}
+        for state in self._detectors():
+            siren = self._related(state.entity_id).get("siren")
+            if siren and siren not in self._sounding and self.hass.states.is_state(siren, STATE_ON):
+                out[siren] = state.entity_id
+        return out
+
+    @callback
+    def _siren_event(self, new: State) -> None:
+        if new.state == STATE_ON:
+            if new.entity_id not in self._sounding and not self._alarms:
+                self._look(SETTLE)
+        elif new.state == STATE_OFF and self._wail and not self._loud():
+            since, self._wail = self._wail, None
+            place = "; ".join(self._place(e) for e in self._wailing)
+            self._data["log"] = ([{"place": place, "kind": "Sirene", "from": since, "to": dt_util.utcnow().isoformat()}] + self._data.get("log", []))[:10]
+            self._save()
+            self._stop()
+            self._ack = False
+            persistent_notification.async_dismiss(self.hass, NOTE)
+            self._run(self._send("Sirenen sind aus", f"Zuletzt: {place}", critical=False))
+            self._changed()
+
+    @callback
+    def _look(self, seconds: float) -> None:
+        """Gleich nachsehen, ob Sirenen ohne Rauchmeldung heulen."""
+        if self._siren_later:
+            self._siren_later()
+        self._siren_later = async_call_later(self.hass, seconds, self._siren_check)
+
+    @callback
+    def _siren_check(self, _now: datetime) -> None:
+        self._siren_later = None
+        if self._testing:
+            self._look(QUIET)
+            return
+        if self._quiet and (left := (self._quiet - dt_util.utcnow()).total_seconds()) > 0:
+            self._look(left + 0.1)
+            return
+        loud, cleanup, self._cleanup = self._loud(), self._cleanup, False
+        if not loud or self._alarms:
+            return
+        if cleanup:                            # unsere eigenen sind haengen geblieben: noch einmal ausschalten
+            self._quiet = dt_util.utcnow() + timedelta(seconds=QUIET)
+            self._run(self._silence(list(loud)))
+            self._look(QUIET + 1)
+            return
+        new = [e for e in loud.values() if e not in self._wailing or not self._wail]
+        if not new:
+            return
+        self._wailing = [*(self._wailing if self._wail else []), *new]
+        self._wail = self._wail or dt_util.utcnow().isoformat()
+        self._probe, self._ack = None, False
+        self._count = self._fails = 0
+        _LOGGER.warning("Sirene läuft ohne Rauchmeldung: %s", "; ".join(self._place(e) for e in self._wailing))
+        self._note()
+        self._plan()
+        self._run(self._alert())
+        self._changed()
+
+    async def _silence(self, sirens: list[str]) -> None:
+        await asyncio.gather(*(self._call("siren", "turn_off", {"entity_id": s}) for s in sirens))
+
+    async def async_silence(self) -> None:
+        """Taste im Alarmbild: Sirenen aus, die ohne Rauchmeldung heulen. Bei Rauch bleibt alles an."""
+        if self._wail and not self._alarms:
+            await self._silence(list(self._loud()))
+
+    # ---- Probealarm auf allen Geraeten -----------------------------------------------
+    @callback
+    def _show_probe(self, place: str) -> None:
+        if self._hot:
+            return
+        if self._probe_later:
+            self._probe_later()
+        self._probe = {"at": dt_util.utcnow().isoformat(), "place": place}
+        self._probe_later = async_call_later(self.hass, PROBE, self._end_probe)
+        self._changed()
+
+    @callback
+    def _end_probe(self, _now: datetime | None = None) -> None:
+        if self._probe_later:
+            self._probe_later()
+            self._probe_later = None
+        if self._probe:
+            self._probe = None
+            self._changed()
+
+    @callback
+    def _button(self, entity: str) -> None:
+        """Prueftaste am Melder oder Testmodus: derselbe Weg wie ein Alarm, aber als Probe."""
+        entry = er.async_get(self.hass).async_get(entity)
+        if self._hot or entry is None or not entry.device_id or not any(p in entry.unique_id for p in PROBES):
+            return
+        registry = er.async_get(self.hass)
+        for state in self._detectors():
+            if (e := registry.async_get(state.entity_id)) and e.device_id == entry.device_id:
+                self._show_probe(place := self._place(state.entity_id))
+                self._run(self._send("Probealarm", f"Prüftaste oder Testmodus am Melder: {place}", critical=True))
+                return
 
     # ---- Massnahmen -------------------------------------------------------------
     @callback
@@ -313,7 +470,14 @@ class SmokeManager:
             await asyncio.gather(*(self._call("siren", "turn_on", self._tone(s)) for s in self._sounding))
         elif self._sounding:
             sirens, self._sounding = self._sounding, set()
-            await asyncio.gather(*(self._call("siren", "turn_off", {"entity_id": s}) for s in sirens))
+            self._calm()
+            await self._silence(list(sirens))
+
+    @callback
+    def _calm(self) -> None:
+        """Eigene Sirenen gehen aus: Nachzuegler abwarten, dann nachsehen und einmal nachfassen."""
+        self._quiet, self._cleanup = dt_util.utcnow() + timedelta(seconds=QUIET), True
+        self._look(QUIET + 1)
 
     @callback
     def _tone(self, siren: str) -> dict[str, Any]:
@@ -349,7 +513,7 @@ class SmokeManager:
     # ---- Proben -----------------------------------------------------------------
     async def async_test(self, what: str) -> int:
         """Probe: Meldung an die Handys oder Sirenen fuer wenige Sekunden. Liefert die Zahl der erreichten Geraete."""
-        if self._alarms:
+        if self._hot:
             raise HomeAssistantError("Während eines Alarms ist keine Probe möglich")
         if what == "push":
             if not self.rule()["phones"]:
@@ -357,16 +521,21 @@ class SmokeManager:
             done = await self._send("Probealarm", "Das ist nur ein Test der Rauchmelder-Meldung.", critical=True)
             if not done:
                 raise HomeAssistantError("Die Meldung wurde von keinem Gerät angenommen")
+            self._show_probe("Testmeldung")
             return len(done)
         sirens = [s for d in self._detectors() if (s := self._related(d.entity_id).get("siren"))]
         if not sirens:
             raise HomeAssistantError("Keine Sirene gefunden")
+        self._testing = True
+        self._show_probe("Sirenentest")
         try:
             errors = await asyncio.gather(*(self._call("siren", "turn_on", self._tone(s)) for s in sirens))
             await asyncio.sleep(SIREN_TEST)
         finally:
+            self._testing = False
             if not self._alarms:               # inzwischen echter Alarm: weiterlaufen lassen
-                await asyncio.gather(*(self._call("siren", "turn_off", {"entity_id": s}) for s in sirens))
+                self._calm()
+                await self._silence(sirens)
         return sum(e is None for e in errors)
 
     # ---- Zustand der Melder -------------------------------------------------------

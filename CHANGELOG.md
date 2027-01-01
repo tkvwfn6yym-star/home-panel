@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.51.0 (01.01.2027)
+
+- Behoben: Heulten die Rauchmelder, ohne dass ein Melder „Rauch“ an Home Assistant sendete, blieb das Panel still. Jetzt erscheint auf allen Geräten ein Alarmbild „Rauchmelder heulen!“, und die gewählten Handys bekommen eine kritische Meldung, bis jemand reagiert. Die Sirenen lassen sich dort ausschalten.
+- Neu: Probealarm auf allen Geräten: Alarmbild mit dem Hinweis „Probe“ und Meldung auf die Handys. Auch die Prüftaste oder der Testmodus eines Melders löst ihn aus. Er endet nach einer Minute oder per Taste, ein echter Alarm geht vor. Das Wandpanel schaltet sich dafür ein.
+- Neu: Bleibt nach einer Sirenenprobe eine Sirene an, schaltet Home-Panel sie noch einmal aus. Hilft das nicht, gibt es Alarm.
+
 ## 0.50.0 (01.01.2027)
 
 - Neu: Angaben auf den Namensschildern direkt unter Grundriss > Etage > „Namen“ wählen und dort gleich im Bild sehen.

@@ -170,7 +170,7 @@ class TabletManager:
                     await self._light(rule, True)
                 await self._brightness(rule, night=False, alarm=False)
                 return
-            alarm = rule["smoke"] and bool(self.hass.data[DOMAIN]["smoke"].describe()["alarms"])
+            alarm = rule["smoke"] and self.hass.data[DOMAIN]["smoke"].wake
             night = rule["night"] != "gleich" and in_window(dt_util.as_local(now).time(), rule["from"], rule["to"])
             await self._brightness(rule, night, alarm)
             if not rule["screen"] or not rule["power"]:

@@ -15,6 +15,9 @@ export function makeSmoke(H) {
   // Alarm: Melder ist an, oder Home Assistant kennt ihn als ausgeloest, obwohl er inzwischen verschwunden ist
   const active = (a) => { const h = live(a).alarms || {}, l = all(a).filter((i) => S(a)[i].state === "on" || h[i] && S(a)[i].state !== "off");
     return [...l, ...Object.keys(h).filter((i) => !S(a)[i])].map((i) => ({ id: i, at: h[i] || S(a)[i]?.last_changed })).sort((x, y) => (x.at < y.at ? -1 : 1)); };
+  // Sirenen heulen ohne Rauchmeldung, oder es laeuft ein Probealarm fuer alle Geraete (beides aus smoke.py)
+  const wail = (a) => (active(a).length ? null : live(a).siren || null), probe = (a) => (active(a).length || live(a).siren ? null : live(a).probe || null);
+  const loud = (a) => !!(active(a).length || wail(a) || probe(a));
   const seen = (a, l) => live(a).ack || a._smSeen === l.map((x) => x.id).join();
   // Zustand eines Melders: [Art, Text]
   function health(a, id) {
@@ -26,7 +29,17 @@ export function makeSmoke(H) {
   }
 
   /* ---- Alarm ueber alles ---- */
+  const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const screen = (tag, title, places, text, buttons, note) => `<div class="smoke" data-key="smoke" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><div>
+      ${tag ? `<p class="probe">${esc(tag)}</p>` : ""}${ico("mdi:smoke-detector-variant-alert")}<h1>${esc(title)}</h1><ul>${places.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <p>${esc(text)}</p><div class="smb">${buttons}</div><small>${esc(note)}</small></div></div>`;
+  function sirens(a, w) {                // Sirene laeuft, aber kein Melder meldet Rauch
+    if (live(a).ack && !a._smOpen) return `<button class="smbar" data-key="smbar" data-act="smopen" role="alert">${ico("mdi:smoke-detector-variant-alert")}<b>Rauchmelder heulen: ${esc(w.places.join("; "))}</b></button>`;
+    return screen("", "Rauchmelder heulen!", w.places, `Seit ${clock(w.at)} Uhr. Kein Melder hat Rauch gemeldet. Sofort nachsehen, bei Rauch alle warnen, Haus verlassen, Notruf 112.`,
+      `${a._phone ? `<a class="wide" href="tel:112">${ico("mdi:phone")}112 anrufen</a>` : ""}<button class="wide" data-act="smoff">Sirenen ausschalten</button><button class="wide" data-act="${live(a).ack ? "smclose" : "smack"}">${live(a).ack ? "Verkleinern" : "Gesehen"}</button>`, "Der Alarm endet, sobald alle Sirenen aus sind.");
+  }
   function overlay(a) {
+    const w = wail(a), p = probe(a); if (!a._smDemo && (w || p)) return w ? sirens(a, w) : screen("Probe, kein echter Alarm", "Rauch erkannt!", [p.place], `Seit ${clock(p.at)} Uhr. So sieht der Alarm auf allen Geräten aus.`, `<button class="wide" data-act="smack">Probe beenden</button>`, "Endet nach einer Minute von selbst.");
     const demo = a._smDemo, l = demo ? [{ id: "", at: new Date(demo).toISOString() }] : active(a); if (!l.length) { a._smSeen = null; return ""; }
     const kinds = demo ? "Rauch" : [...new Set(l.map((x) => TYPES[S(a)[x.id]?.attributes.device_class] || "Rauch"))].join(" und "), rooms = demo ? ["Beispielraum, EG"] : [...new Set(l.map((x) => place(a, x.id)))];
     if (!demo && seen(a, l) && !a._smOpen) return `<button class="smbar" data-key="smbar" data-act="smopen" role="alert">${ico("mdi:smoke-detector-variant-alert")}<b>${esc(kinds)}: ${esc(rooms.join("; "))}</b></button>`;
@@ -64,7 +77,7 @@ export function makeSmoke(H) {
         grp("Im Alarmfall", (siren ? toggle("Alle Rauchmelder mitheulen lassen", "Damit man den Alarm im ganzen Haus hört", r.sirens, on("sirens")) : "") + toggle("Alle Lampen hell einschalten", "Nur Lampen, die einem Raum zugeordnet sind", r.lights, on("lights"))) +
         (covers.length ? grp("Im Alarmfall öffnen", covers.map((c) => toggle(nm(c), area(a, c)?.name || "", r.covers.includes(c), on("covers", c))).join(""), "Als Fluchtweg und damit man von außen hineinsieht. Danach bleiben sie offen, bis die Beschattung sie wieder fährt.") : "") +
         grp("Wartung", toggle("Mängel melden", "Schwache Batterie oder über eine Stunde nicht erreichbar", r.service, on("service"))) +
-        `<section class="sg" data-key="sm-test"><h3>Probe</h3><div class="smt"><button class="wide" data-act="smdemo">Alarmbild ansehen</button><button class="wide" data-act="smtest" data-id="push"${r.phones.length ? "" : " disabled"}>Meldung senden</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">Sirenen testen</button>` : ""}</div><p class="hint">Drücke zusätzlich regelmäßig die Prüftaste an jedem Melder. Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht.</p></section>` +
+        `<section class="sg" data-key="sm-test"><h3>Probe</h3><div class="smt"><button class="wide" data-act="smdemo">Alarmbild nur hier ansehen</button><button class="wide" data-act="smtest" data-id="push"${r.phones.length ? "" : " disabled"}>Probealarm auf allen Geräten</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">Sirenen testen</button>` : ""}</div><p class="hint">Der Probealarm zeigt das Alarmbild auf jedem Gerät mit geöffnetem Panel und schickt die Meldung an die gewählten Handys. Dasselbe passiert, wenn du die Prüftaste an einem Melder etwa drei Sekunden drückst. Teste so regelmäßig jeden Melder. Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht.</p></section>` +
         (s.log?.length ? grp("Letzte Alarme", s.log.map((x) => `<div class="sr">${text(x.place, x.kind)}<span class="val">${esc(day(x.from))}</span></div>`).join("")) : ""))];
   }
   const status = (a) => { const c = card(a); return c ? (c[4] ? "Prüfen" : `${c[5].length} in Ordnung`) : ""; };
@@ -72,24 +85,25 @@ export function makeSmoke(H) {
   function click(a, act, d) {
     const ws = (m, ok) => a._hass.callWS(m).then(ok).catch((e) => a._say(`Hat nicht geklappt: ${e?.message || "unbekannter Fehler"}`));
     if (act === "smack") { a._smSeen = active(a).map((x) => x.id).join(); a._smOpen = false; a._queue(); ws({ type: "home_panel/smoke/ack" }); return true; }
+    if (act === "smoff") { a._say("Sirenen werden ausgeschaltet"); ws({ type: "home_panel/smoke/silence" }); return true; }
     if (act === "smopen" || act === "smclose") { a._smOpen = act === "smopen"; a._queue(); return true; }
     if (act === "smdemo") { a._smDemo = a._smDemo ? 0 : Date.now(); a._queue(); return true; }
     if (act === "smtest") {
       const push = d.id === "push", go = () => { a._say(push ? "Meldung wird gesendet" : "Sirenen laufen fünf Sekunden"); ws({ type: "home_panel/smoke/test", what: d.id }, (r) => a._say(push ? `An ${r.done === 1 ? "ein Gerät" : `${r.done} Geräte`} gesendet` : `${r.done === 1 ? "Eine Sirene" : `${r.done} Sirenen`} angesprochen`)); };
-      a._ask(push ? "Probealarm an die gewählten Handys senden? Er ist laut, auch bei „Nicht stören“." : "Alle Rauchmelder für fünf Sekunden heulen lassen? Das ist sehr laut.", push ? "Senden" : "Testen", go); return true;
+      a._ask(push ? "Alarmbild für eine Minute auf allen Geräten zeigen und die gewählten Handys alarmieren? Das ist laut, auch bei „Nicht stören“." : "Alle Rauchmelder für fünf Sekunden heulen lassen? Das ist sehr laut.", push ? "Senden" : "Testen", go); return true;
     }
     if (act === "smset") { const r = rule(a), v = r[d.k]; a._save({ smoke: { ...r, [d.k]: Array.isArray(v) ? (v.includes(d.id) ? v.filter((x) => x !== d.id) : [...v, d.id]) : !v } }); return true; }
     return false;
   }
   const watch = (a) => (live(a).detectors || []).flatMap((d) => [d.level, d.low]);
-  return { overlay, active, card, rows, inRoom, hot, page, status, click, watch, has: (a) => all(a).length > 0 };
+  return { overlay, active, loud, card, rows, inRoom, hot, page, status, click, watch, has: (a) => all(a).length > 0 };
 }
 
 export const SMOKE_CSS = `
 .smoke{position:fixed;inset:0;z-index:120;background:#b3140c;color:#fff;display:grid;place-items:center;padding:24px;overflow:auto;text-align:center}
 .smoke>div{max-width:760px}.smoke>div>ha-icon{--mdc-icon-size:clamp(88px,16vh,150px);width:var(--mdc-icon-size);height:var(--mdc-icon-size);display:inline-block;animation:smp 1s ease-in-out infinite alternate}@keyframes smp{to{opacity:.45}}
 .smoke h1{font-size:clamp(38px,7vw,76px);line-height:1.05;margin:8px 0 14px;color:#fff}.smoke ul{list-style:none;margin:0 0 18px;padding:0;font-size:clamp(26px,4.4vw,46px);font-weight:700;line-height:1.2}
-.smoke p{font-size:20px;margin:0 0 24px}.smoke .probe{display:inline-block;background:#fff;color:#8f0f09;font-weight:700;border-radius:20px;padding:6px 18px;margin-bottom:12px}
+.smoke p{font-size:20px;margin:0 0 24px}.smoke .probe{display:table;background:#fff;color:#8f0f09;font-weight:700;border-radius:20px;padding:6px 18px;margin:0 auto 12px}
 .smb{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.smoke .wide{width:auto;min-width:230px;min-height:60px;font-size:20px;font-weight:700;background:#fff;color:#8f0f09;border-radius:30px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;padding:0 26px;margin:0}
 .smoke small{display:block;color:#ffe3e0;margin:22px auto 0;max-width:52ch;font-size:15px;line-height:1.45}
 .smbar{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:110;display:flex;align-items:center;gap:10px;background:#b3140c;color:#fff;border-radius:26px;padding:12px 22px;font-size:17px;box-shadow:0 6px 24px #0006;max-width:calc(100vw - 24px)}

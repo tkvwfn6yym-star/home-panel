@@ -433,6 +433,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_battery)
     websocket_api.async_register_command(hass, ws_smoke_ack)
     websocket_api.async_register_command(hass, ws_smoke_test)
+    websocket_api.async_register_command(hass, ws_smoke_silence)
     websocket_api.async_register_command(hass, ws_start)
     websocket_api.async_register_command(hass, ws_tablet_touch)
     websocket_api.async_register_command(hass, ws_tablet_test)
@@ -717,6 +718,18 @@ def ws_smoke_ack(
 ) -> None:
     """Rauchalarm gesehen. Bewusst fuer alle erlaubt: Im Ernstfall zaehlt jede Sekunde."""
     hass.data[DOMAIN]["smoke"].async_ack()
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "home_panel/smoke/silence"})
+@websocket_api.async_response
+async def ws_smoke_silence(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Sirenen ausschalten, die ohne Rauchmeldung heulen. Wie "Gesehen" fuer alle erlaubt."""
+    await hass.data[DOMAIN]["smoke"].async_silence()
     connection.send_result(msg["id"])
 
 
