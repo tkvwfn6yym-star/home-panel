@@ -37,6 +37,7 @@ _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")       # Datum wie 2026-12-29
 _NUM = vol.All(vol.Any(int, float), vol.Range(min=-100, max=300))
 _NAME = vol.Match(r"^[a-z0-9_]{1,20}$")        # Kennung eines Moebels, Bodens usw.
 _SPOT = vol.All([vol.Any(vol.In(["l", "r", "-"]), _NUM)], vol.Length(min=2, max=2))
+_PAINT = vol.Match(r"^([a-z0-9_]{1,20}|#[0-9a-fA-F]{6})$")   # Farbe eines Moebels: Name oder frei gewaehlt
 _SIZE = vol.All(vol.Any(int, float), vol.Range(min=0.05, max=6))
 _WALL = vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3))   # Wandhoehe in m
 _LOOK = {                                      # Einrichtung eines Raums, siehe raum.js
@@ -109,7 +110,8 @@ _LOOK = {                                      # Einrichtung eines Raums, siehe 
                 vol.Required("x"): _NUM,
                 vol.Required("y"): _NUM,
                 vol.Optional("r", default=0): vol.All(int, vol.Range(min=0, max=3)),
-                vol.Optional("c"): _NAME,
+                vol.Optional("c"): _PAINT,
+                vol.Optional("c2"): _PAINT,         # zweite Farbe, z. B. Arbeitsplatte oder Fronten
                 vol.Optional("l"): _NUM,            # Laenge, z. B. von Trennwaenden
                 vol.Optional("s"): vol.All(vol.Any(int, float), vol.Range(min=0.5, max=3)),   # Leuchte: Groesse
                 vol.Optional("h"): vol.All(vol.Any(int, float), vol.Range(min=0, max=3)),     # Leuchte: Hoehe in m

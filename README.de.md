@@ -65,7 +65,9 @@ Integration löschen, neu starten, Ordner `home_panel` entfernen. Bestehende Das
 - Einstellungen > Grundriss und Einrichtung > Etagen: Räume einer Etage anordnen. Sie rasten an ihren Nachbarn ein.
 - Einstellungen > Endgeräte > Start: Haus oder Etage. Unter „Haus und Etagen“ stehen die Etagen und ihre Reihenfolge.
 
-Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`.
+Ohne eigene Angaben gilt eine Vorlage nach Name oder Symbol des Bereichs. Neue Möbel stehen in `raum.js` unter `ITEMS`, das Möbelpaket und weitere Leuchten in `paket.js`.
+
+Jedes Möbelstück lässt sich in Größe und Farbe ändern: antippen, dann Maße und Farbe wählen. Viele haben eine zweite Farbe, zum Beispiel Arbeitsplatte, Fronten, Kissen oder Gestell. Der bunte Kreis am Ende der Farbfelder öffnet die freie Farbwahl.
 
 Maße von Fenstern und Türen (Breite, Höhe, Brüstungshöhe, Abstand zur Ecke) gelten in Metern in Schritten von 0,1 m. Höhen beziehen sich auf 2,5 m Raumhöhe; wie hoch die Wände gezeichnet werden, steht unter Wände. Leuchten der Gruppe „Licht“ leuchten mit dem Licht im Raum oder mit der Lampe, die unter „Leuchtet mit“ gewählt ist.
 
@@ -277,6 +279,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/texte/en.json` | Übersetzung Englisch: deutscher Text -> englischer Text |
 | `frontend/settings.js` | Einstellungsseite |
 | `frontend/raum.js` | Möbel, Raumbilder und Hausansicht zeichnen |
+| `frontend/paket.js` | Möbelpaket, weitere Leuchten, zweite Farbe, Form nach dem Lampenmodell |
 | `frontend/automationen.js` | Einstellungen der Rollladen-Regeln |
 | `shades.py` | Rollladen-Regeln auswerten und fahren |
 | `smoke.py` | Rauchmelder: Alarm, Maßnahmen, Zustand der Melder |

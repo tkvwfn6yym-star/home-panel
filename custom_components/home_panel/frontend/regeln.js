@@ -6,7 +6,7 @@
  *   Anwesenheit simulieren: Seite "urlaub"                      Tasten "ra..."
  *   Plan:   Seiten "putzplan", "putzplan/<Kennung>"               Tasten "rp..."
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.61.0";
 const DAYS = [tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")];
 const PARTS = [["day", tr("Tag")], ["eve", tr("Abend")], ["night", tr("Nacht")]];
 

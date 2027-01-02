@@ -4,7 +4,7 @@
  * Assistant liegen dazu nur die abweichenden Werte: { kennung: { name, config } }.
  * Welche Werte abweichen duerfen, prueft auch der Server (DEVICE_KEYS in const.py).
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.61.0";
 
 // Bereiche, die ein Geraet fuer sich allein haben kann: Name, Erklaerung, Felder
 export const GROUPS = {

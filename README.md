@@ -14,7 +14,7 @@ A dashboard for Home Assistant that builds itself from your floors, areas and de
 
 ## What it does
 
-- **House, floor, room:** your home as a 3D picture with live light, open windows, shutters, presence and robot vacuum. You arrange rooms and furniture by dragging.
+- **House, floor, room:** your home as a 3D picture with live light, open windows, shutters, presence and robot vacuum. You arrange rooms and furniture by dragging. More than 160 pieces of furniture and lamps, adjustable in size and colour.
 - **Everyday control:** lights, shutters, heating, scenes, switches, appliances, cameras, media players and locks (locks can be closed, never opened).
 - **Energy:** power flow, consumption, costs, solar forecast and devices per room, based on the Home Assistant energy dashboard.
 - **Cleaning:** clean single rooms or several at once, with cleaning schedules.

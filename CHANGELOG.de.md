@@ -1,5 +1,14 @@
 # Verlaufsprotokoll
 
+## 0.61.0 (02.01.2027)
+
+- Neu: Möbelgruppe „Skandinavische Möbel“ mit 16 Stücken, darunter Kleiderschränke mit Schiebe- oder Drehtüren, offener Kleiderschrank, hohe Würfelregale, TV-Bank, Wohnwand, Kommode, Modulsofa mit Recamiere, Eckteil und Hocker. Schränke, Regale und Sofas bekommen beim Verlängern weitere Module.
+- Neu: 14 Leuchten, zum Beispiel Lichtstab, Lichtbalken, Kugelleuchte, Einbau- und Schienenstrahler, Spiegelleuchte, Wege- und Gartenleuchte. Beim Einfügen einer Lampe schlägt Easy-Home-Panel die Form jetzt auch nach ihrem Modell vor, zum Beispiel bei Philips Hue.
+- Neu: Zweite Farbe für 44 Möbel und Leuchten, zum Beispiel Arbeitsplatte, Fronten, Kissen, Gestell oder Bettwäsche.
+- Neu: Freie Farbwahl für alle Möbel und sechs weitere feste Farben (Helle Eiche, Schwarz, Beton, Salbei, Dunkelblau, Senfgelb).
+- Neu: „Arbeitsplatte einzeln“ mit eigener Länge, Tiefe, Stärke und Höhe.
+- Hinweis: Ältere Versionen kennen die neuen Farben und Möbel nicht. Vor einer Rückkehr zu 0.60.0 die Einstellungen exportieren.
+
 ## 0.60.0 (02.01.2027)
 
 - Geändert: Das Projekt heißt jetzt **Easy-Home-Panel** (vorher Home-Panel), in Seitenleiste, Einstellungen, Meldungen und Anleitung. Deine Einstellungen, die Adressen `/home-panel` und `/home-panel-mobil` und der Ordner `home_panel` bleiben gleich.

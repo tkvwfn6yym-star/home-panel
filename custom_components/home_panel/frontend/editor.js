@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.60.0";
+import { tr, LOC } from "./texte.js?v=0.61.0";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -57,7 +57,8 @@ export function makeEditor(H, UI) {
       tools = `<b>${esc(R.ITEMS[it.t][0])}</b>${btn("erot", "mdi:rotate-right", tr("Drehen"), `data-id="${e}"`)}${btn("ecopy", "mdi:content-copy", tr("Kopieren"), `data-id="${e}"`)}${btn("edel", "mdi:delete-outline", tr("Entfernen"), `data-id="${e}"`)}`;
       const lamp = R.LIGHTS.includes(it.t);
       if (lamp) extra += select(tr("Art"), "", "ia-" + id, R.LIGHTS.map((k) => [k, R.ITEMS[k][0]]), it.t, `data-act="eart" data-id="${e}"`);
-      if (it.t !== "pvrow") extra += swatch(lamp ? tr("Farbe der Leuchte") : tr("Farbe"), lamp ? tr("Sichtbar, solange die Lampe aus ist") : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}"`);
+      if (it.t !== "pvrow") extra += swatch(lamp ? tr("Farbe der Leuchte") : tr("Farbe"), lamp ? tr("Sichtbar, solange die Lampe aus ist") : "", "ic-" + id, paints, it.c || R.ITEMS[it.t][3], `data-act="ecol" data-id="${e}" data-k="c"`, "#b0a08a");
+      const sec = R.secondOf(it.t); if (sec) extra += swatch(sec.name, "", "ic2-" + id, paints, it.c2 || sec.std, `data-act="ecol" data-id="${e}" data-k="c2"`, "#b0a08a");      // z. B. Arbeitsplatte, Fronten, Kissen
       if (R.canSize(it.t)) { const m = R.itemMeters(it), own = ["iw", "id", "ih", "iz"].some((k) => it[k] != null);
         extra += measure(e, "iw", tr("Breite"), "", m.iw, .1, 6, "eown", "eownm") + (R.LONG.includes(it.t) ? "" : measure(e, "id", tr("Tiefe"), "", m.id, .1, 6, "eown", "eownm")) + (it.t === "pvrow" ? "" : measure(e, "ih", tr("Höhe"), tr("2,5 m entspricht der Raumhöhe"), m.ih, .1, 2.5, "eown", "eownm")) +
           measure(e, "iz", tr("Abstand zum Boden"), tr("0 = steht auf dem Boden"), m.iz, 0, 2.3, "eown", "eownm") + (own ? `<button class="sr go2" data-act="eown0" data-id="${e}">${text(tr("Normale Größe"), tr("Eigene Maße entfernen"))}${ico("mdi:restore")}</button>` : ""); }
@@ -134,7 +135,7 @@ export function makeEditor(H, UI) {
         lost.map((i) => `<div class="sr">${text(H.label(a._hass, i, r), tr("Sensor ohne Platz im Raumbild"))}<button class="chip soft" data-act="oadd" data-id="${e}" data-v="${{ fenster: "win", zimmertuer: "door" }[a._openKind(i)] || (/balkon|terras|balcon|balc[oó]n|patio|terraz|porta-?finestra/i.test(a._hass.states[i].attributes.friendly_name || "") ? "french" : "exit")}" data-e="${esc(i)}">${ico("mdi:plus")}${tr("Einfügen")}</button></div>`).join("") +
         (l.ops ? `<button class="sr go2" data-act="oauto" data-id="${e}">${text(tr("Automatisch anordnen"), tr("Verwirft die eigene Lage von Fenstern, Türen und Heizkörpern"))}${ico("mdi:auto-fix")}</button>` : ""), tr("Ziehe sie im Bild an die richtige Stelle, auch an eine andere Wand."))) +
       grp(tr("Leuchten"), (lit.length ? pick(tr("Auswählen und bearbeiten"), "", "le-" + id, lit.map(([i, n]) => { const same = lit.filter(([, q]) => q.t === n.t), S = a._hass.states[n.e]; return [i, S ? H.label(a._hass, n.e, r) : same.length < 2 ? R.ITEMS[n.t][0] : `${R.ITEMS[n.t][0]} ${same.findIndex(([q]) => q === i) + 1}`]; }), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
-        (free.length ? `<div class="sr col">${text(tr("Lampen aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Im Bild leuchten sie zusammen mit der echten Lampe."))}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
+        (free.length ? `<div class="sr col">${text(tr("Lampen aus diesem Raum"), tr("Einfügen und an die richtige Stelle ziehen. Im Bild leuchten sie zusammen mit der echten Lampe."))}<div class="cats in wrap2">${free.map((i) => `<button class="opt" data-act="eadd" data-id="${e}" data-v="${R.guessLight(H.label(a._hass, i, r), a._hass.states[i].attributes.icon, a._hass.devices?.[a._hass.entities[i]?.device_id]?.model)}" data-e="${esc(i)}">${ico("mdi:plus")}${esc(H.label(a._hass, i, r))}</button>`).join("")}</div></div>` : ""),
         tr("{0}Weitere Leuchten findest du bei den Möbeln unter „Licht“. Im geöffneten Raum schaltet ein Tipp auf die Leuchte die zugeordnete Lampe.", lit.length || free.length ? "" : tr("In diesem Raum gibt es in Home Assistant keine Lampe. "))) +
       (() => { const box = l.items.map((n, i) => [i, n]).filter(([, n]) => R.SPEAKERS.includes(n.t)), open = r.of("media_player").filter((i) => !l.items.some((n) => n.v === i) && H.media().mode(a, i) === "an"), model = (i) => { const d = a._hass.devices?.[a._hass.entities[i]?.device_id]; return `${d?.model || ""} ${a._hass.states[i].attributes.friendly_name || ""}`; };
         return !box.length && !open.length ? "" : grp(tr("Lautsprecher"), (box.length ? pick(tr("Auswählen und bearbeiten"), "", "ls-" + id, box.map(([i, n]) => [i, a._hass.states[n.v] ? H.label(a._hass, n.v, r) : R.ITEMS[n.t][0]]), typeof a._sel === "number" ? a._sel : -1, `data-act="lpick" data-id="${e}"`) : "") +
@@ -279,7 +280,7 @@ export function makeEditor(H, UI) {
       case "elift": { const n = Math.round(Math.max(0, Math.min(R.LIFT_MAX, d.set ? Number(v) : (l.lift || 0) + Number(v))) * 10) / 10; a._save(withLook(a, id, { lift: n })); break; }
       case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
-      case "ecol": edit((it) => ({ ...it, c: v })); break;
+      case "ecol": edit((it) => ({ ...it, [k === "c2" ? "c2" : "c"]: v })); break;
       case "ecopy": if (l.items.length < 60) { put({ items: [...l.items, R.clampItem({ ...l.items[s], x: l.items[s].x + 1, y: l.items[s].y + 1 }, l)] }); a._sel = l.items.length; } break;
       case "edel": a._sel = null; put({ items: l.items.filter((_, i) => i !== s) }); break;
       case "eadd": {
@@ -290,7 +291,7 @@ export function makeEditor(H, UI) {
           const cv = one("cover", /pergola|lamell/i), li = one("light", /pergola/i); if (cv) it.v = cv; if (li && !l.items.some((i) => i.e === li)) it.e = li;
         }
         let spot = null;                 // freien Platz suchen, sonst in die Mitte
-        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : v === "soundbar" ? ["low", "tv", "tva", "lowbooks"] : ["dtable", "ttable", "glasstable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
+        const base = R.ONTOP.includes(v) && l.items.find((i) => (v === "dlamp" ? ["desk", "desk2", "lift", "liftj", "piano"] : v === "soundbar" ? ["low", "tv", "tva", "tvbench", "wallunit", "lowbooks"] : ["dtable", "ttable", "glasstable", "desk", "desk2", "lift", "liftj", "night", "dresser", "coffee", "low", "gtable", "counter", "island", "tvbench", "chest", "sidetable", "worktop"]).includes(i.t) && !l.items.some((q) => R.ONTOP.includes(q.t) && R.overlaps({ ...q, w: 1, d: 1 }, { ...i, w: R.sizeOf(i)[0], d: R.sizeOf(i)[1] })));
         if (base) { const [p, q] = R.sizeOf(base); spot = { x: base.x + (p - w) / 2, y: base.y + (q - h) / 2 }; }          // Lampe gleich auf oder ueber einen Tisch
         else if (R.HUNG.includes(v)) spot = { x: 0, y: (l.d - h) / 2 };
         else if (!R.CEILING.includes(v) && !R.WALLISH.includes(v) && v !== "pergola") for (let y = 0; y <= l.d - h && !spot; y += .5) for (let x = 0; x <= l.w - w && !spot; x += .5) if (!busy.some((b) => R.overlaps(b, { x, y, w, d: h }))) spot = { x, y };
@@ -318,13 +319,13 @@ export function makeEditor(H, UI) {
         const m = { ...i }, wall = d.k === "w" ? !!value : i.t.startsWith("tvw"), amb = d.k === "a" ? !!value : R.AMBI.includes(i.t);
         if (d.k === "e" || d.k === "v") { if (value) m[d.k] = value; else delete m[d.k]; }
         m.t = "tv" + (wall ? "w" : "") + (amb ? "a" : ""); if (!amb) { delete m.e; delete m.g; }
-        if (wall !== i.t.startsWith("tvw")) for (const k of ["iw", "id", "ih", "iz", "c"]) delete m[k];      // andere Bauart, andere Masse
+        if (wall !== i.t.startsWith("tvw")) for (const k of ["iw", "id", "ih", "iz", "c", "c2"]) delete m[k];      // andere Bauart, andere Masse
         return R.clampItem(m, l); }) })); return true;
     }
     if (act === "epv") { const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => (n === a._sel ? R.clampItem({ ...i, l: R.pvLength(Number(value)) }, l) : i)) })); return true; }      // Zahl der PV-Module
     if (act === "eart" || act === "esz" || act === "eglow") {      // Art, Groesse und Lichtfarbe einer Leuchte
       const l = look(a, d.id); a._save(withLook(a, d.id, { items: l.items.map((i, n) => { if (n !== a._sel) return i;
-        const m = { ...i }; if (act === "eart") { m.t = value; delete m.h; delete m.l; delete m.s; delete m.c; } else if (act === "esz") { if (Number(value) === 1) delete m.s; else m.s = Number(value); } else if (value) m.g = value; else delete m.g;
+        const m = { ...i }; if (act === "eart") { m.t = value; delete m.h; delete m.l; delete m.s; delete m.c; delete m.c2; } else if (act === "esz") { if (Number(value) === 1) delete m.s; else m.s = Number(value); } else if (value) m.g = value; else delete m.g;
         return R.clampItem(act === "eart" && R.HUNG.includes(value) && !R.HUNG.includes(i.t) ? { ...m, x: 0, r: 0 } : m, l); }) })); return true;
     }
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }

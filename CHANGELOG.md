@@ -2,6 +2,15 @@
 
 Entries before 0.59.0 are a summary. The complete history is available in German: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 0.61.0 (2027-01-02)
+
+- New: furniture group "Scandinavian furniture" with 16 pieces, including wardrobes with sliding or hinged doors, open wardrobe, tall cube shelves, TV bench, wall unit, chest of drawers and a modular sofa. Wardrobes, shelves and sofas gain modules when you make them longer.
+- New: 14 lamps, such as light sticks, light bars, globe lamp, recessed and track spotlights, mirror light, path and garden lights. When you add a lamp, Easy-Home-Panel now also uses its model to suggest the shape, for example for Philips Hue.
+- New: a second colour for 44 pieces of furniture and lamps, such as worktop, fronts, cushions, frame or bed linen.
+- New: free choice of colour for all furniture, and six more fixed colours.
+- New: a separate worktop with its own length, depth, thickness and height.
+- Note: older versions do not know the new colours and furniture. Export your settings before going back to 0.60.0.
+
 ## 0.60.0 (2027-01-02)
 
 - Changed: the project is now called **Easy-Home-Panel** (before: Home-Panel), in the sidebar, settings, notifications and documentation. Your settings, the addresses `/home-panel` and `/home-panel-mobil` and the folder `home_panel` stay the same.

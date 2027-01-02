@@ -61,3 +61,19 @@ test("Raumart wird in allen Sprachen am Namen erkannt", () => {
   for (const [kind, names] of Object.entries(want)) for (const name of names) assert.equal(R.roomKind({ name }), kind, name);
   assert.equal(R.roomKind({ name: "Gimnasio" }), null); assert.equal(R.roomKind({ name: "Xyz", icon: "mdi:nas" }), "rack");
 });
+
+test("Zweite Farbe und freie Farben wirken auf das Bild", async () => {
+  const { SECOND, PACK, PACK_LAMPS } = await import("../custom_components/home_panel/frontend/paket.js");
+  const room = (it) => R.roomPicture("x" + JSON.stringify(it), { ...R.lookOf({ name: "Probe" }, {}), w: 20, d: 20, items: [{ x: 2, y: 2, r: 0, ...it }], ops: [], rad: 1 }, {}, {});
+  for (const t of Object.keys(SECOND)) {
+    assert.ok(R.ITEMS[t] && R.secondOf(t).name && R.COLORS[R.secondOf(t).std], t);
+    const [a, b] = [room({ t }), room({ t, c2: "#12ab34" })];
+    assert.ok(!a.includes("rgb(18,171,52)") && b.includes("rgb(18,171,52)"), t);      // jede Angabe muss zu sehen sein
+  }
+  for (const t of [...Object.keys(PACK), ...Object.keys(PACK_LAMPS)]) for (const more of [{ r: 1 }, { l: 12 }, { iw: 1, ih: 1.5 }, { c: "navy" }]) assert.ok(!/NaN|undefined/.test(room({ t, ...more })), t);
+  assert.ok(room({ t: "counter", c: "#12ab34" }).includes("rgb(18,171,52)") && !room({ t: "counter", c: "rot;}" }).includes("rot;"));
+  R.setDark(true); assert.ok(!room({ t: "counter", c: "#12ab35" }).includes("rgb(18,171,53)")); R.setDark(false);
+});
+test("Modell der Leuchte bestimmt ihre Form", () => {
+  for (const [n, m, t] of [["Ecke", "Hue play", "lbar"], ["Regal", "Hue lightstrip plus", "strip"], ["Leselampe", "Hue Signe floor", "stick"], ["Stehlampe", "Hue filament bulb", "lamp"], ["Nische", "Hue filament bulb", "filament"], ["Decke", "", "ceil"], ["X", undefined, "lamp"]]) assert.equal(R.guessLight(n, "", m), t, n);
+});
