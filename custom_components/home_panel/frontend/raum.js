@@ -6,8 +6,8 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.62.0";
-import { PACK, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.62.0";
+import { tr } from "./texte.js?v=0.62.1";
+import { PACK, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.62.1";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)

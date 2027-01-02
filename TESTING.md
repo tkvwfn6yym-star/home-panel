@@ -26,7 +26,7 @@ Test automations one at a time. If you switch on a rule, switch off your own aut
 
 ## Reporting
 
-Open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), one per topic, in English or German. Praise and wishes are welcome too. Issues are public: remove names, addresses and tokens, and do not attach your export file.
+Open an [issue](https://github.com/tkvwfn6yym-star/easy-home-panel/issues), one per topic, in English or German. Praise and wishes are welcome too. Issues are public: remove names, addresses and tokens, and do not attach your export file.
 
 ## Going back
 

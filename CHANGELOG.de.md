@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.62.1 (02.01.2027)
+
+- Geändert: Das Repository heißt jetzt `easy-home-panel`. Die Links in Anleitung und Home Assistant zeigen auf die neue Adresse. An der Bedienung ändert sich nichts.
+
 ## 0.62.0 (02.01.2027)
 
 - Neu: Höhe über dem Boden für alle stehenden Leuchten, zum Beispiel Lichtbalken, Lichtstab, Kugel- und Tischleuchten (0 bis 2,3 m). Ohne eigene Angabe stehen sie wie bisher auf dem Boden oder auf dem Möbelstück darunter. Hängende Leuchten und Möbel konnten das schon.

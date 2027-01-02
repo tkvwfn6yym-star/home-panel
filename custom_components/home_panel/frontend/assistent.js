@@ -7,7 +7,7 @@
  * Jeder Schritt schreibt in dieselben Einstellungen wie die normalen Seiten.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine aus settings.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.62.0";
+import { tr } from "./texte.js?v=0.62.1";
 
 const NEED = [2026, 10];               // wie "homeassistant" in hacs.json
 /* Namen, die nichts ueber das Geraet sagen: Funkadressen ("0x2868..."), Modell mit Kennung ("lumi.sensor_a1b2"),

@@ -106,7 +106,7 @@ The export file contains your rooms, device names and settings. Do not post it p
 
 Would you like to test Easy-Home-Panel? The [guide for testers](TESTING.md) lists what to try.
 
-Please open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), in English or German. Helpful details are the version of Easy-Home-Panel and Home Assistant, the device and browser, and messages containing `home_panel` from **Settings > System > Logs**. Remove names, addresses and tokens from screenshots and logs.
+Please open an [issue](https://github.com/tkvwfn6yym-star/easy-home-panel/issues), in English or German. Helpful details are the version of Easy-Home-Panel and Home Assistant, the device and browser, and messages containing `home_panel` from **Settings > System > Logs**. Remove names, addresses and tokens from screenshots and logs.
 
 The translations have not yet been checked by native speakers. Corrections are very welcome.
 

@@ -6,7 +6,7 @@
  * Farbe "*" = Hauptfarbe, "+" = zweite Farbe (Fronten, Kissen ...), "!" = leuchtet.
  * D = Laenge: Schraenke und Sofas bekommen mehr Module, statt verzerrt zu werden.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.62.0";
+import { tr } from "./texte.js?v=0.62.1";
 // Laenge D in gleiche Module von etwa w Einheiten teilen: [Anfang, Breite, Nummer, Anzahl]
 const parts = (D, w) => { const n = Math.max(1, Math.round(D / w)); return Array.from({ length: n }, (_, i) => [i * D / n, D / n, i, n]); };
 const FILL = ["soft", "dark", "rust", "blue", "white", "grey"];

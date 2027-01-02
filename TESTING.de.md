@@ -26,7 +26,7 @@ Teste Automationen einzeln. Schaltest du eine Regel ein, schalte deine eigene Au
 
 ## Rückmeldung geben
 
-Öffne ein [Issue](https://github.com/tkvwfn6yym-star/home-panel/issues), je Thema eines, auf Deutsch oder Englisch. Auch Lob und Wünsche sind willkommen. Issues sind öffentlich: Entferne Namen, Adressen und Token, und hänge deine Exportdatei nicht an.
+Öffne ein [Issue](https://github.com/tkvwfn6yym-star/easy-home-panel/issues), je Thema eines, auf Deutsch oder Englisch. Auch Lob und Wünsche sind willkommen. Issues sind öffentlich: Entferne Namen, Adressen und Token, und hänge deine Exportdatei nicht an.
 
 ## Zurück zum alten Stand
 

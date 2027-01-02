@@ -6,11 +6,11 @@
   "codeowners": ["@tkvwfn6yym-star"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/tkvwfn6yym-star/home-panel",
+  "documentation": "https://github.com/tkvwfn6yym-star/easy-home-panel",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/tkvwfn6yym-star/home-panel/issues",
+  "issue_tracker": "https://github.com/tkvwfn6yym-star/easy-home-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.62.0"
+  "version": "0.62.1"
 }
