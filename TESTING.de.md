@@ -2,13 +2,13 @@
 
 [English](TESTING.md)
 
-Danke, dass du Home-Panel ausprobierst! Du musst nicht alles testen. Jede einzelne Beobachtung hilft.
+Danke, dass du Easy-Home-Panel ausprobierst! Du musst nicht alles testen. Jede einzelne Beobachtung hilft.
 
 ## Bevor du anfängst
 
 - Erstelle ein Vollbackup von Home Assistant.
-- Installiere Home-Panel wie in der [Anleitung](README.de.md#installation) beschrieben.
-- Deine bisherigen Dashboards bleiben unverändert. Alle Automationen von Home-Panel sind anfangs aus.
+- Installiere Easy-Home-Panel wie in der [Anleitung](README.de.md#installation) beschrieben.
+- Deine bisherigen Dashboards bleiben unverändert. Alle Automationen von Easy-Home-Panel sind anfangs aus.
 
 ## Was du ausprobieren kannst
 
@@ -22,7 +22,7 @@ Danke, dass du Home-Panel ausprobierst! Du musst nicht alles testen. Jede einzel
 
 Teste Automationen einzeln. Schaltest du eine Regel ein, schalte deine eigene Automation für dasselbe Gerät aus, sonst greifen beide ein.
 
-**Rauchmelder:** Teste nur mit dem Probealarm unter Einstellungen > Sicherheit > Rauchmelder und sag vorher allen im Haus Bescheid. Sirenen sind laut. Verlass dich nicht allein auf Home-Panel.
+**Rauchmelder:** Teste nur mit dem Probealarm unter Einstellungen > Sicherheit > Rauchmelder und sag vorher allen im Haus Bescheid. Sirenen sind laut. Verlass dich nicht allein auf Easy-Home-Panel.
 
 ## Rückmeldung geben
 
@@ -30,4 +30,4 @@ Teste Automationen einzeln. Schaltest du eine Regel ein, schalte deine eigene Au
 
 ## Zurück zum alten Stand
 
-Exportiere deine Einstellungen, wenn du sie behalten möchtest. Lösche dann die Integration, starte Home Assistant neu und entferne Home-Panel im Marketplace.
+Exportiere deine Einstellungen, wenn du sie behalten möchtest. Lösche dann die Integration, starte Home Assistant neu und entferne Easy-Home-Panel im Marketplace.

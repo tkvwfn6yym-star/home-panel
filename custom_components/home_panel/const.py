@@ -1,11 +1,11 @@
-"""Feste Werte der Integration Home-Panel."""
+"""Feste Werte der Integration Easy-Home-Panel."""
 
 DOMAIN = "home_panel"
 
 # Muss zur Version in manifest.json passen. Die Version haengt an der Adresse der
 # JavaScript-Datei, damit Tablet und iPhone nach einem Update nicht die alte Datei
 # aus dem Zwischenspeicher verwenden.
-VERSION = "0.59.1"
+VERSION = "0.60.0"
 
 URL_STATIC = "/home_panel_static"      # Adresse, unter der die Oberflaeche liegt
 WEBCOMPONENT = "home-panel-start"      # Name des Elements in start.js
@@ -14,8 +14,8 @@ WEBCOMPONENT = "home-panel-start"      # Name des Elements in start.js
 # "auto"  = Tablet-Layout, auf schmalen Bildschirmen automatisch Handy-Layout
 # "mobil" = immer Handy-Layout
 PANELS = (
-    ("home-panel", "Home-Panel", "mdi:floor-plan", "auto"),
-    ("home-panel-mobil", "Home-Panel mobil", "mdi:cellphone", "mobil"),
+    ("home-panel", "Easy-Home-Panel", "mdi:floor-plan", "auto"),
+    ("home-panel-mobil", "Easy-Home-Panel mobil", "mdi:cellphone", "mobil"),
 )
 
 STORAGE_KEY = f"{DOMAIN}.config"      # Datei in .storage (Teil jedes HA-Backups)

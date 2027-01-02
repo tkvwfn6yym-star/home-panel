@@ -1,12 +1,12 @@
 /* ============================================================================
- * Home-Panel - Detailfenster fuer Lampen und Steckdosen
+ * Easy-Home-Panel - Detailfenster fuer Lampen und Steckdosen
  * Lampe:     Helligkeit, Lichtfarbe, Farben, Effekte, Musikmodus, Szenen, Ausschalt-Timer
  * Mehrere:   Helligkeit, Lichtfarbe und Farben fuer alle Lampen eines Raums, einer Etage oder des Hauses
  * Steckdose: Ausschalt-Timer, Leistung, Verbrauch mit Kosten, Verlauf der letzten 24 Stunden
  * Der Timer laeuft in Home Assistant (timers.py). Verbrauch und Verlauf werden nur gelesen.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 const HOUR = 36e5, DAY = 864e5, HOLD = 2500;      // HOLD: so lange gilt der eigene Wert, bis HA ihn bestaetigt (ms)
 const TIMES = [[15, tr("15 Min.")], [30, tr("30 Min.")], [60, tr("1 Std.")], [120, tr("2 Std.")]];
 const COLORS = [[tr("Rot"), 4, 82], [tr("Orange"), 26, 75], [tr("Gelb"), 45, 70], [tr("Grün"), 90, 60], [tr("Mint"), 145, 50], [tr("Hellblau"), 200, 60], [tr("Blau"), 232, 75], [tr("Violett"), 268, 65], [tr("Pink"), 312, 65]];

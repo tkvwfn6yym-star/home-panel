@@ -841,7 +841,7 @@ async def ws_start(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Home-Panel zur Startseite fuer alle Benutzer machen oder den Stand davor zurueckholen."""
+    """Easy-Home-Panel zur Startseite fuer alle Benutzer machen oder den Stand davor zurueckholen."""
     try:
         await hass.data[DOMAIN]["start"].async_set(msg["on"])
     except HomeAssistantError as err:

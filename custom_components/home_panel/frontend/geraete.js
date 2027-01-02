@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Eigene Einstellungen je Geraet (Export und Import: sicherung.js)
+ * Easy-Home-Panel - Eigene Einstellungen je Geraet (Export und Import: sicherung.js)
  * Ein Geraet erkennt sich an einer Kennung im Speicher seines Browsers. In Home
  * Assistant liegen dazu nur die abweichenden Werte: { kennung: { name, config } }.
  * Welche Werte abweichen duerfen, prueft auch der Server (DEVICE_KEYS in const.py).
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.59.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
 
 // Bereiche, die ein Geraet fuer sich allein haben kann: Name, Erklaerung, Felder
 export const GROUPS = {
@@ -111,7 +111,7 @@ export function makeDevices(H, UI) {
       case "devuse": if (keepId(id)) { a._dev = id; a._undo = []; a._apply(); a._show("settings", "geraet"); } else a._say(tr("Dieser Browser speichert nichts dauerhaft")); return true;
       case "devdel": a._ask(tr("Eigene Einstellungen von „{0}“ löschen?", D[id].name), tr("Löschen"), () => { a._saveDevice(id, null); a._show("settings", "geraet"); }); return true;
       case "impback": a._ask(tr("Zum gesicherten Stand zurückkehren? Der jetzige Stand wird dabei ebenfalls gesichert."), tr("Zurückkehren"), () => replace(a, { previous: true }, tr("Früherer Stand wiederhergestellt"))); return true;
-      case "sreset": a._ask(tr("Alle Einstellungen von Home-Panel zurücksetzen, auch die der einzelnen Geräte?"), tr("Zurücksetzen"), () => replace(a, { config: {}, devices: {} }, tr("Zurückgesetzt. Den vorherigen Stand holst du unter „Export und Import“ zurück."))); return true;
+      case "sreset": a._ask(tr("Alle Einstellungen von Easy-Home-Panel zurücksetzen, auch die der einzelnen Geräte?"), tr("Zurücksetzen"), () => replace(a, { config: {}, devices: {} }, tr("Zurückgesetzt. Den vorherigen Stand holst du unter „Export und Import“ zurück."))); return true;
     }
     return false;
   }

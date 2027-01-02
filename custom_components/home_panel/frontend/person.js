@@ -1,12 +1,12 @@
 /* ============================================================================
- * Home-Panel - Ansicht einer Person: Ort, Karte, Akku und Verbindung
+ * Easy-Home-Panel - Ansicht einer Person: Ort, Karte, Akku und Verbindung
  * Die Angaben stammen von den Geraeten, die in Home Assistant der Person
  * zugeordnet sind (Home-Assistant-App). Fehlt ein Wert, steht das dabei.
  * Karte: Kacheln von OpenStreetMap ueber den Server von Home Assistant
  * ("map_tiles", ab 2026.12). Aeltere Versionen zeigen die Ansicht ohne Karte.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.59.1";
+import { tr } from "./texte.js?v=0.60.0";
 const EMPTY = ["unknown", "unavailable", "none", "", "--", "not connected"];
 const FIND = {                       // Ende der Entity-ID -> Angabe
   level: /_battery_level$/, charge: /_battery_state$/, net: /_(connection|network)_type$/, wifi: /_(ssid|wi_?fi_connection)$/,

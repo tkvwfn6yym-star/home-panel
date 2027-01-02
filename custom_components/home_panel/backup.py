@@ -76,7 +76,7 @@ def upgrade(saved: dict[str, Any]) -> None:
     if saved.get("level", 0) < 4:
         for config in (saved, saved.get("phone", {})):
             upgrade_solar(config)
-    # Neu in 0.59.1: Wer Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
+    # Neu in 0.59.1: Wer Easy-Home-Panel schon eingerichtet hat, braucht den Assistenten nicht von selbst
     if saved.get("level", 0) < 5 and any(key != "level" for key in saved):
         saved["setup"] = True
     if saved.get("level", 0) < 6:

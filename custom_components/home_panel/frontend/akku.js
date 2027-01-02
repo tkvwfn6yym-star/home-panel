@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Einstellungen > Energie > Speicher: Akku nach Prognose
+ * Easy-Home-Panel - Einstellungen > Energie > Speicher: Akku nach Prognose
  * Entschieden und geschaltet wird in Home Assistant (battery.py), hier stehen nur
  * Einstellungen und Anzeige. Erscheint nur mit einer steuerbaren Anker Solarbank.
  * Tasten "ba...", gespeichert unter "battery".
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.59.1";
+import { tr } from "./texte.js?v=0.60.0";
 export function makeBattery(H, UI) {
   const { esc, ico, num } = H, { grp, text, pick } = UI;
   const rule = (a) => a._cfg.battery, live = (a) => a._cfg.battery_state || {};
@@ -52,7 +52,7 @@ export function makeBattery(H, UI) {
   }
   function change(a, act, d, value) {
     if (act === "bamode") {
-      if (value === "on" && rule(a).mode !== "on") a._ask(tr("Home-Panel steuert danach den Betriebsmodus und die Abgabeleistung der Solarbank. Hast du die Begrenzung in der Anker-App aufgehoben?"), tr("Einschalten"), () => save(a, { mode: "on" }));
+      if (value === "on" && rule(a).mode !== "on") a._ask(tr("Easy-Home-Panel steuert danach den Betriebsmodus und die Abgabeleistung der Solarbank. Hast du die Begrenzung in der Anker-App aufgehoben?"), tr("Einschalten"), () => save(a, { mode: "on" }));
       else save(a, { mode: value });
     } else if (act === "bastyle") save(a, { style: value });
     else if (act === "badays") save(a, { days: Number(value), use: 0 });

@@ -1,4 +1,6 @@
-# Home-Panel
+# Easy-Home-Panel
+
+![Easy-Home-Panel: dein Zuhause in 3D, Regeln inklusive](docs/images/banner-de.jpg)
 
 [English](README.md) · [Verlaufsprotokoll](CHANGELOG.de.md)
 
@@ -26,16 +28,16 @@ Dashboard für Home Assistant, das sich aus Etagen, Bereichen und Geräten selbs
 
 </details>
 
-Du möchtest Home-Panel testen? Die [Anleitung für Tester](TESTING.de.md) nennt, was du ausprobieren kannst.
+Du möchtest Easy-Home-Panel testen? Die [Anleitung für Tester](TESTING.de.md) nennt, was du ausprobieren kannst.
 
 ## Installation
 1. Vollbackup in Home Assistant erstellen.
-2. Im Marketplace (HACS) dieses Repository als benutzerdefiniertes Repository vom Typ „Integration“ hinzufügen und Home-Panel herunterladen. Ohne Marketplace: Ordner `custom_components/home_panel` nach `/config/custom_components/home_panel` kopieren.
+2. Im Marketplace (HACS) dieses Repository als benutzerdefiniertes Repository vom Typ „Integration“ hinzufügen und Easy-Home-Panel herunterladen. Ohne Marketplace: Ordner `custom_components/home_panel` nach `/config/custom_components/home_panel` kopieren.
 3. Home Assistant neu starten.
-4. Einstellungen > Geräte & Dienste > Integration hinzufügen > Home-Panel.
+4. Einstellungen > Geräte & Dienste > Integration hinzufügen > Easy-Home-Panel.
 
 ## Voraussetzungen und Einrichtungs-Assistent
-Home-Panel übernimmt alles aus Home Assistant. Die Grundkonfiguration dort ist deshalb entscheidend:
+Easy-Home-Panel übernimmt alles aus Home Assistant. Die Grundkonfiguration dort ist deshalb entscheidend:
 - **Etagen und Bereiche:** Etagen werden zu Etagen, Bereiche mit Etage zu Räumen.
 - **Geräte:** Jedes Gerät ist einem Bereich zugeordnet, sonst erscheint es nicht.
 - **Namen:** Geräte und Entitäten heißen verständlich („Deckenlampe“), nicht „0x00158d0001a2b3c4“.
@@ -73,12 +75,12 @@ Die Angaben stammen aus der Home-Assistant-App auf den Geräten, die der Person 
 ## Mitwirkende
 Idee, Konzept und Entwicklung: Thomas Lang, mit Unterstützung von Claude (Anthropic).
 
-Home-Panel ist von HausPanel inspiriert und vereint viele gute Ideen aus anderen Dashboard-Projekten. Es ist ein eigenständiges Projekt ohne Verbindung zu HausPanel.
+Easy-Home-Panel ist von HausPanel inspiriert und vereint viele gute Ideen aus anderen Dashboard-Projekten. Es ist ein eigenständiges Projekt ohne Verbindung zu HausPanel.
 
-Dir gefällt Home-Panel? Dann freut sich Thomas über einen Kaffee: [Buy me a coffee](https://buymeacoffee.com/25yytt5yzri). Das ist freiwillig, alle Funktionen bleiben kostenlos.
+Dir gefällt Easy-Home-Panel? Dann freut sich Thomas über einen Kaffee: [Buy me a coffee](https://buymeacoffee.com/25yytt5yzri). Das ist freiwillig, alle Funktionen bleiben kostenlos.
 
 ## Lizenz und Haftung
-- MIT-Lizenz, © 2026 Thomas Lang. Der Text steht in der Datei `LICENSE` und im Panel unter Einstellungen > System > Über Home-Panel.
+- MIT-Lizenz, © 2026 Thomas Lang. Der Text steht in der Datei `LICENSE` und im Panel unter Einstellungen > System > Über Easy-Home-Panel.
 - Privates Projekt ohne Gewähr. Es schaltet echte Geräte: Regeln selbst prüfen und sich bei Sicherheit, Alarm oder Heizung nicht allein darauf verlassen.
 - Genannte Marken gehören ihren jeweiligen Inhabern. Es besteht keine Verbindung zu ihnen.
 
@@ -100,7 +102,7 @@ Kontakte kommen aus dem Raum in Home Assistant (Geräteklasse Fenster, Tür, Öf
 Ändern unter Einstellungen > Räume und Geräte > Kontakte.
 
 ## Was außerhalb des Panels geändert wird
-Zwei Einstellungen speichert Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:
+Zwei Einstellungen speichert Easy-Home-Panel bewusst direkt in Home Assistant, damit es nur eine Quelle gibt:
 - Geräte zur Anwesenheitserkennung (an der Person)
 - Sensoren für Raumtemperatur und Luftfeuchte (am Bereich)
 
@@ -149,7 +151,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Startseite von Home Assistant
 
-- Einstellungen > Allgemein > Titel und Wetter > „Home-Panel als Startseite für alle“, nur für Administratoren.
+- Einstellungen > Allgemein > Titel und Wetter > „Easy-Home-Panel als Startseite für alle“, nur für Administratoren.
 - Gesetzt wird die Startseite des Systems (`default_panel` in `frontend.system_data`). Eine eigene Startseite im Benutzerprofil hätte Vorrang und wird deshalb entfernt.
 - Der Stand davor liegt in `.storage/home_panel.start` und kommt beim Ausschalten oder beim Löschen der Integration zurück. Wer danach selbst eine andere Startseite wählt, behält sie.
 - Eine feste Adresse in Fully Kiosk oder einem Lesezeichen ändert sich dadurch nicht.
@@ -212,7 +214,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 
 ## Rauchmelder
 
-- Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht. Fällt Strom, WLAN oder Home Assistant aus, warnt nur noch der Melder selbst.
+- Easy-Home-Panel ergänzt die Rauchmelder, es ersetzt sie nicht. Fällt Strom, WLAN oder Home Assistant aus, warnt nur noch der Melder selbst.
 - Beobachtet werden alle Entitäten der Klassen `smoke`, `gas` und `carbon_monoxide`. Jeder Melder braucht einen Raum, sonst steht im Alarm nicht, wo es brennt.
 - Der Alarm im Panel kommt immer. Alles Weitere unter Einstellungen > Sicherheit > Rauchmelder, anfangs aus.
 - Meldung aufs Handy als kritischer Hinweis, wiederholt alle 2 Minuten (höchstens 15-mal), bis jemand auf „Gesehen“ tippt oder der Alarm endet.
@@ -287,7 +289,7 @@ Alles andere liegt in `.storage/home_panel.config`.
 | `frontend/regeln.js` | Einstellungen für Licht bei Bewegung und Reinigungsplan |
 | `frontend/verbrauch.js` | Energie: Geräte, Verbrauch und Kosten je Raum |
 | `frontend/detail.js` | Fenster für Lampen und Steckdosen |
-| `startpage.py` | Home-Panel als Startseite von Home Assistant |
+| `startpage.py` | Easy-Home-Panel als Startseite von Home Assistant |
 | `timers.py` | Ausschalt-Timer |
 | `lights.py` | Lichtregeln auswerten und schalten |
 | `away.py` | Anwesenheit im Urlaub simulieren |

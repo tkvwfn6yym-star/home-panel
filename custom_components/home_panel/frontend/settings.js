@@ -1,11 +1,11 @@
 /* ============================================================================
- * Home-Panel - Einstellungsseite (ganzer Bildschirm)
+ * Easy-Home-Panel - Einstellungsseite (ganzer Bildschirm)
  * Aufbau wie ein Verzeichnis: NAV = Gruppen links, PAGES = Inhalt der Seiten.
  * Unterseiten haben einen Pfad mit Schraegstrich, z. B. "raeume/buro".
  * Jede Aenderung wird sofort gespeichert und laesst sich rueckgaengig machen.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 export const TILE_INFO = { picture: tr("Raumbild"), temp: tr("Temperatur"), humidity: tr("Luftfeuchte"), motion: tr("Bewegung und Präsenz"), lights: tr("Licht"),
   covers: tr("Beschattung"), openings: tr("Offene Fenster und Türen"), climate: tr("Heizung"), media: tr("Laufende Musik"), sensors: tr("Messwerte"), camera: tr("Kamerabild statt Raumbild") };
 export const TILE_BUTTONS = { b_light: tr("Licht schalten"), b_clean: tr("Schnellreinigung"), b_cover: tr("Beschattung öffnen und schließen") };
@@ -152,7 +152,7 @@ export function makeSettings(H) {
       ["ueberschuss", "mdi:solar-power-variant-outline", tr("Überschuss"), (a) => H.SU.value(a), (a) => H.energy(a)?.sol.length],
       ["preis", "mdi:currency-eur", tr("Preis und Quellen"), (a) => (a._cfg.energy_price ? tr("{0} ct", H.num(a._cfg.energy_price * 100, 2)) : "")]]],
     ["system", "mdi:cog-outline", tr("System"), tr("Einrichtung, Sicherung und Version"), [
-      ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["einrichtung", "mdi:clipboard-check-outline", tr("Einrichtung")], ["info", "mdi:information-outline", tr("Über Home-Panel"), () => VERSION]]],
+      ["sicherung", "mdi:content-save-outline", tr("Export und Import")], ["einrichtung", "mdi:clipboard-check-outline", tr("Einrichtung")], ["info", "mdi:information-outline", tr("Über Easy-Home-Panel"), () => VERSION]]],
   ];
   const scenesOf = (a, r) => r.own.filter((i) => kindOf(a._hass, i) === "scene");
   const pagesOf = (a, area) => area[4].filter((n) => !n[4] || n[4](a));
@@ -169,7 +169,7 @@ export function makeSettings(H) {
         `<button class="sr go2" data-act="wzstep" data-id="${id}"><span class="ic">${ico(ic)}</span>${text(t, s)}${ico("mdi:chevron-right")}</button>`).join(""))]; },
 allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und Startseite."), grp("", `<label class="sr">${text(tr("Titel"), tr("Überschrift oben links im Dashboard"))}<input id="f-title" ${cfg("title")} maxlength="60" value="${esc(a._cfg.title)}"></label>` +
       select(tr("Wetter"), tr("Quelle für Temperatur und Vorhersage"), "f-weather", [["", tr("Automatisch")], ...ids(a, "weather").map((i) => [i, name(a, i)])], a._cfg.weather, cfg("weather"))) +
-      (a._cfg.start_panel == null ? "" : grp("Home Assistant", toggle(tr("Home-Panel als Startseite für alle"), a._cfg.start_panel ? tr("Home Assistant öffnet für alle Benutzer Home-Panel") : tr("Zurzeit ist eine andere Startseite eingestellt"), a._cfg.start_panel, 'data-act="startall"'),
+      (a._cfg.start_panel == null ? "" : grp("Home Assistant", toggle(tr("Easy-Home-Panel als Startseite für alle"), a._cfg.start_panel ? tr("Home Assistant öffnet für alle Benutzer Easy-Home-Panel") : tr("Zurzeit ist eine andere Startseite eingestellt"), a._cfg.start_panel, 'data-act="startall"'),
         tr("Ersetzt auch eine eigene Startseite im Benutzerprofil. Beim Ausschalten gelten wieder die früheren Startseiten."))) ],
 
     /* ---- Dashboards: dieselben Seiten fuer Tablet/PC (t) und iPhone (m) ---- */
@@ -224,13 +224,13 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
     // Ganze Geraetearten aus dem Panel nehmen
     klassen: (a) => { const all = a._m.allFloors.flatMap((f) => a._m.rooms.filter((r) => r.floor_id === f.floor_id)), n = (k) => all.map((r) => r.own.filter((i) => kindOf(a._hass, i) === k).length).filter(Boolean);
       const rows = Object.entries(KINDS).map(([k, t]) => [k, t, n(k)]).filter(([k, , c]) => c.length || a._cfg.hidden_kinds.includes(k));
-      return [tr("Gerätearten"), tr("Blende ganze Gerätearten überall in Home-Panel aus."),
+      return [tr("Gerätearten"), tr("Blende ganze Gerätearten überall in Easy-Home-Panel aus."),
         grp("", rows.map(([k, t, c]) => { const on = !a._cfg.hidden_kinds.includes(k), sum = c.reduce((x, y) => x + y, 0);
           return `<div class="sr" data-key="kl-${k}"><span class="ic">${ico(KIND_ICONS[k])}</span>${text(t, c.length ? tr("{0} {1} in {2} {3}", sum, sum === 1 ? tr("Eintrag") : tr("Einträge"), c.length, c.length === 1 ? tr("Raum") : tr("Räumen")) : tr("Zurzeit nicht vorhanden"))}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(t)}" ${inList("hidden_kinds", k)}><i></i></button></div>`; }).join(""), tr("In Home Assistant ändert sich nichts, Automationen laufen weiter. Einzelne Geräte blendest du unter „Räume“ aus."))]; },
 
     aussehen: (a) => [tr("Farben"), "", grp("", `<div class="sr col" role="radiogroup" aria-label="${tr("Farben")}">${[["auto", tr("Nach Sonnenstand"), tr("Hell am Tag, dunkel nach Sonnenuntergang")], ["hell", tr("Immer hell"), ""], ["dunkel", tr("Immer dunkel"), ""]].map(([v, t, s]) =>
       `<button class="radio${a._cfg.theme === v ? " on" : ""}" role="radio" aria-checked="${a._cfg.theme === v}" data-act="sval" data-k="theme" data-v="${v}"><i></i>${text(t, s)}</button>`).join("")}</div>`) +
-      grp(tr("Akzentfarbe"), swatch(tr("Farbe"), tr("Für Schalter, Tasten und Hervorhebungen. Zu helle oder dunkle Farben gleicht Home-Panel an, damit alles lesbar bleibt."), "f-accent", Object.entries(H.ACCENTS).map(([h, n]) => [h, n, h]), a._cfg.accent, cfg("accent"), true)) +
+      grp(tr("Akzentfarbe"), swatch(tr("Farbe"), tr("Für Schalter, Tasten und Hervorhebungen. Zu helle oder dunkle Farben gleicht Easy-Home-Panel an, damit alles lesbar bleibt."), "f-accent", Object.entries(H.ACCENTS).map(([h, n]) => [h, n, h]), a._cfg.accent, cfg("accent"), true)) +
       grp(tr("Hintergrund"), `<div class="tones" role="radiogroup" aria-label="${tr("Hintergrund")}">${Object.entries(H.TONES).map(([k, n]) => { const p = H.palette(a._cfg.accent, k, a._dark()), on = a._cfg.tone === k;
         return `<button class="${on ? "on" : ""}" role="radio" aria-checked="${on}" data-act="sval" data-k="tone" data-v="${k}"><span style="background:${p.bg2}"><i style="background:${p.card}"></i><i style="background:${p.acc}"></i></span>${n}</button>`; }).join("")}</div>`, tr("Gilt für die helle und die dunkle Ansicht. Der Bildschirmschoner hat eine eigene Farbe.")) +
       (a._cfg.accent !== H.DEFAULTS.accent || a._cfg.tone !== H.DEFAULTS.tone ? `<button class="wide" data-act="scolor">${tr("Ausgangsfarben wiederherstellen")}</button>` : "")],
@@ -257,7 +257,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
       const have = s && s.imp.length + s.sol.length;
       return [tr("Preis und Quellen"), "", (have ? grp(tr("Ersparnis berechnen"), `<label class="sr">${text(tr("Strompreis"), H.haPrice(a) != null ? tr("Leer: Preis aus Home Assistant, zurzeit {0} ct", H.num(H.haPrice(a) * 100, 2)) : tr("Ohne Strompreis zeigt die Energie-Ansicht keine Ersparnis"))}<span class="mtr"><input type="number" inputmode="decimal" step="0.01" min="0" max="200" id="f-eprice" data-act="eprice" value="${a._cfg.energy_price ? +(a._cfg.energy_price * 100).toFixed(4) : ""}" aria-label="${tr("Strompreis in Cent je Kilowattstunde")}"/>${tr("ct je kWh")}</span></label>`,
           tr("Ersparnis = selbst verbrauchter Solarstrom mal Strompreis, auch rückwirkend. Die Stromkosten kommen aus Home Assistant.")) : "") +
-        (have ? grp(tr("Datenquellen"), [["mdi:transmission-tower", tr("Netzbezug"), n(s.imp)], ["mdi:transmission-tower-export", tr("Einspeisung"), n(s.exp)], ["mdi:solar-power-variant", tr("Solarstrom"), n(s.sol)], ["mdi:home-battery-outline", tr("Akku"), n([...s.dis, ...s.chg])], ["mdi:power-socket-de", tr("Einzelne Geräte"), `${s.devices.length}`]].map(([i, t, x]) => `<div class="sr"><span class="ic">${ico(i)}</span>${text(t, x)}</div>`).join(""), tr("Die Quellen änderst du im Energie-Dashboard von Home Assistant. Lade Home-Panel danach neu."))
+        (have ? grp(tr("Datenquellen"), [["mdi:transmission-tower", tr("Netzbezug"), n(s.imp)], ["mdi:transmission-tower-export", tr("Einspeisung"), n(s.exp)], ["mdi:solar-power-variant", tr("Solarstrom"), n(s.sol)], ["mdi:home-battery-outline", tr("Akku"), n([...s.dis, ...s.chg])], ["mdi:power-socket-de", tr("Einzelne Geräte"), `${s.devices.length}`]].map(([i, t, x]) => `<div class="sr"><span class="ic">${ico(i)}</span>${text(t, x)}</div>`).join(""), tr("Die Quellen änderst du im Energie-Dashboard von Home Assistant. Lade Easy-Home-Panel danach neu."))
           : grp("", "", tr("Richte zuerst das Energie-Dashboard in Home Assistant ein, mindestens Netzbezug oder Solarstrom. Danach erscheinen hier die Quellen.")))]; },
 
     fenster: (a) => {
@@ -281,7 +281,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
         grp(tr("Bewegung durch den Saugroboter"), select(tr("Bewegung ignorieren"), tr("Solange ein Roboter reinigt"), "f-cmo", [["aus", tr("Nie")], ["raum", tr("Im selben Raum")], ["etage", tr("Auf der ganzen Etage")]], c.clean_motion, cfg("clean_motion")) +
           (c.clean_motion === "aus" ? "" : select(tr("Nachlauf"), tr("So lange noch, nachdem der Roboter den Raum verlassen hat"), "f-cmm", [[0, tr("Keiner")], ...[1, 2, 5, 10].map((n) => [n, tr("{0} min", n)])], c.clean_motion_min, cfg("clean_motion_min")) +
           `<div class="sr">${text(tr("Anwesende weiter anzeigen"), tr("Ein vorher belegter Raum bleibt belegt"))}<button class="sw${c.clean_motion_before ? " on" : ""}" role="switch" aria-checked="${c.clean_motion_before}" aria-label="${tr("Anwesende weiter anzeigen")}" data-act="sbool" data-k="clean_motion_before"><i></i></button></div>`), tr("Betrifft nur die Anzeige. Automationen in Home Assistant reagieren weiter auf jede Bewegung.")) +
-        grp(tr("Rücksicht auf eigene Skripte"), bots.map((v) => select(name(a, v), "", "cs-" + v, [["", tr("Kein Skript")], ...scripts], c.clean_scripts[v], `data-act="cscript" data-e="${esc(v)}"`)).join(""), tr("Solange das gewählte Skript läuft, startet Home-Panel keine Reinigung."))]; },
+        grp(tr("Rücksicht auf eigene Skripte"), bots.map((v) => select(name(a, v), "", "cs-" + v, [["", tr("Kein Skript")], ...scripts], c.clean_scripts[v], `data-act="cscript" data-e="${esc(v)}"`)).join(""), tr("Solange das gewählte Skript läuft, startet Easy-Home-Panel keine Reinigung."))]; },
 
     kameras: (a) => { const rs = a._m.visible.filter((r) => r.of("camera").length);
       return [tr("Kameras"), tr("Kameras erscheinen in dem Raum, dem sie in Home Assistant zugeordnet sind."),
@@ -292,14 +292,14 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
     kalender: (a) => { const l = ids(a, "calendar"); return [tr("Kalender"), tr("Wähle die Kalender, deren Termine erscheinen. Gezeigt werden die nächsten 14 Tage."), grp("", l.map((i) => toggle(name(a, i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), l.length ? "" : tr("In Home Assistant ist noch kein Kalender eingerichtet.")) + `<button class="wide" data-act="hago" data-id="/config/integrations/dashboard">${tr("Integrationen in Home Assistant öffnen")}</button>`]; },
     listen: (a) => { const l = ids(a, "todo"); return [tr("Listen"), tr("Wähle die Listen, die erscheinen, zum Beispiel die Einkaufsliste. Einträge kannst du abhaken und ergänzen."), grp("", l.map((i) => toggle(name(a, i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), l.length ? "" : tr("In Home Assistant gibt es noch keine Liste."))]; },
 
-    info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return [tr("Über Home-Panel"), "", grp("", row(tr("Version"), VERSION) + row("Home Assistant", a._hass.config?.version || tr("Unbekannt")) + row(tr("Sichtbare Räume"), a._m.visible.length) + row(tr("Sichtbare Geräte"), a._m.visible.reduce((n, r) => n + r.own.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
+    info: (a) => { const row = (k, v) => `<div class="sr">${text(k)}<span class="val">${esc(v)}</span></div>`; return [tr("Über Easy-Home-Panel"), "", grp("", row(tr("Version"), VERSION) + row("Home Assistant", a._hass.config?.version || tr("Unbekannt")) + row(tr("Sichtbare Räume"), a._m.visible.length) + row(tr("Sichtbare Geräte"), a._m.visible.reduce((n, r) => n + r.own.filter((i) => kindOf(a._hass, i) !== "scene").length, 0))) +
       grp(tr("Urheber"), row(tr("Idee, Konzept und Entwicklung"), "Thomas Lang") + row(tr("Mit Unterstützung von"), "Claude (Anthropic)")) +
       // freiwillig, schaltet nichts frei. Oeffnet die Seite ausserhalb des Panels
       grp(tr("Unterstützen"), `<a class="sr go2" href="https://buymeacoffee.com/25yytt5yzri" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none"><span class="ic">${ico("mdi:coffee-outline")}</span>${text(tr("Buy me a coffee"), tr("Öffnet buymeacoffee.com"))}${ico("mdi:chevron-right")}</a>`, tr("Freiwillig. Alle Funktionen bleiben kostenlos, auch ohne Kaffee.")) +
-      grp(tr("Lizenz"), row("© 2026 Thomas Lang", tr("MIT-Lizenz")), tr("Du darfst Home-Panel nutzen, ändern und weitergeben, solange Urheberhinweis und Lizenztext dabei bleiben. Verbindlich ist der englische Text am Ende dieser Seite.")) +
-      grp(tr("Haftungsausschluss"), "", tr("Home-Panel ist ein privates Projekt und wird ohne Gewähr bereitgestellt. Es schaltet echte Geräte wie Licht, Rollläden, Saugroboter und Speicher. Prüfe neue Regeln deshalb selbst und verlasse dich bei Sicherheit, Alarm oder Heizung nicht allein darauf. Für Schäden wird im gesetzlich zulässigen Rahmen nicht gehaftet.")) +
-      grp(tr("Marken"), "", tr("Home Assistant, Anker SOLIX, Roborock und andere genannte Namen gehören ihren jeweiligen Inhabern. Home-Panel steht mit ihnen in keiner Verbindung und wird von ihnen weder geprüft noch unterstützt.")) +
-      grp(tr("Zurücksetzen"), "", tr("Setzt Home-Panel auf den Auslieferungszustand zurück. Der jetzige Stand wird vorher gesichert, Home Assistant bleibt unverändert.")) + `<button class="wide" data-act="sreset">${tr("Alle Einstellungen zurücksetzen")}</button>` + `<section class="sg lic" lang="en" data-key="lic"><h3 lang="de">${tr("Lizenztext")}</h3>${LICENSE.map((t) => `<p class="hint">${esc(t)}</p>`).join("")}</section>`]; },
+      grp(tr("Lizenz"), row("© 2026 Thomas Lang", tr("MIT-Lizenz")), tr("Du darfst Easy-Home-Panel nutzen, ändern und weitergeben, solange Urheberhinweis und Lizenztext dabei bleiben. Verbindlich ist der englische Text am Ende dieser Seite.")) +
+      grp(tr("Haftungsausschluss"), "", tr("Easy-Home-Panel ist ein privates Projekt und wird ohne Gewähr bereitgestellt. Es schaltet echte Geräte wie Licht, Rollläden, Saugroboter und Speicher. Prüfe neue Regeln deshalb selbst und verlasse dich bei Sicherheit, Alarm oder Heizung nicht allein darauf. Für Schäden wird im gesetzlich zulässigen Rahmen nicht gehaftet.")) +
+      grp(tr("Marken"), "", tr("Home Assistant, Anker SOLIX, Roborock und andere genannte Namen gehören ihren jeweiligen Inhabern. Easy-Home-Panel steht mit ihnen in keiner Verbindung und wird von ihnen weder geprüft noch unterstützt.")) +
+      grp(tr("Zurücksetzen"), "", tr("Setzt Easy-Home-Panel auf den Auslieferungszustand zurück. Der jetzige Stand wird vorher gesichert, Home Assistant bleibt unverändert.")) + `<button class="wide" data-act="sreset">${tr("Alle Einstellungen zurücksetzen")}</button>` + `<section class="sg lic" lang="en" data-key="lic"><h3 lang="de">${tr("Lizenztext")}</h3>${LICENSE.map((t) => `<p class="hint">${esc(t)}</p>`).join("")}</section>`]; },
   };
 
   function roomPage(a, id, part) {
@@ -315,7 +315,7 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
     const sceneBox = () => H.sceneGroups(S, scenes, r.name, (i) => label(a._hass, i, r)).map((g) => { const on = g.scenes.filter(([i]) => !c.hidden_entities.includes(i)).length, n = g.scenes.length;
       return grp(g.name || tr("Weitere Szenen"), (n > 1 ? `<div class="sr" data-key="sa-${esc(g.name)}">${text(tr("Alle anzeigen"), on === n ? tr("{0} Szenen sichtbar", n) : on ? tr("{0} von {1} sichtbar", on, n) : tr("Keine sichtbar"))}<button class="sw${on === n ? " on" : ""}" role="switch" aria-checked="${on === n}" aria-label="${tr("Alle Szenen {0} anzeigen", esc(g.name))}" data-act="scall" data-e="${esc(g.scenes.map(([i]) => i).join())}"><i></i></button></div>` : "") +
         g.scenes.map(([i, t]) => toggle(t, "", !c.hidden_entities.includes(i), `data-act="mtog" data-e="${esc(i)}"`)).join("")); }).join("") +
-      grp("", "", (c.hidden_kinds.includes("scene") ? tr("Szenen sind unter „Gerätearten“ zurzeit ganz ausgeblendet. ") : "") + tr("Ausgeblendete Szenen fehlen nur in Home-Panel. In Home Assistant und in der Hue-App bleiben sie erhalten."));
+      grp("", "", (c.hidden_kinds.includes("scene") ? tr("Szenen sind unter „Gerätearten“ zurzeit ganz ausgeblendet. ") : "") + tr("Ausgeblendete Szenen fehlen nur in Easy-Home-Panel. In Home Assistant und in der Hue-App bleiben sie erhalten."));
     const tabs = [["", tr("Raum")], ["geraete", tr("Geräte")], ...(scenes.length ? [["szenen", tr("Szenen")]] : []), ["ansicht", tr("Ansicht")], ...(extra.length ? [["werte", tr("Messwerte")]] : [])].map(([k, n]) => [k ? `raeume/${id}/${k}` : `raeume/${id}`, n]);
     /* Geraete aus anderen Raeumen: stehen dort weiter und hier zusaetzlich, zum Beispiel eine Lichterkette ueber mehrere Raeume */
     const guests = (c.guests[id] || []).filter((i) => !r.own.includes(i)), from = (i) => a._roomOf(i)?.name || tr("Ohne Raum");
@@ -324,10 +324,10 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
       (free.length ? drop(tr("Gerät hinzufügen"), "", "gu-add", [["", tr("Bitte wählen")], ...free], "", `data-act="gadd" data-id="${esc(id)}"`) : ""), tr("Für Geräte, die zu mehreren Räumen gehören, zum Beispiel eine lange Lichterkette. Das Gerät erscheint zusätzlich hier und schaltet mit dem Licht dieses Raums. In Home Assistant ändert sich nichts."));
     const body = part === "szenen" && scenes.length ? sceneBox() : part === "geraete" ? (devs.length ? grp(tr("Geräte"), filterBox(a, "dev", devs.length) + devs.filter((i) => match(a, "dev", label(a._hass, i, r))).map((i) => { const m = modeOf(i), on = m !== "aus", n = label(a._hass, i, r), e = esc(i);
         return `<div class="sr" data-key="dm-${e}">${text(n, [KINDS[kindOf(a._hass, i)], a._m.extra.has(i) ? tr("gehört zur Bedienung der Lampe") : ""].filter(Boolean).join(", "))}${on ? `<select id="m-${e}" aria-label="${tr("{0}: wo", esc(n))}" data-act="mode" data-e="${e}">${opts([["an", tr("Überall")], ["raum", tr("Nur im Raum")], ["sperre", tr("Gesperrt")]], m)}</select>` : ""}<button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${tr("{0} anzeigen", esc(n))}" data-act="mtog" data-e="${e}"><i></i></button></div>`; }).join(""),
-        tr("„Überall“: erscheint im Raum, auf Kacheln und in der Seitenleiste. „Nur im Raum“: zählt sonst nirgends mit. „Gesperrt“: sichtbar, aber nicht bedienbar. Ausgeschaltete Geräte fehlen nur in Home-Panel, in Home Assistant laufen sie weiter.")) : "") + guestBox()
+        tr("„Überall“: erscheint im Raum, auf Kacheln und in der Seitenleiste. „Nur im Raum“: zählt sonst nirgends mit. „Gesperrt“: sichtbar, aber nicht bedienbar. Ausgeschaltete Geräte fehlen nur in Easy-Home-Panel, in Home Assistant laufen sie weiter.")) : "") + guestBox()
       : part === "ansicht" ? view("tile", tr("Inhalt der Kachel"), { ...TILE_INFO, ...TILE_BUTTONS }) + view("detail", tr("Raumansicht"), DETAIL)
       : part === "werte" && extra.length ? grp(tr("Messwerte"), filterBox(a, "sen", extra.length) + extra.filter((i) => match(a, "sen", label(a._hass, i, r))).map((i) => drop(label(a._hass, i, r), a._value(i), "s-" + i, [["", tr("Nicht anzeigen")], ["raum", tr("Nur im Raum")], ["kachel", tr("Im Raum und auf der Kachel")]], c.sensors[i], `data-act="ssensor" data-e="${esc(i)}"`)).join(""))
-      : grp("", link("mdi:sofa-outline", tr("Raum einrichten"), tr("Möbel, Größe, Boden, Wände, Fenster und Türen"), "", `einrichten/${id}`)) + grp("", toggle(tr("Raum in Home-Panel anzeigen"), "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
+      : grp("", link("mdi:sofa-outline", tr("Raum einrichten"), tr("Möbel, Größe, Boden, Wände, Fenster und Türen"), "", `einrichten/${id}`)) + grp("", toggle(tr("Raum in Easy-Home-Panel anzeigen"), "", !c.hidden_areas.includes(id), inList("hidden_areas", id)) +
         select(tr("Temperatur"), r.temp == null ? tr("Zurzeit kein Wert") : tr("Zurzeit {0}°", H.num(r.temp)), "at-" + id, by("temperature"), r.temperature_entity_id, admin + ' data-k="temperature_entity_id"') +
         select(tr("Luftfeuchte"), r.hum == null ? tr("Zurzeit kein Wert") : tr("Zurzeit {0} %", H.num(r.hum, 0)), "ah-" + id, by("humidity"), r.humidity_entity_id, admin + ' data-k="humidity_entity_id"'), tr("Die Auswahl der Sensoren wird beim Bereich in Home Assistant gespeichert."));
     return [r.name, "", body, tabs];
@@ -396,8 +396,8 @@ allgemein: (a) => [tr("Titel und Wetter"), tr("Überschrift, Wetterquelle und St
       case "absdel": a._save({ absences: a._cfg.absences.filter((_, i) => i !== Number(id)) }); return true;
       case "scolor": a._save({ accent: H.DEFAULTS.accent, tone: H.DEFAULTS.tone }); return true;
       case "gdel": { const g = { ...a._cfg.guests }, l = (g[d.id] || []).filter((i) => i !== d.e); if (l.length) g[d.id] = l; else delete g[d.id]; a._save({ guests: g }); return true; }
-      case "startall": { const on = !a._cfg.start_panel, set = async () => { try { await a._hass.callWS({ type: "home_panel/start/set", on }); a._say(on ? tr("Home-Panel ist jetzt die Startseite") : tr("Die früheren Startseiten gelten wieder")); } catch (x) { a._say(tr("Nicht geändert: {0}", x?.message || tr("unbekannter Fehler"))); } };
-        if (on) a._ask(tr("Home-Panel für alle Benutzer als Startseite festlegen? Eigene Startseiten werden dabei ersetzt."), tr("Festlegen"), set); else set(); return true; }
+      case "startall": { const on = !a._cfg.start_panel, set = async () => { try { await a._hass.callWS({ type: "home_panel/start/set", on }); a._say(on ? tr("Easy-Home-Panel ist jetzt die Startseite") : tr("Die früheren Startseiten gelten wieder")); } catch (x) { a._say(tr("Nicht geändert: {0}", x?.message || tr("unbekannter Fehler"))); } };
+        if (on) a._ask(tr("Easy-Home-Panel für alle Benutzer als Startseite festlegen? Eigene Startseiten werden dabei ersetzt."), tr("Festlegen"), set); else set(); return true; }
       case "scall": {                    // alle Szenen einer Gruppe; "Alle aus" nur, wenn alle sichtbar sind
         const l = e.split(","), hid = a._cfg.hidden_entities, all = !l.some((i) => hid.includes(i)), rest = hid.filter((i) => !l.includes(i));
         a._save({ hidden_entities: all ? [...rest, ...l] : rest }); return true; }

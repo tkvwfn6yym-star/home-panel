@@ -1,12 +1,12 @@
 /* ============================================================================
- * Home-Panel - Einstellungen > Automationen: Licht bei Bewegung und Reinigungsplan
+ * Easy-Home-Panel - Einstellungen > Automationen: Licht bei Bewegung und Reinigungsplan
  * Gerechnet und geschaltet wird in Home Assistant (lights.py und plan.py), hier stehen nur
  * Einstellungen und Anzeige. Alles erscheint nur, wenn es passende Geraete gibt.
  *   Licht:  Seiten "licht", "licht/<Raum>", "licht/__zeiten"      Tasten "rl..."
  *   Anwesenheit simulieren: Seite "urlaub"                      Tasten "ra..."
  *   Plan:   Seiten "putzplan", "putzplan/<Kennung>"               Tasten "rp..."
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.59.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
 const DAYS = [tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")];
 const PARTS = [["day", tr("Tag")], ["eve", tr("Abend")], ["night", tr("Nacht")]];
 
@@ -186,7 +186,7 @@ export function makeRules(H, UI) {
         `<label class="sr">${text(tr("Uhrzeit"))}<input type="time" id="rp-time" data-act="rpset" ${e} data-k="time" value="${esc(p.time)}"></label>`) +
       grp(tr("Räume"), info.areas.map((r) => toggle(room(a, r) || r, "", p.areas.includes(r), `data-act="rproom" ${e} data-e="${esc(r)}"`)).join("")) +
       grp(tr("Reinigung"), opt("mode", tr("Art"), "") + (sucks ? opt("fan", tr("Saugstufe"), "", true) : "") + (mops ? opt("water", tr("Wassermenge"), "", true) + opt("route", tr("Wischroute"), "", true) : "") +
-        (info.repeat ? pick(tr("Durchgänge"), "", "rp-pass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), p.passes, `data-act="rpset" ${e} data-k="passes"`) : ""), tr("Danach stellt Home-Panel die vorherigen Einstellungen des Roboters wieder her.")) +
+        (info.repeat ? pick(tr("Durchgänge"), "", "rp-pass", [1, 2, 3].map((n) => [n, tr("{0}-mal", n)]), p.passes, `data-act="rpset" ${e} data-k="passes"`) : ""), tr("Danach stellt Easy-Home-Panel die vorherigen Einstellungen des Roboters wieder her.")) +
       (people.length ? grp(tr("Nur starten, wenn unterwegs ist"), people.map((i) => toggle(name(a, i), DEAD.includes(S(a)[i].state) ? tr("Aufenthalt unbekannt, der Plan würde nie starten") : S(a)[i].state === "home" ? tr("Gerade zu Hause") : tr("Gerade unterwegs"), p.away.includes(i), `data-act="rpaway" ${e} data-e="${esc(i)}"`)).join(""), tr("Ohne Auswahl startet der Plan immer.")) : "") +
       `<button class="wide" data-act="rpdrop" ${e}>${tr("Plan löschen")}</button>`];
   }

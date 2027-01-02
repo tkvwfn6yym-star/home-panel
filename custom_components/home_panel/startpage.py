@@ -1,4 +1,4 @@
-"""Home-Panel als Startseite von Home Assistant, fuer alle Benutzer.
+"""Easy-Home-Panel als Startseite von Home Assistant, fuer alle Benutzer.
 
 Home Assistant kennt eine Startseite fuer das ganze System und je Benutzer eine eigene, die
 Vorrang hat. Beim Einschalten wird die des Systems gesetzt und jede abweichende eigene entfernt.
@@ -50,7 +50,7 @@ class StartPage:
 
     @callback
     def describe(self) -> bool | None:
-        """Ist Home-Panel die Startseite? None = laesst sich hier nicht einstellen."""
+        """Ist Easy-Home-Panel die Startseite? None = laesst sich hier nicht einstellen."""
         if self._system is None:
             return None
         return (self._system.data.get(CORE) or {}).get(FIELD) == PAGE

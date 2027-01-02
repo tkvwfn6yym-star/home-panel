@@ -2,6 +2,11 @@
 
 Entries before 0.59.0 are a summary. The complete history is available in German: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 0.60.0 (2027-01-02)
+
+- Changed: the project is now called **Easy-Home-Panel** (before: Home-Panel), in the sidebar, settings, notifications and documentation. Your settings, the addresses `/home-panel` and `/home-panel-mobil` and the folder `home_panel` stay the same.
+- New: icon and banner drawn with the panel's own 3D view.
+
 ## 0.59.1 (2027-01-01)
 
 - Technical: Marketplace categories (blinds, energy, lighting) in the manifest, updated check workflow. No changes to the interface.

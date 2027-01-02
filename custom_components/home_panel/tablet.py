@@ -10,7 +10,7 @@ Regeln, die erste zutreffende gilt:
   2. nachts "gar nicht wecken"                   -> aus, zwei Minuten nach der letzten Bewegung
   3. Bewegung oder kein Melder erreichbar        -> ein (lieber hell als unbedienbar)
   4. "off" Minuten ohne Bewegung und Beruehrung  -> aus
-Eingeschaltet wird nur bei neuer Bewegung oder wenn Home-Panel den Bildschirm selbst ausgeschaltet
+Eingeschaltet wird nur bei neuer Bewegung oder wenn Easy-Home-Panel den Bildschirm selbst ausgeschaltet
 hat. Wer ihn von Hand ausschaltet, bekommt ihn also nicht sofort wieder hell.
 """
 
@@ -55,7 +55,7 @@ class TabletManager:
         self.hass = hass
         self._last: datetime = dt_util.utcnow()      # letzte Bewegung oder Beruehrung
         self._seen: str | None = None                # wann sich das Panel auf dem Tablet zuletzt gemeldet hat
-        self._dark = False                           # Home-Panel hat den Bildschirm ausgeschaltet
+        self._dark = False                           # Easy-Home-Panel hat den Bildschirm ausgeschaltet
         self._level: int | None = None               # zuletzt gesetzte Helligkeit (%)
         self._watched: tuple[str, ...] = ()
         self._unwatch: CALLBACK_TYPE | None = None
@@ -86,7 +86,7 @@ class TabletManager:
     def _begin(self, _now: datetime | None = None) -> None:
         self._last, self._ready = dt_util.utcnow(), True
         rule = self.rule()
-        # Vor dem Neustart ausgeschaltet? Dann gilt das weiter als Werk von Home-Panel
+        # Vor dem Neustart ausgeschaltet? Dann gilt das weiter als Werk von Easy-Home-Panel
         self._dark = bool(rule["on"] and (rule["off"] or rule["night"] == "aus") and self._state(rule["screen"]) == STATE_OFF)
         self._kick()
 
@@ -152,7 +152,7 @@ class TabletManager:
             return
         if new.entity_id == self.rule()["screen"]:
             # Jemand hat den Bildschirm am Geraet eingeschaltet: wie eine Beruehrung behandeln
-            # (das Schloss ist belegt, solange Home-Panel selbst schaltet)
+            # (das Schloss ist belegt, solange Easy-Home-Panel selbst schaltet)
             if old.state == STATE_OFF and self._dark and not self._lock.locked():
                 self._dark, self._last = False, dt_util.utcnow()
             return

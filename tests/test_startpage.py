@@ -1,4 +1,4 @@
-"""Prueft Home-Panel als Startseite fuer alle Benutzer, samt Rueckweg."""
+"""Prueft Easy-Home-Panel als Startseite fuer alle Benutzer, samt Rueckweg."""
 
 import pytest
 from homeassistant.components.frontend.storage import async_system_store, async_user_store
@@ -44,7 +44,7 @@ async def test_for_everyone_and_back(hass, panel, hass_ws_client):
         assert (await _set(client, True))["success"]
     assert system.data["core"] == {"default_panel": "home-panel", "x": 1}
     assert s1.data["core"] == {"showAdvanced": True} and await _page(s2) is None
-    assert await _page(s3) == "home-panel-mobil"       # auch eine Ansicht von Home-Panel
+    assert await _page(s3) == "home-panel-mobil"       # auch eine Ansicht von Easy-Home-Panel
     assert hass.data[DOMAIN]["start"].describe() is True
     assert (await _set(client, False))["success"]
     assert system.data["core"] == {"default_panel": "lovelace", "x": 1}

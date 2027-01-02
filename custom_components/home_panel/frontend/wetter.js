@@ -1,11 +1,11 @@
 /* ============================================================================
- * Home-Panel - Wetter-Popup: jetzt, naechste 24 Stunden, naechste Tage
+ * Easy-Home-Panel - Wetter-Popup: jetzt, naechste 24 Stunden, naechste Tage
  * Die Tageswerte abonniert das Panel ohnehin (fuer den Bildschirmschoner), die
  * Stundenwerte nur, solange das Popup offen ist. Liefert die Wetterquelle eine
  * der Vorhersagen nicht, fehlt nur dieser Abschnitt.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 const HOUR = 36e5, DAY = 864e5;
 
 // Mondphase 0..1 (0 = Neumond, 0.5 = Vollmond), gerechnet ab einem bekannten Neumond

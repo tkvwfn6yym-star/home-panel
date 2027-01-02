@@ -1,35 +1,35 @@
 /* ============================================================================
- * Home-Panel - Oberflaeche (Tablet und iPhone)
+ * Easy-Home-Panel - Oberflaeche (Tablet und iPhone)
  * Reines JavaScript ohne Build-Schritt. Home Assistant uebergibt laufend:
  *   hass  = Zustaende, Bereiche, Etagen, Geraete      panel = Layout der Ansicht
  * Die Einstellungsseite steht in settings.js, Raumbilder in raum.js, der Raum-Editor in editor.js.
  * Aufbau: 1 Hilfen  2 Datenmodell  3 Raumbild  4 Bausteine  5 Ansichten
  *         6 Bedienung  7 Gestaltung (CSS)
  * ========================================================================== */
-import { tr, LOC, HOUR, LANG } from "./texte.js?v=0.59.1";
+import { tr, LOC, HOUR, LANG } from "./texte.js?v=0.60.0";
 
 // Fester Import mit Versionsnummer (ein Test gleicht sie mit const.py ab), sonst mischt der
 // Browser alt und neu. Kein "await import": darauf wartet Home Assistant beim Laden nicht.
-import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.59.1";
-import * as R from "./raum.js?v=0.59.1";
-import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.59.1";
-import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.59.1";
-import { makePerson, PERSON_CSS } from "./person.js?v=0.59.1";
-import { makeAutomations } from "./automationen.js?v=0.59.1";
-import { makeBattery } from "./akku.js?v=0.59.1";
-import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.59.1";
-import { makeRules } from "./regeln.js?v=0.59.1";
-import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.59.1";
-import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.59.1";
-import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.59.1";
-import { makeTablet } from "./tablet.js?v=0.59.1";
-import { makeBackup } from "./sicherung.js?v=0.59.1";
-import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.59.1";
-import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.59.1";
-import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.59.1";
-import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.59.1";
-import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.59.1";
-import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.59.1";
+import { makeSettings, SETTINGS_CSS, TILE_INFO, TILE_BUTTONS, DETAIL, CARDS, SIDE } from "./settings.js?v=0.60.0";
+import * as R from "./raum.js?v=0.60.0";
+import { makeWizard, WIZARD_CSS } from "./assistent.js?v=0.60.0";
+import { makeEditor, EDITOR_CSS } from "./editor.js?v=0.60.0";
+import { makePerson, PERSON_CSS } from "./person.js?v=0.60.0";
+import { makeAutomations } from "./automationen.js?v=0.60.0";
+import { makeBattery } from "./akku.js?v=0.60.0";
+import { makeSmoke, SMOKE_CSS } from "./rauch.js?v=0.60.0";
+import { makeRules } from "./regeln.js?v=0.60.0";
+import { makeWeather, WEATHER_CSS } from "./wetter.js?v=0.60.0";
+import { makeEnergy, ENERGY, ENERGY_CSS } from "./energie.js?v=0.60.0";
+import { makeSolar, SOLAR_CSS } from "./solar.js?v=0.60.0";
+import { makeTablet } from "./tablet.js?v=0.60.0";
+import { makeBackup } from "./sicherung.js?v=0.60.0";
+import { makeUsage, USAGE_CSS } from "./verbrauch.js?v=0.60.0";
+import { makeDetail, sceneGroups, DETAIL_CSS } from "./detail.js?v=0.60.0";
+import { makeMedia, MEDIA_CSS, MEDIA, dropped } from "./medien.js?v=0.60.0";
+import { makeCamera, CAMERA_CSS } from "./kamera.js?v=0.60.0";
+import { makeDevices, deviceId, ensureDevice, guessName, ALWAYS_OWN, GROUPS, PHONE_KEYS } from "./geraete.js?v=0.60.0";
+import { ACCENTS, TONES, palette, schemeStyle } from "./farben.js?v=0.60.0";
 const VERSION = new URL(import.meta.url).searchParams.get("v") || "Vorschau";
 
 /* ---------- 1 Hilfen ------------------------------------------------------ */
@@ -1135,7 +1135,7 @@ class HomePanelApp extends HTMLElement {
   // Immer nur ein Uebergang. Die Sperre faellt auch dann, wenn unterwegs etwas schiefgeht.
   async _once(run) {
     if (this._zoom) return; this._zoom = true;
-    try { await run(); } catch (e) { console.warn("Home-Panel: transition cancelled", e); } finally { this._zoom = false; this._queue(); }
+    try { await run(); } catch (e) { console.warn("Easy-Home-Panel: transition cancelled", e); } finally { this._zoom = false; this._queue(); }
   }
   _enter(id) { return this._once(() => this._enterNow(id)); }
   _leave() { return this._once(() => this._leaveNow()); }
@@ -1233,7 +1233,7 @@ class HomePanelApp extends HTMLElement {
         this._tab = id; this._view = null; return this._queue();
       case "menu": return this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
       // Detail-Dialog von HA (Farbe, Verlauf, alle Funktionen); gesperrte Geraete nicht
-      case "more": if (this._cfg.locked_entities.includes(e)) return this._say(tr("Dieses Gerät ist in Home-Panel gesperrt"));
+      case "more": if (this._cfg.locked_entities.includes(e)) return this._say(tr("Dieses Gerät ist in Easy-Home-Panel gesperrt"));
         if (e.startsWith("media_player.")) return MP.open(this, e);
         if (DV.can(e)) return DV.open(this, e);      // Lampen und Steckdosen: eigenes Fenster
         return this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: e } }));

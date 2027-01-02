@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Wandpanel: Tablet an der Wand mit eigenem Bewegungsmelder
+ * Easy-Home-Panel - Wandpanel: Tablet an der Wand mit eigenem Bewegungsmelder
  * Hier: Bildschirmschoner nach Bewegung beenden und starten (laeuft nur auf dem
  * Tablet selbst) und die Einstellungen. Den Bildschirm schaltet tablet.py in
  * Home Assistant. Tasten "wp...", gespeichert unter "tablet".
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.59.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
 
 // Liegt die Uhrzeit im Zeitraum? Er darf ueber Mitternacht gehen. Wie in_window in tablet.py
 export function inWindow(now, from, to) {
@@ -59,9 +59,9 @@ export function makeTablet(H) {
     return [tr("Wandpanel"), intro,
       grp("", toggle(tr("Bei Bewegung aufwecken"), "", r.on, set("on"))) +
       grp("Tablet", drop(tr("Bildschirm"), tr("Tablet mit Fully Kiosk Browser"), "wp-screen", [["", F.length ? tr("Keins") : tr("Kein Fully Kiosk gefunden")], ...F.map((i) => [i, a._hass.devices?.[a._hass.entities[i].device_id]?.name_by_user || a._hass.devices?.[a._hass.entities[i].device_id]?.name || nm(a, i)]), ...(scr && !F.includes(scr) ? [[scr, tr("{0} (nicht erreichbar)", nm(a, scr))]] : [])], scr, val("screen")) +
-        drop("Home-Panel auf dem Tablet", own ? tr("Das ist dieses Gerät") : st.seen ? tr("Zuletzt gemeldet: {0}", clock(st.seen)) : tr("Hat sich noch nicht gemeldet"), "wp-client", here, r.client, val("client")) +
+        drop("Easy-Home-Panel auf dem Tablet", own ? tr("Das ist dieses Gerät") : st.seen ? tr("Zuletzt gemeldet: {0}", clock(st.seen)) : tr("Hat sich noch nicht gemeldet"), "wp-client", here, r.client, val("client")) +
         (own ? "" : `<button class="sr" data-act="wphere"><span class="ic">${ico("mdi:tablet")}</span>${text(tr("Dieses Gerät ist das Wandpanel"), tr("Nur antippen, wenn du gerade am Tablet stehst"))}</button>`),
-        tr("Ohne Fully Kiosk kann Home-Panel nur den Bildschirmschoner beenden, nicht den Bildschirm einschalten.")) +
+        tr("Ohne Fully Kiosk kann Easy-Home-Panel nur den Bildschirmschoner beenden, nicht den Bildschirm einschalten.")) +
       grp(tr("Bewegungsmelder"), list.map((i) => `<div class="sr" data-key="wp-${esc(i)}"><span class="ic">${ico("mdi:motion-sensor")}</span>${text(nm(a, i), !S(a)[i] || ["unavailable", "unknown"].includes(S(a)[i].state) ? tr("Nicht erreichbar") : S(a)[i].state === "on" ? tr("Bewegung") : tr("Ruhig"))}<button class="rb" data-act="wpdel" data-id="${esc(i)}" aria-label="${tr("{0} entfernen", esc(nm(a, i)))}">${ico("mdi:close")}</button></div>`).join("") +
         drop(list.length ? tr("Weiterer Melder") : tr("Melder"), list.length ? tr("Ein Melder genügt zum Aufwecken") : tr("Welcher Melder gehört zum Tablet?"), "wp-add", [["", tr("Auswählen")], ...rest.map((i) => [i, nm(a, i)])], "", val("add"))) +
       grp(tr("Bei Bewegung"), (known ? toggle(tr("Bildschirm einschalten"), tr("Und nach der Wartezeit wieder aus"), r.power, set("power")) : "") + toggle(tr("Bildschirmschoner beenden"), tr("Das Dashboard bleibt sichtbar, solange sich jemand bewegt"), r.wake, set("wake"))) +

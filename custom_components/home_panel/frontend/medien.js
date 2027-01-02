@@ -1,5 +1,5 @@
 /* ============================================================================
- * Home-Panel - Medien
+ * Easy-Home-Panel - Medien
  * Ist Music Assistant eingerichtet, steuert das Panel die Lautsprecher darueber. Derselbe
  * Lautsprecher kommt dann oft doppelt vor (z. B. als Sonos und als Music Assistant): twins()
  * findet die Paare an ihrer Kennung, das Original verschwindet. Faellt Music Assistant aus,
@@ -11,7 +11,7 @@
  * Zustand des Players: a._mp (grosses Fenster) oder a._mv (Ansicht "Medien"), cur() ist der sichtbare.
  * "a" ist immer das Panel (HomePanelApp), "H" sind Hilfen aus home-panel.js.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 export const MEDIA = "__medien";        // Auswahl "Medien" neben den Etagen
 const MA = "music_assistant", DEAD = ["unavailable", "unknown"];
 const F = { seek: 2, volume: 4, mute: 8, prev: 16, next: 32, play_media: 512, browse: 131072, repeat: 262144, group: 524288, shuffle: 32768, search: 4194304 };
@@ -208,7 +208,7 @@ export function makeMedia(H) {
     return `<div class="mpl${img ? "" : " nopic"}${big ? " big" : ""}" data-key="mpl-${esc(id)}"><div class="mbg" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="">` : ""}</div>${big ? `<button class="rb mx" data-act="mclose" aria-label="${tr("Schließen")}">${ico("mdi:chevron-down")}</button>` : ""}
       <div class="mleft"><div class="mart"><${big ? "span" : `button data-act="mopen" data-e="${esc(id)}" aria-label="${tr("Player groß öffnen")}"`} class="mpic">${img ? `<img src="${esc(img)}" alt="">` : ico(tvSound(s) && active(s) || s.attributes.device_class === "tv" ? "mdi:television" : active(s) ? "mdi:music" : "mdi:speaker")}</${big ? "span" : "button"}></div>
       <div class="mtit"><div class="tx"><small class="mroom">${esc(title(a, id))}${more.length ? ` + ${more.length}` : ""}</small><b>${esc(t)}</b><small>${esc(sub) || "&nbsp;"}</small></div>${fav ? `<button class="rb" data-act="mfav" data-e="${esc(id)}" data-v="${esc(fav)}" aria-label="${tr("Zu Favoriten hinzufügen")}">${ico("mdi:star-outline")}</button>` : ""}<button class="rb" data-act="mmore" aria-label="${tr("Mehr in Home Assistant")}">${ico("mdi:dots-horizontal")}</button></div>
-      ${off || lock ? `<p class="hint">${lock ? tr("Dieses Gerät ist in Home-Panel gesperrt.") : tr("Der Lautsprecher ist gerade nicht erreichbar.")}</p>` : `<div class="mpos${p != null && active(s) && !tvSound(s) ? "" : " none"}"><input type="range" min="0" max="1000" value="${p == null ? 0 : Math.round(p / d * 1000)}" style="--v:${p == null ? 0 : p / d * 100}%" data-act="mseek" data-e="${esc(id)}" aria-label="${tr("Stelle im Titel")}"${p != null && can(s, "seek") ? "" : " disabled"}><div><span>${p == null ? "" : clock(p)}</span><span>${p == null ? "" : "-" + clock(d - p)}</span></div></div>${transport(a, id)}${volume(a, id)}`}</div>
+      ${off || lock ? `<p class="hint">${lock ? tr("Dieses Gerät ist in Easy-Home-Panel gesperrt.") : tr("Der Lautsprecher ist gerade nicht erreichbar.")}</p>` : `<div class="mpos${p != null && active(s) && !tvSound(s) ? "" : " none"}"><input type="range" min="0" max="1000" value="${p == null ? 0 : Math.round(p / d * 1000)}" style="--v:${p == null ? 0 : p / d * 100}%" data-act="mseek" data-e="${esc(id)}" aria-label="${tr("Stelle im Titel")}"${p != null && can(s, "seek") ? "" : " disabled"}><div><span>${p == null ? "" : clock(p)}</span><span>${p == null ? "" : "-" + clock(d - p)}</span></div></div>${transport(a, id)}${volume(a, id)}`}</div>
       <div class="mright"><div class="seg mtabs" role="tablist">${TABS.map(([k, n]) => `<button class="opt${k === tab ? " on" : ""}" role="tab" aria-selected="${k === tab}" data-act="mtab" data-v="${k}">${n}</button>`).join("")}</div>
       <div class="mbody" data-key="mb-${tab}">${off ? "" : tab === "queue" ? queue(a, m, s) : lock ? "" : tab === "music" ? library(a, m, id, s) : sound() || `<p class="hint">${tr("Dieser Lautsprecher lässt sich mit keinem anderen verbinden.")}</p>`}</div></div></div>`;
   }
@@ -224,9 +224,9 @@ export function makeMedia(H) {
   }
   function click(a, act, d) {
     const m = cur(a), e = d.e, s = e && S(a)[e], locked = e && a._cfg.locked_entities.includes(e);
-    if (/^m(prev|next|shuf|rep|mute|join)$/.test(act) && locked) { a._say(tr("Dieses Gerät ist in Home-Panel gesperrt")); return true; }
+    if (/^m(prev|next|shuf|rep|mute|join)$/.test(act) && locked) { a._say(tr("Dieses Gerät ist in Easy-Home-Panel gesperrt")); return true; }
     switch (act) {
-      case "mopen": if (locked) a._say(tr("Dieses Gerät ist in Home-Panel gesperrt")); else if (s) open(a, e); return true;
+      case "mopen": if (locked) a._say(tr("Dieses Gerät ist in Easy-Home-Panel gesperrt")); else if (s) open(a, e); return true;
       case "mclose": close(a); return true;
       case "mselect": a._mv = { id: e, path: [], tab: a._mv?.tab || "queue", pick: true }; a._queue(); return true;
       case "mtab": m.tab = d.v; if (d.v === "queue") m.qKey = null; a._queue(); return true;
@@ -260,8 +260,8 @@ export function makeMedia(H) {
   function page(a, { grp, text, pick }) {
     const E_ = E(a), ma = Object.keys(E_).some((i) => E_[i].platform === MA && i.startsWith("media_player.")), ids = all(a), n = Object.keys(twins(a._hass)).length;
     return [tr("Medien"), tr("Bestimme je Lautsprecher und Fernseher, wann er erscheint: in der Raumansicht, unter „Medien“ und in der Seitenleiste."),
-      grp(tr("Music Assistant"), `<div class="sr"><span class="ic">${ico(ma ? "mdi:check-circle-outline" : "mdi:information-outline")}</span>${text(ma ? tr("Wird verwendet") : tr("Nicht gefunden"), ma ? (n ? tr("{0} {1} nur einmal", n, n === 1 ? tr("Lautsprecher war doppelt vorhanden und erscheint") : tr("Lautsprecher waren doppelt vorhanden und erscheinen")) : tr("Alle Lautsprecher sind eindeutig")) : tr("Home-Panel steuert die Lautsprecher direkt"))}</div>`,
-        ma ? tr("Fällt Music Assistant aus, steuert Home-Panel die Lautsprecher direkt, dann ohne Playlists und Suche.") : tr("Mit Music Assistant kommen Playlists, Radiosender und die Suche dazu.")) +
+      grp(tr("Music Assistant"), `<div class="sr"><span class="ic">${ico(ma ? "mdi:check-circle-outline" : "mdi:information-outline")}</span>${text(ma ? tr("Wird verwendet") : tr("Nicht gefunden"), ma ? (n ? tr("{0} {1} nur einmal", n, n === 1 ? tr("Lautsprecher war doppelt vorhanden und erscheint") : tr("Lautsprecher waren doppelt vorhanden und erscheinen")) : tr("Alle Lautsprecher sind eindeutig")) : tr("Easy-Home-Panel steuert die Lautsprecher direkt"))}</div>`,
+        ma ? tr("Fällt Music Assistant aus, steuert Easy-Home-Panel die Lautsprecher direkt, dann ohne Playlists und Suche.") : tr("Mit Music Assistant kommen Playlists, Radiosender und die Suche dazu.")) +
       a._m.visible.filter((r) => r.own.some((i) => ids.includes(i))).map((r) => grp(r.name, r.own.filter((i) => ids.includes(i)).map((i) => pick(nameOf(a, i), now(S(a)[i])[0], "pm-" + i, [["an", tr("Immer")], ["aktiv", tr("Nur wenn etwas läuft")], ["aus", tr("Nie")]], mode(a, i), `data-act="pmode" data-e="${esc(i)}"`)).join(""))).join("") +
       (ids.length ? "" : grp("", "", tr("In deinen Räumen gibt es keinen Lautsprecher. Ordne ihn in Home Assistant einem Bereich mit Etage zu.")))];
   }

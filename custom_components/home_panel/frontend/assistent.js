@@ -1,13 +1,13 @@
 /* ============================================================================
- * Home-Panel - Einrichtungs-Assistent
+ * Easy-Home-Panel - Einrichtungs-Assistent
  * Fuehrt beim ersten Start Schritt fuer Schritt durch die wichtigsten Einstellungen.
  * Erster Pruefpunkt sind die Voraussetzungen in Home Assistant (requirements): Ohne
- * Etagen, Bereiche, gute Namen und Energie-Dashboard bleibt Home-Panel leer. In Home
+ * Etagen, Bereiche, gute Namen und Energie-Dashboard bleibt Easy-Home-Panel leer. In Home
  * Assistant aendert der Assistent nichts, er nennt nur, was fehlt, und wo man es findet.
  * Jeder Schritt schreibt in dieselben Einstellungen wie die normalen Seiten.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine aus settings.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.59.1";
+import { tr } from "./texte.js?v=0.60.0";
 
 const NEED = [2026, 10];               // wie "homeassistant" in hacs.json
 /* Namen, die nichts ueber das Geraet sagen: Funkadressen ("0x2868..."), Modell mit Kennung ("lumi.sensor_a1b2"),
@@ -62,11 +62,11 @@ export function makeWizard(H, UI) {
   /* ---- Pruefung der Voraussetzungen ---- */
   const HELP = {
     version: { t: tr("Home Assistant"), ok: (c) => tr("Version {0} wird unterstützt", c.value), no: (c) => tr("Version {0} ist zu alt, nötig ist mindestens {1}", c.value, NEED.join(".")), why: tr("Aktualisiere Home Assistant unter Einstellungen > System > Updates."), to: "/config/updates" },
-    floors: { t: tr("Etagen"), ok: (c) => tr("{0} eingerichtet", c.n), no: () => tr("Noch keine Etage vorhanden"), why: tr("Home-Panel baut das Haus aus den Etagen auf. Lege sie unter Einstellungen > Bereiche, Labels und Zonen an, zum Beispiel EG und OG."), to: "/config/areas/dashboard" },
+    floors: { t: tr("Etagen"), ok: (c) => tr("{0} eingerichtet", c.n), no: () => tr("Noch keine Etage vorhanden"), why: tr("Easy-Home-Panel baut das Haus aus den Etagen auf. Lege sie unter Einstellungen > Bereiche, Labels und Zonen an, zum Beispiel EG und OG."), to: "/config/areas/dashboard" },
     areas: { t: tr("Bereiche mit Etage"), ok: (c) => tr("Mit Etage: {0}", c.n), no: (c) => c.items.length ? tr("Ohne Etage: {0}", c.items.length) : tr("Noch kein Bereich mit Etage"), why: tr("Jeder Bereich wird zu einem Raum, aber nur mit Etage. Ein Sammelbereich darf ohne Etage bleiben, er erscheint dann nicht."), to: "/config/areas/dashboard" },
     devices: { t: tr("Geräte einem Bereich zugeordnet"), ok: () => tr("Alle Geräte haben einen Bereich"), no: (c) => c.items.length ? tr("Ohne Bereich: {0}", c.items.length) : tr("Noch kein Gerät zugeordnet"), why: tr("Nur zugeordnete Geräte erscheinen in einem Raum. Öffne das Gerät in Home Assistant und wähle seinen Bereich."), to: "/config/devices/dashboard" },
-    names: { t: tr("Verständliche Namen"), ok: () => tr("Keine auffälligen Namen gefunden"), no: (c) => tr("Unklar oder doppelt: {0}", c.items.length), why: tr("Home-Panel zeigt die Namen aus Home Assistant und erkennt daran die Art von Lampen, Türen und Geräten. Gut ist „Deckenlampe“ oder „Fenster“, der Raum steht schon im Bereich. Schlecht ist „0x00158d0001a2b3c4“ oder „Light 2“."), to: "/config/entities" },
-    energy: { t: tr("Energie-Dashboard"), ok: () => tr("Eingerichtet¦Assistent"), no: (c) => (c.src ? tr("Noch nicht vollständig") : tr("Nicht eingerichtet")), why: tr("Daraus liest Home-Panel Verbrauch, Solarstrom, Speicher, Kosten und Prognose. Ohne das Energie-Dashboard fehlen die Ansicht „Energie“ und die Werte in der Kopfzeile."), to: "/config/energy" },
+    names: { t: tr("Verständliche Namen"), ok: () => tr("Keine auffälligen Namen gefunden"), no: (c) => tr("Unklar oder doppelt: {0}", c.items.length), why: tr("Easy-Home-Panel zeigt die Namen aus Home Assistant und erkennt daran die Art von Lampen, Türen und Geräten. Gut ist „Deckenlampe“ oder „Fenster“, der Raum steht schon im Bereich. Schlecht ist „0x00158d0001a2b3c4“ oder „Light 2“."), to: "/config/entities" },
+    energy: { t: tr("Energie-Dashboard"), ok: () => tr("Eingerichtet¦Assistent"), no: (c) => (c.src ? tr("Noch nicht vollständig") : tr("Nicht eingerichtet")), why: tr("Daraus liest Easy-Home-Panel Verbrauch, Solarstrom, Speicher, Kosten und Prognose. Ohne das Energie-Dashboard fehlen die Ansicht „Energie“ und die Werte in der Kopfzeile."), to: "/config/energy" },
     people: { t: tr("Personen mit Handy"), ok: (c) => tr("{0} erkannt", c.n), no: (c) => c.items.length ? tr("Ohne Gerät: {0}", c.items.length) : tr("Noch keine Person angelegt"), why: tr("Für Anwesenheit und Karte braucht jede Person ein Gerät, am besten das Handy mit der App von Home Assistant."), to: "/config/person" },
     weather: { t: tr("Wetter"), ok: () => tr("Quelle vorhanden"), no: () => tr("Keine Quelle gefunden"), why: tr("Für Temperatur und Vorhersage in der Kopfzeile. Füge zum Beispiel die Integration „Met.no“ hinzu."), to: "/config/integrations/dashboard" },
     online: { t: tr("Erreichbare Geräte"), ok: () => tr("Alle Geräte melden sich"), no: (c) => tr("Derzeit ohne Werte: {0}", c.items.length), why: tr("Diese Geräte sind ausgeschaltet, leer oder nicht verbunden. Für die Einrichtung ist das kein Hindernis."), to: "/config/entities" },
@@ -80,10 +80,10 @@ export function makeWizard(H, UI) {
   }
   function checkPage(a) {
     const L = checks(a), bad = L.filter((c) => c.state === "bad"), warn = L.filter((c) => c.state === "warn"), good = L.filter((c) => c.state === "ok").length;
-    const sum = bad.length ? ["bad", tr("Es fehlt noch etwas Wichtiges"), tr("Ohne die Punkte mit rotem Zeichen bleibt Home-Panel leer. Richte sie zuerst in Home Assistant ein und prüfe dann erneut.")]
-      : warn.length ? ["warn", tr("Du kannst fortfahren"), tr("Die Grundlage stimmt. Je vollständiger die übrigen Punkte sind, desto mehr zeigt Home-Panel von selbst.")]
+    const sum = bad.length ? ["bad", tr("Es fehlt noch etwas Wichtiges"), tr("Ohne die Punkte mit rotem Zeichen bleibt Easy-Home-Panel leer. Richte sie zuerst in Home Assistant ein und prüfe dann erneut.")]
+      : warn.length ? ["warn", tr("Du kannst fortfahren"), tr("Die Grundlage stimmt. Je vollständiger die übrigen Punkte sind, desto mehr zeigt Easy-Home-Panel von selbst.")]
       : ["ok", tr("Alles bereit"), tr("Home Assistant ist gut vorbereitet.")];
-    return para(tr("Home-Panel übernimmt alles aus Home Assistant. Entscheidend sind deshalb Etagen und Bereiche, zugeordnete Geräte, verständliche Namen und das Energie-Dashboard. Tippe auf einen Punkt, um zu sehen, was zu tun ist.")) +
+    return para(tr("Easy-Home-Panel übernimmt alles aus Home Assistant. Entscheidend sind deshalb Etagen und Bereiche, zugeordnete Geräte, verständliche Namen und das Energie-Dashboard. Tippe auf einen Punkt, um zu sehen, was zu tun ist.")) +
       `<div class="wzsum is-${sum[0]}" role="status">${ico(LOOK[sum[0]][0])}<span class="tx"><b>${sum[1]}</b><small>${sum[2]}</small></span><span class="val">${tr("{0} von {1}", good, L.length)}</span></div>` +
       grp(tr("Notwendig"), L.filter((c) => c.must).map((c) => checkRow(a, c)).join("")) + grp(tr("Empfohlen"), L.filter((c) => !c.must).map((c) => checkRow(a, c)).join(""), tr("In Home Assistant ändert der Assistent nichts. Alle Korrekturen machst du dort selbst.")) +
       `<button class="wide" data-act="wzcheck">${tr("Erneut prüfen")}</button>`;
@@ -92,7 +92,7 @@ export function makeWizard(H, UI) {
   /* ---- Die uebrigen Schritte ---- */
   const PAGE = {
     start: (a) => para(tr("In wenigen Schritten entsteht aus deinem Home Assistant ein Bild deines Zuhauses. Jede Auswahl kannst du später in den Einstellungen ändern, und jeder Schritt lässt sich überspringen.")) +
-      grp(tr("Das Wichtigste zuerst"), [["mdi:floor-plan", tr("Etagen und Bereiche"), tr("Sie werden zu Etagen und Räumen im Bild")], ["mdi:devices", tr("Zugeordnete Geräte"), tr("Ein Gerät erscheint nur, wenn es einen Bereich hat")], ["mdi:tag-text-outline", tr("Verständliche Namen"), tr("Home-Panel übernimmt sie unverändert")], ["mdi:lightning-bolt-outline", tr("Energie-Dashboard"), tr("Quelle für Verbrauch, Solarstrom und Kosten")]].map(([i, t, s]) => `<div class="sr" data-key="wn-${i}"><span class="ic">${ico(i)}</span>${text(t, s)}</div>`).join(""), tr("Diese Grundkonfiguration in Home Assistant ist Voraussetzung. Der nächste Schritt prüft, ob alles da ist.")) +
+      grp(tr("Das Wichtigste zuerst"), [["mdi:floor-plan", tr("Etagen und Bereiche"), tr("Sie werden zu Etagen und Räumen im Bild")], ["mdi:devices", tr("Zugeordnete Geräte"), tr("Ein Gerät erscheint nur, wenn es einen Bereich hat")], ["mdi:tag-text-outline", tr("Verständliche Namen"), tr("Easy-Home-Panel übernimmt sie unverändert")], ["mdi:lightning-bolt-outline", tr("Energie-Dashboard"), tr("Quelle für Verbrauch, Solarstrom und Kosten")]].map(([i, t, s]) => `<div class="sr" data-key="wn-${i}"><span class="ic">${ico(i)}</span>${text(t, s)}</div>`).join(""), tr("Diese Grundkonfiguration in Home Assistant ist Voraussetzung. Der nächste Schritt prüft, ob alles da ist.")) +
       (a._phone ? grp(tr("Ablauf der Einrichtung"), STEPS.slice(1).map(([k, t], i) => `<div class="sr" data-key="wa-${k}"><span class="ic num">${i + 2}</span>${text(t)}</div>`).join("")) : "") +
       grp(tr("Schon einmal eingerichtet?"), go("mdi:backup-restore", tr("Sicherung einspielen"), tr("Übernimmt alle Einstellungen aus einer Datei"), "", "sicherung")),
     pruefung: checkPage,
@@ -101,7 +101,7 @@ export function makeWizard(H, UI) {
         return toggle(r.name, `${r.own.length === 1 ? tr("1 Gerät") : tr("{0} Geräte", r.own.length)}, ${kind ? tr("erkannt als {0}", H.R.TEMPLATES[kind][0]) : tr("Raumart nicht erkannt")}`, !a._cfg.hidden_areas.includes(r.area_id), inList("hidden_areas", r.area_id)); }).join(""))).join("") +
         grp("", "", tr("Die Raumart bestimmt die ersten Möbel. Sie richtet sich nach dem Namen oder Symbol des Bereichs und lässt sich im nächsten Schritt beim Raum ändern.")) : grp("", "", tr("Noch keine Räume vorhanden. Lege in Home Assistant Bereiche an und ordne ihnen eine Etage und Geräte zu."))); },
     grundriss: (a) => { const F = a._m.floors.map((f) => UI.level(a, f.floor_id)).filter((f) => f.rooms.length), rooms = a._m.visible;
-      return para(tr("Home-Panel hat deine Räume schon nebeneinander gestellt. Ordne sie so an, wie sie wirklich liegen, und richte sie ein. Das geht auch später, Stück für Stück.")) + (F.length ? `<div class="box2 wdemo">${UI.demo(a)}</div>` : "") +
+      return para(tr("Easy-Home-Panel hat deine Räume schon nebeneinander gestellt. Ordne sie so an, wie sie wirklich liegen, und richte sie ein. Das geht auch später, Stück für Stück.")) + (F.length ? `<div class="box2 wdemo">${UI.demo(a)}</div>` : "") +
         grp(tr("Räume anordnen"), F.map((f) => go("mdi:floor-plan", f.name, f.rooms.some((r) => a._cfg.plan[r.area_id]) ? tr("Von dir angeordnet") : tr("Automatisch angeordnet"), f.rooms.length === 1 ? tr("1 Raum") : tr("{0} Räume", f.rooms.length), "grundriss/" + f.floor_id)).join("")) +
         grp(tr("Räume einrichten"), rooms.map((r) => go(r.icon || "mdi:sofa-outline", r.name, a._cfg.looks[r.area_id] ? tr("Eingerichtet") : tr("Vorlage"), "", "einrichten/" + r.area_id)).join("")); },
     aussehen: (a) => para(tr("Wähle Titel, Helligkeit und Farben.")) + UI.pageTitle(a) + UI.page(a, "aussehen"),
@@ -112,13 +112,13 @@ export function makeWizard(H, UI) {
         grp(tr("Kalender"), C.map((i) => toggle(n(i), "", a._cfg.calendars.includes(i), inList("calendars", i))).join(""), C.length ? "" : tr("In Home Assistant ist noch kein Kalender eingerichtet.")) +
         grp(tr("Listen"), T.map((i) => toggle(n(i), "", a._cfg.todo_lists.includes(i), inList("todo_lists", i))).join(""), T.length ? "" : tr("In Home Assistant gibt es noch keine Liste.")); },
     automatik: (a) => { const rows = (ids, lead) => ids.map((id) => { const p = UI.find(a, id); return p && go(p[1], p[2], lead?.[id] || "", p[3]?.(a), id); }).filter(Boolean).join("");
-      return para(tr("Alles hier ist anfangs ausgeschaltet. Home-Panel zeigt nur, was zu deinen Geräten passt. Richte ein, was du brauchst, oder überspringe den Schritt.")) +
+      return para(tr("Alles hier ist anfangs ausgeschaltet. Easy-Home-Panel zeigt nur, was zu deinen Geräten passt. Richte ein, was du brauchst, oder überspringe den Schritt.")) +
         grp(tr("Sicherheit"), rows(["rauch"], { rauch: tr("Empfohlen: Meldung aufs Handy, Sirenen und Durchsage bei Rauch") })) +
         grp(tr("Automationen"), rows(["rolllaeden", "licht", "putzplan", "urlaub"], { rolllaeden: tr("Rollläden nach Uhrzeit, Sonne und Sturm"), licht: tr("Licht bei Bewegung"), putzplan: tr("Saugroboter an festen Tagen"), urlaub: tr("Lampen im Urlaub wechselnd einschalten") })) +
         (rows(["speicher", "ueberschuss"]) ? grp(tr("Energie"), rows(["speicher", "ueberschuss"], { speicher: tr("Speicher nach Prognose schonen"), ueberschuss: tr("Hinweis, wenn Solarstrom übrig ist") })) : "") +
         grp(tr("Wandpanel"), rows(["wandpanel"], { wandpanel: tr("Tablet an der Wand bei Bewegung aufwecken") })); },
     fertig: (a) => { const open = checks(a).filter((c) => c.state === "bad" || c.state === "warn");
-      return para(tr("Home-Panel ist startbereit. Alles Weitere findest du in den Einstellungen.")) +
+      return para(tr("Easy-Home-Panel ist startbereit. Alles Weitere findest du in den Einstellungen.")) +
         (open.length ? grp(tr("Noch offen in Home Assistant"), open.map((c) => `<div class="sr wzc is-${c.state}" data-key="wo-${c.id}"><span class="ic">${ico(LOOK[c.state][0])}</span>${text(HELP[c.id].t, HELP[c.id].no(c))}</div>`).join(""), tr("Diese Prüfung kannst du jederzeit wiederholen: Einstellungen > System > Einrichtung.")) : "") +
         grp(tr("Gut zu wissen"), [["mdi:gesture-tap", tr("Räume öffnen"), tr("Tippe auf einen Raum, um ihn zu bedienen")], ["mdi:tablet-cellphone", tr("Endgeräte"), tr("Tablet und iPhone haben eigene Ansichten")], ["mdi:content-save-outline", tr("Sicherung"), tr("Sichere deine Einstellungen nach der Einrichtung unter System > Export und Import")]].map(([i, t, s]) => `<div class="sr" data-key="wg-${i}"><span class="ic">${ico(i)}</span>${text(t, s)}</div>`).join("")); },
   };

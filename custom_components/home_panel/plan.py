@@ -188,7 +188,7 @@ class PlanManager:
             self.hass,
             tr("{0} sollte um {1} Uhr reinigen, ist aber nicht gestartet. Grund: {2}",
                self._name(plan["vacuum"]), plan["time"], reason),
-            tr("Home-Panel: Reinigung ausgefallen"),
+            tr("Easy-Home-Panel: Reinigung ausgefallen"),
             f"{DOMAIN}_plan_{key}",
         )
 

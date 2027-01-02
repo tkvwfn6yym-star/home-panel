@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Solarprognose der naechsten Tage und Hinweis bei PV-Ueberschuss
+ * Easy-Home-Panel - Solarprognose der naechsten Tage und Hinweis bei PV-Ueberschuss
  * Gerechnet wird in Home Assistant (surplus.py), hier stehen nur Anzeige und
  * Einstellungen (Energie > Ueberschuss). Geschaltet wird nichts.
  * Tasten "su...", gespeichert unter "surplus".
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 const list = (l) => (l.length < 2 ? l.join("") : tr("{0} oder {1}", l.slice(0, -1).join(", "), l.at(-1)));
 
 // Name eines Tages: Heute, Morgen, danach der Wochentag. iso = 2026-12-31
@@ -49,7 +49,7 @@ export function makeSolar(H) {
         row(c.soc, tr("Speicher"), s.soc == null ? tr("Ladestand derzeit nicht verfügbar") : tr("{0} %, nötig sind {1} %", s.soc, r.soc)) + row(c.power, tr("Sonne in dieser Stunde"), tr("{0} erwartet, nötig sind {1}", watt(s.power), watt(r.power))) +
         row(c.left, tr("Sonne bis heute Abend"), s.want == null ? tr("Noch kein Tagesverbrauch bekannt") : tr("{0} erwartet, nötig sind {1}", kwh(s.left), kwh(s.want))) + row(r.devices.length ? c.free : null, tr("Große Verbraucher"), s.running?.length ? tr("Läuft oder war gerade erst fertig: {0}", s.running.join(", ")) : tr("Keiner läuft")), tr("Der Hinweis erscheint, wenn alle Bedingungen fünf Minuten lang erfüllt sind.")) : "") +
       grp(tr("Bedingungen"), num2("soc", tr("Mindestladestand des Speichers"), tr("Darunter soll die Sonne zuerst den Speicher laden"), 5, 10, 100, "%") + num2("power", tr("Mindestleistung der Sonne"), tr("Prognose für die laufende Stunde"), 100, 100, 10000, "W") + num2("share", tr("Mindestertrag bis zum Abend"), tr("Anteil an deinem Tagesverbrauch"), 10, 0, 200, "%"),
-        tr("Home-Panel rechnet mit der Prognose. Ist der Speicher voll, drosselt die Anlage, und die gemessene Leistung wäre zu niedrig.")) +
+        tr("Easy-Home-Panel rechnet mit der Prognose. Ist der Speicher voll, drosselt die Anlage, und die gemessene Leistung wäre zu niedrig.")) +
       grp(tr("Große Verbraucher"), devices.map(([e, n]) => toggle(n, "", r.devices.includes(e), pick("devices", e))).join(""), devices.length ? tr("Der Hinweis schlägt diese Geräte vor. Läuft eines davon, pausiert er bis 30 Minuten nach dem Ende.") : tr("Im Energie-Dashboard gibt es kein Gerät mit Leistungsmessung.")) +
       grp(tr("Meldung aufs Handy"), phones.map((p) => toggle(names[p] || p, names[p] ? "" : tr("Zurzeit nicht vorhanden"), r.phones.includes(p), pick("phones", p))).join(""), phones.length ? tr("Höchstens eine normale Mitteilung am Tag.") : tr("Kein Handy mit der App von Home Assistant gefunden."))];
   }

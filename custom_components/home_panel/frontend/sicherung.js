@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Export und Import der Einstellungen, komplett oder in Teilen
+ * Easy-Home-Panel - Export und Import der Einstellungen, komplett oder in Teilen
  * Welche Einstellung zu welchem Teil gehoert, steht nur in const.py (PARTS) und
  * kommt von Home Assistant mit (cfg.parts). Hier stehen Namen und Bedienung.
  * Tasten "bk...", die gelesene Datei liegt in a._imp, die Auswahl zum Export in a._exp.
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 export const OWN = "geraete_eigen";
 // Teil: Symbol, Name, Erklaerung. Reihenfolge = Reihenfolge auf der Seite
 export const PART_INFO = {
@@ -89,7 +89,7 @@ export function makeBackup(H, UI, dev) {
     const f = input.files?.[0]; input.value = ""; if (!f) return;
     let x = null;
     try { if (f.size < 2e6) x = JSON.parse(await f.text()); } catch { /* keine JSON-Datei */ }
-    if (x?.app !== "home-panel" || typeof x.config !== "object" || !x.config) { a._say(tr("Das ist keine Sicherung von Home-Panel")); return; }
+    if (x?.app !== "home-panel" || typeof x.config !== "object" || !x.config) { a._say(tr("Das ist keine Sicherung von Easy-Home-Panel")); return; }
     const known = new Set(Object.values(a._cfg.parts).flat()), P = ids(a), devices = x.devices && typeof x.devices === "object" ? x.devices : {};
     const config = Object.fromEntries(Object.entries(x.config).filter(([k]) => known.has(k)));      // Unbekanntes aus neueren Versionen weglassen
     const parts = Array.isArray(x.parts) ? P.filter((p) => x.parts.includes(p)) : P;               // aeltere Dateien enthalten immer alles

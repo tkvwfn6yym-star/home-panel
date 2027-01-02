@@ -9,7 +9,7 @@ Grundsaetze:
   - Ausgeloest wird nur durch die Melder, die Rauch erkannt haben. Meldet ein Geraet wegen der
     mitlaufenden Sirene selbst Rauch, haelt das den Alarm nicht endlos am Leben.
   - Den ausloesenden Melder kann Home Assistant nicht stummschalten, das geht nur am Geraet.
-  - Heult die Sirene eines Melders, ohne dass Home-Panel sie eingeschaltet hat und ohne dass ein Melder
+  - Heult die Sirene eines Melders, ohne dass Easy-Home-Panel sie eingeschaltet hat und ohne dass ein Melder
     Rauch meldet, ist das ebenfalls ein Alarm ("siren"): Bild und Meldung, aber kein Licht, keine Rolllaeden.
   - Wird ein Melder am Geraet stummgeschaltet, meldet er sofort "kein Rauch" (Bosch BSD-2, beobachtet am
     01.01.2027). Das ist KEINE Entwarnung: Der Alarm bleibt leise stehen ("muted"), bis die Stummschaltung

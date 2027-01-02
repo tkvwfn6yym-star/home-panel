@@ -20,7 +20,7 @@ def _custom(enable_custom_integrations):
 
 async def _setup(hass):
     assert await async_setup_component(hass, "http", {})
-    entry = MockConfigEntry(domain=DOMAIN, title="Home-Panel")
+    entry = MockConfigEntry(domain=DOMAIN, title="Easy-Home-Panel")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

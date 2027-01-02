@@ -7,12 +7,12 @@ body:
     attributes:
       value: |
         Please remove names, addresses, IP addresses and tokens from text and screenshots.
-        Do not attach the Home-Panel export file here: it contains your rooms and device names.
+        Do not attach the Easy-Home-Panel export file here: it contains your rooms and device names.
   - type: input
     id: version
     attributes:
-      label: Home-Panel version
-      description: Settings > System > About Home-Panel
+      label: Easy-Home-Panel version
+      description: Settings > System > About Easy-Home-Panel
     validations: {required: true}
   - type: input
     id: ha

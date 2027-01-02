@@ -1,5 +1,11 @@
 # Verlaufsprotokoll
 
+## 0.60.0 (02.01.2027)
+
+- Geändert: Das Projekt heißt jetzt **Easy-Home-Panel** (vorher Home-Panel), in Seitenleiste, Einstellungen, Meldungen und Anleitung. Deine Einstellungen, die Adressen `/home-panel` und `/home-panel-mobil` und der Ordner `home_panel` bleiben gleich.
+- Neu: Symbol und Banner, gezeichnet mit der 3D-Ansicht des Panels.
+- Rückweg: Version 0.59.1 installieren. An den gespeicherten Einstellungen ändert sich nichts.
+
 ## 0.59.1 (01.01.2027)
 
 - Technik: Kategorien für den Marketplace (Beschattung, Energie, Beleuchtung) im Manifest, Prüfungen auf aktuelle Bausteine von GitHub umgestellt. An der Bedienung ändert sich nichts.

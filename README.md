@@ -1,12 +1,12 @@
-# Home-Panel
+# Easy-Home-Panel
 
-<img src="custom_components/home_panel/brand/icon@2x.png" alt="Home-Panel icon" width="120" align="right">
+![Easy-Home-Panel: your home in 3D, with the rules built in](docs/images/banner-en.jpg)
 
 A dashboard for Home Assistant that builds itself from your floors, areas and devices. It runs on wall tablets, PCs and iPhones, and everything is configured in the panel itself, without YAML.
 
 [Deutsche Anleitung](README.de.md) · [Changelog](CHANGELOG.md)
 
-> **Test phase.** Home-Panel is young and was developed in a single home. Please make a full backup first and report anything that looks odd.
+> **Test phase.** Easy-Home-Panel is young and was developed in a single home. Please make a full backup first and report anything that looks odd.
 
 ![House view with both floors, live light and status cards](docs/images/house.jpg)
 
@@ -49,7 +49,7 @@ A dashboard for Home Assistant that builds itself from your floors, areas and de
 
 Home Assistant 2026.10 or newer. Development and testing use 2026.12.
 
-Home-Panel takes everything from Home Assistant, so the basic setup there matters:
+Easy-Home-Panel takes everything from Home Assistant, so the basic setup there matters:
 
 - **Floors and areas:** floors become floors, areas assigned to a floor become rooms. Areas without a floor do not appear.
 - **Devices:** every device is assigned to an area, otherwise it does not appear.
@@ -62,9 +62,9 @@ The setup wizard checks all of this on first start and shows you what is missing
 
 1. Make a full backup in Home Assistant.
 2. Open the Marketplace (HACS) and add this repository as a custom repository, type *Integration*.
-3. Download Home-Panel and restart Home Assistant.
-4. Go to **Settings > Devices & services > Add integration** and choose **Home-Panel**.
-5. Open Home-Panel in the sidebar as an administrator. The wizard starts by itself. You find it later under **Settings > System > Setup**.
+3. Download Easy-Home-Panel and restart Home Assistant.
+4. Go to **Settings > Devices & services > Add integration** and choose **Easy-Home-Panel**.
+5. Open Easy-Home-Panel in the sidebar as an administrator. The wizard starts by itself. You find it later under **Settings > System > Setup**.
 
 Without the Marketplace: copy `custom_components/home_panel` to `/config/custom_components/home_panel`, restart, then continue with step 4.
 
@@ -75,15 +75,15 @@ Without the Marketplace: copy `custom_components/home_panel` to `/config/custom_
 ## Good to know
 
 - Only administrators can change settings. They are stored in `.storage/home_panel.config`.
-- All automations of Home-Panel run in Home Assistant, not in the browser. They start switched off, and you turn on what you want.
+- All automations of Easy-Home-Panel run in Home Assistant, not in the browser. They start switched off, and you turn on what you want.
 - Switching off a plug or switch always asks first.
-- Home-Panel deliberately writes two things to Home Assistant itself: the devices that track a person, and the temperature and humidity sensor of an area.
-- "Home-Panel as start page for everyone" changes the default dashboard and restores the previous one when you turn it off.
+- Easy-Home-Panel deliberately writes two things to Home Assistant itself: the devices that track a person, and the temperature and humidity sensor of an area.
+- "Easy-Home-Panel as start page for everyone" changes the default dashboard and restores the previous one when you turn it off.
 - The floor plan is the same on all devices. Most other display settings can differ per device.
 
 ## Smoke detectors
 
-**Home-Panel adds to your smoke detectors, it does not replace them.** If the power, Wi-Fi or Home Assistant fails, only the detector itself warns you. Apart from the alarm screen, every action is off at first: choose notifications, sirens, lights, shutters and announcements under **Settings > Safety > Smoke detectors**, and run a test alarm afterwards.
+**Easy-Home-Panel adds to your smoke detectors, it does not replace them.** If the power, Wi-Fi or Home Assistant fails, only the detector itself warns you. Apart from the alarm screen, every action is off at first: choose notifications, sirens, lights, shutters and announcements under **Settings > Safety > Smoke detectors**, and run a test alarm afterwards.
 
 ## Optional integrations
 
@@ -98,15 +98,15 @@ Repeated cleaning passes are only available for Roborock. Cleaning single rooms 
 
 ## Privacy
 
-Home-Panel has no cloud service of its own and collects no usage data. The map of a person comes from OpenStreetMap through your Home Assistant server. Spoken announcements use the text-to-speech service you have set up, which may be an online service.
+Easy-Home-Panel has no cloud service of its own and collects no usage data. The map of a person comes from OpenStreetMap through your Home Assistant server. Spoken announcements use the text-to-speech service you have set up, which may be an online service.
 
 The export file contains your rooms, device names and settings. Do not post it publicly.
 
 ## Help and feedback
 
-Would you like to test Home-Panel? The [guide for testers](TESTING.md) lists what to try.
+Would you like to test Easy-Home-Panel? The [guide for testers](TESTING.md) lists what to try.
 
-Please open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), in English or German. Helpful details are the version of Home-Panel and Home Assistant, the device and browser, and messages containing `home_panel` from **Settings > System > Logs**. Remove names, addresses and tokens from screenshots and logs.
+Please open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), in English or German. Helpful details are the version of Easy-Home-Panel and Home Assistant, the device and browser, and messages containing `home_panel` from **Settings > System > Logs**. Remove names, addresses and tokens from screenshots and logs.
 
 The translations have not yet been checked by native speakers. Corrections are very welcome.
 
@@ -123,9 +123,9 @@ The source code and its comments are in German, texts are written as `tr("…")`
 
 Idea, concept and development: Thomas Lang, with support from Claude (Anthropic).
 
-Home-Panel is inspired by HausPanel and combines many good ideas from other dashboard projects. It is an independent project, and there is no connection to HausPanel.
+Easy-Home-Panel is inspired by HausPanel and combines many good ideas from other dashboard projects. It is an independent project, and there is no connection to HausPanel.
 
-Do you like Home-Panel? Thomas is happy about a coffee: [Buy me a coffee](https://buymeacoffee.com/25yytt5yzri). This is voluntary, all features remain free.
+Do you like Easy-Home-Panel? Thomas is happy about a coffee: [Buy me a coffee](https://buymeacoffee.com/25yytt5yzri). This is voluntary, all features remain free.
 
 ## License and liability
 

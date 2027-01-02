@@ -1,4 +1,4 @@
-"""Home-Panel: Dashboard aus den Bereichen und Etagen von Home Assistant."""
+"""Easy-Home-Panel: Dashboard aus den Bereichen und Etagen von Home Assistant."""
 
 from __future__ import annotations
 

@@ -2,13 +2,13 @@
 
 [Deutsch](TESTING.de.md)
 
-Thank you for trying Home-Panel! You do not have to test everything. Every single observation helps.
+Thank you for trying Easy-Home-Panel! You do not have to test everything. Every single observation helps.
 
 ## Before you start
 
 - Make a full backup of Home Assistant.
-- Install Home-Panel as described in the [README](README.md#installation).
-- Your existing dashboards stay as they are. All automations of Home-Panel are switched off at first.
+- Install Easy-Home-Panel as described in the [README](README.md#installation).
+- Your existing dashboards stay as they are. All automations of Easy-Home-Panel are switched off at first.
 
 ## What to try
 
@@ -22,7 +22,7 @@ Thank you for trying Home-Panel! You do not have to test everything. Every singl
 
 Test automations one at a time. If you switch on a rule, switch off your own automation for the same device, otherwise both will act.
 
-**Smoke detectors:** test only with the test alarm under Settings > Safety > Smoke detectors, and tell everyone at home first. Sirens are loud. Do not rely on Home-Panel as your only alarm.
+**Smoke detectors:** test only with the test alarm under Settings > Safety > Smoke detectors, and tell everyone at home first. Sirens are loud. Do not rely on Easy-Home-Panel as your only alarm.
 
 ## Reporting
 
@@ -30,4 +30,4 @@ Open an [issue](https://github.com/tkvwfn6yym-star/home-panel/issues), one per t
 
 ## Going back
 
-Export your settings if you want to keep them. Then delete the integration, restart Home Assistant and remove Home-Panel in the Marketplace.
+Export your settings if you want to keep them. Then delete the integration, restart Home Assistant and remove Easy-Home-Panel in the Marketplace.

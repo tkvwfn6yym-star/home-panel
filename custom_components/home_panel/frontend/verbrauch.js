@@ -1,12 +1,12 @@
 /* ============================================================================
- * Home-Panel - Energie > Geraete: Leistung, Verbrauch und Kosten je Raum
+ * Easy-Home-Panel - Energie > Geraete: Leistung, Verbrauch und Kosten je Raum
  * Es erscheinen die Geraete aus dem Energie-Dashboard von Home Assistant.
  * Kosten: Strom vom eigenen Dach kostet nichts. Je Stunde zaehlt nur der Anteil, den das
  * ganze Haus in dieser Stunde aus dem Netz bezogen hat, mal Fixpreis. Im Jahr je Monat, weil
  * aeltere Werte in der Statistik nur monatlich vorliegen.
  * a = Panel, H = Hilfen aus home-panel.js und energie.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.59.1";
+import { tr } from "./texte.js?v=0.60.0";
 const HOUR = 36e5, MIN5 = 3e5;
 const monthOf = (t) => { const d = new Date(t); return +new Date(d.getFullYear(), d.getMonth(), 1); };
 

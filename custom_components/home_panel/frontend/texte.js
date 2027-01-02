@@ -1,5 +1,5 @@
 /* ============================================================================
- * Home-Panel - Sprache der Oberflaeche
+ * Easy-Home-Panel - Sprache der Oberflaeche
  * Die Texte stehen im Code auf Deutsch. Fuer jede weitere Sprache gibt es eine
  * Datei texte/<sprache>.json mit { "deutscher Text": "Uebersetzung" }. Fehlt ein
  * Eintrag, erscheint der deutsche Text. {0}, {1} ... sind Platzhalter fuer Werte.

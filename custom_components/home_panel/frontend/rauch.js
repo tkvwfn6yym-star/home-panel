@@ -1,9 +1,9 @@
 /* ============================================================================
- * Home-Panel - Rauchmelder: Alarm ueber den ganzen Bildschirm, Statuskarte, Einstellungen
+ * Easy-Home-Panel - Rauchmelder: Alarm ueber den ganzen Bildschirm, Statuskarte, Einstellungen
  * Gemeldet und geschaltet wird in Home Assistant (smoke.py). Der Alarm hier haengt nur vom
  * Zustand der Melder ab, damit er auch ohne diesen Teil erscheint. Tasten "sm...".
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.59.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.60.0";
 const TYPES = { smoke: tr("Rauch"), gas: tr("Gas"), carbon_monoxide: tr("Kohlenmonoxid") };
 
 export function makeSmoke(H) {
@@ -71,7 +71,7 @@ export function makeSmoke(H) {
     const siren = (s.detectors || []).some((d) => d.siren), on = (k, v) => `data-act="smset" data-k="${k}"${v ? ` data-id="${esc(v)}"` : ""}`;
     const day = (t) => new Date(t).toLocaleString(LOC, { day: "numeric", month: "long", hour: HOUR(), minute: "2-digit" });
     if (!l.length) return [tr("Rauchmelder"), "", grp("", "", tr("In Home Assistant gibt es keinen Rauch-, Gas- oder CO-Melder."))];
-    return [tr("Rauchmelder"), tr("Bei Rauch erscheint der Alarm immer auf allen Endgeräten mit geöffnetem Home-Panel. Hier wählst du, was zusätzlich geschieht."),
+    return [tr("Rauchmelder"), tr("Bei Rauch erscheint der Alarm immer auf allen Endgeräten mit geöffnetem Easy-Home-Panel. Hier wählst du, was zusätzlich geschieht."),
       grp(tr("Melder"), l.map((i) => { const [k, t] = health(a, i), ok = area(a, i); return `<div class="sr" data-key="sd-${esc(i)}"><span class="ic${k === "ok" ? "" : " smi"}">${ico(k === "ok" ? "mdi:smoke-detector-variant" : "mdi:smoke-detector-variant-alert")}</span>${text(ok ? place(a, i) : tr("Noch kein Raum"), ok ? t : `${t}. ${nm(i)}`)}</div>`; }).join(""),
         lost.length ? `<b>${tr("{0} noch keinen Raum.", lost.length === 1 ? tr("Ein Melder hat") : tr("{0} Melder haben", lost.length))}</b> ${tr("Bei Alarm fehlt dann die Angabe, wo es brennt. Weise ihn in Home Assistant unter Einstellungen > Geräte einem Bereich zu.")}` : "") +
       (!ready ? grp("", "", tr("Meldungen aufs Handy sind nach dem Neustart von Home Assistant verfügbar.")) :
@@ -84,7 +84,7 @@ export function makeSmoke(H) {
           toggle(tr("Rollläden"), r.covers.length ? tr("{0} hoch", r.covers.length === 1 ? tr("Der gewählte fährt") : tr("Die {0} gewählten fahren", r.covers.length)) : tr("Oben ist keiner gewählt"), (r.scope || []).includes("covers"), on("scope", "covers"), !r.covers.length),
           tr("Alarmbild und Handymeldung gehören immer dazu. Danach stehen Lampen und Rollläden wieder wie vorher. Gilt auch für die Prüftaste am Melder.")) +
         grp(tr("Hinweise zur Wartung"), toggle(tr("Bei Störung benachrichtigen"), tr("Bei schwacher Batterie oder wenn ein Melder über eine Stunde fehlt"), r.service, on("service"))) +
-        `<section class="sg" data-key="sm-test"><h3>${tr("Probe")}</h3><div class="smt"><button class="wide" data-act="smdemo">${tr("Alarmbild nur hier zeigen")}</button><button class="wide" data-act="smtest" data-id="push">${tr("Probealarm auf allen Endgeräten")}</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">${tr("Sirenen testen")}</button>` : ""}</div><p class="hint">${tr("Der Probealarm zeigt das Alarmbild auf allen Endgeräten mit geöffnetem Home-Panel und schickt die Meldung an die gewählten Handys. Dasselbe geschieht, wenn du die Prüftaste eines Melders etwa drei Sekunden drückst. Teste so regelmäßig jeden Melder. Home-Panel ergänzt Rauchmelder, ersetzt sie aber nicht.")}</p></section>` +
+        `<section class="sg" data-key="sm-test"><h3>${tr("Probe")}</h3><div class="smt"><button class="wide" data-act="smdemo">${tr("Alarmbild nur hier zeigen")}</button><button class="wide" data-act="smtest" data-id="push">${tr("Probealarm auf allen Endgeräten")}</button>${siren ? `<button class="wide" data-act="smtest" data-id="siren">${tr("Sirenen testen")}</button>` : ""}</div><p class="hint">${tr("Der Probealarm zeigt das Alarmbild auf allen Endgeräten mit geöffnetem Easy-Home-Panel und schickt die Meldung an die gewählten Handys. Dasselbe geschieht, wenn du die Prüftaste eines Melders etwa drei Sekunden drückst. Teste so regelmäßig jeden Melder. Easy-Home-Panel ergänzt Rauchmelder, ersetzt sie aber nicht.")}</p></section>` +
         (s.log?.length ? grp(tr("Letzte Alarme"), s.log.map((x) => `<div class="sr">${text(x.place, x.kind)}<span class="val">${esc(day(x.from))}</span></div>`).join("")) : ""))];
   }
   /* Durchsage auf Lautsprechern. Beim ersten Einschalten sind alle echten Lautsprecher gewaehlt */

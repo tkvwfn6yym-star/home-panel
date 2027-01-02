@@ -1,10 +1,10 @@
 /* ============================================================================
- * Home-Panel - Einstellungen > Automationen
+ * Easy-Home-Panel - Einstellungen > Automationen
  * Bisher: Rolllaeden, eine Regel je Rollladen. Gerechnet und gefahren wird in Home
  * Assistant (shades.py), hier stehen nur Einstellungen und Anzeige. Alles erscheint nur,
  * wenn es passende Geraete gibt (Melder, Steckdosen mit Leistungsmessung, Szenen).
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.59.1";
+import { tr, LOC } from "./texte.js?v=0.60.0";
 const COMPASS = [[0, tr("Nord")], [45, tr("Nordost")], [90, tr("Ost")], [135, tr("Südost")], [180, tr("Süd")], [225, tr("Südwest")], [270, tr("West")], [315, tr("Nordwest")]];
 const nearest = (deg) => COMPASS[Math.round(deg / 45) % 8][1];
 
@@ -48,7 +48,7 @@ export function makeAutomations(H, UI) {
   function listPage(a) {
     return [tr("Beschattung"), tr("Rollläden und Lamellen fahren von selbst: nach Uhrzeit, Sonne, Anwesenheit, laufenden Geräten und Sturm. Jeder Rollladen hat seine eigene Regel."),
       grp("", covers(a).map((c) => link("mdi:window-shutter-auto", name(a, c), [roomName(a, c), why(a, c)].filter(Boolean).join(", "), a._cfg.shades[c] ? (rule(a, c).on ? tr("Ein") : tr("Aus")) : "", "rolllaeden/" + c)).join(""),
-        tr("Beim Anlegen einer Regel trägt Home-Panel Fensterkontakt und Melder aus demselben Raum ein."))];
+        tr("Beim Anlegen einer Regel trägt Easy-Home-Panel Fensterkontakt und Melder aus demselben Raum ein."))];
   }
   function coverPage(a, c) {
     if (!S(a)[c] || !ready(a)) return null;
@@ -85,7 +85,7 @@ export function makeAutomations(H, UI) {
         number(c, "on", tr("Eingeschaltet über"), "", d.on, 5, d.off, 5000, "W", i) + number(c, "off", tr("Ausgeschaltet unter"), tr("Wert etwas über dem Standby-Verbrauch wählen"), d.off, 5, 0, d.on, "W", i)); }).join("");
     if (useful) out += grp(tr("So wird beschattet"), number(c, "use_pos", tr("Stellung"), tr("Steht er schon tiefer, bleibt er so"), r.use_pos, 5, 0, 100, "%") + number(c, "use_after", tr("Nachlauf"), tr("So lange warten, bis wieder geöffnet wird"), r.use_after, 1, 0, 120, "min") +
       sw(c, "use_day", tr("Nur bei Tag"), tr("Solange die Sonne über dem Horizont steht"), r.use_day) + sw(c, "use_sun", tr("Nur wenn die Sonne auf das Fenster scheint"), tr("Nach Sonnenstand und Wetter"), r.use_sun) +
-      (r.devices.length && scenes.length ? drop(tr("Lichtszene bei laufendem Gerät"), tr("Danach stellt Home-Panel das vorherige Licht wieder her"), "sh-scene", [["", tr("Licht nicht ändern")], ...scenes.map((i) => [i, name(a, i)])], r.scene, set(c, "scene")) : ""));
+      (r.devices.length && scenes.length ? drop(tr("Lichtszene bei laufendem Gerät"), tr("Danach stellt Easy-Home-Panel das vorherige Licht wieder her"), "sh-scene", [["", tr("Licht nicht ändern")], ...scenes.map((i) => [i, name(a, i)])], r.scene, set(c, "scene")) : ""));
     out += grp(tr("Sturm"), toggle(tr("Bei Sturm schließen"), tr("Hat Vorrang vor allem anderen, aber nur bei geschlossenem Fenster"), !!r.storm, `data-act="shstorm" data-id="${e}"`) + (r.storm ? number(c, "storm", tr("Ab Windgeschwindigkeit"), tr("Angabe des Wetterdienstes, nicht am Haus gemessen"), r.storm, 5, 20, 150, "km/h") : ""));
     return [name(a, c), roomName(a, c), out + `<button class="wide" data-act="shdel" data-id="${e}">${tr("Regel löschen")}</button>`];
   }
