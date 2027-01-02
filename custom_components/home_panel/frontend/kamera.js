@@ -6,7 +6,7 @@
  * Livebild und Ton: "Live" oeffnet den Dialog von Home Assistant.
  * a = Panel, H = Hilfen aus home-panel.js
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.62.1";
+import { tr, LOC, HOUR } from "./texte.js?v=0.63.0";
 const SEEN = [[/_person$/, tr("Person")], [/_(haustier|tier|pet|animal|dog_cat)$/, tr("Haustier")], [/_(fahrzeug|vehicle)$/, tr("Fahrzeug")],
   [/_(besucher|visitor|klingel|doorbell)$/, tr("Besucher")], [/_(paket|package)$/, tr("Paket")]];
 

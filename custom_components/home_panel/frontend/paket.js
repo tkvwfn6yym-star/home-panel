@@ -6,7 +6,7 @@
  * Farbe "*" = Hauptfarbe, "+" = zweite Farbe (Fronten, Kissen ...), "!" = leuchtet.
  * D = Laenge: Schraenke und Sofas bekommen mehr Module, statt verzerrt zu werden.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.62.1";
+import { tr } from "./texte.js?v=0.63.0";
 // Laenge D in gleiche Module von etwa w Einheiten teilen: [Anfang, Breite, Nummer, Anzahl]
 const parts = (D, w) => { const n = Math.max(1, Math.round(D / w)); return Array.from({ length: n }, (_, i) => [i * D / n, D / n, i, n]); };
 const FILL = ["soft", "dark", "rust", "blue", "white", "grey"];
@@ -86,7 +86,17 @@ export const PACK = {
   trolley: [tr("Rollwagen"), 1.1, 1.5, "blue", [...[[0, 0], [1.02, 0], [0, 1.42], [1.02, 1.42]].map(([x, y]) => [x, y, .08, .08, .08, 1.5, "*"]), ...[.14, .78, 1.42].flatMap((z, i) => [[.04, .04, z, 1.02, 1.42, .2, "*"], [.2, .2, z + .2, .35, .4, .26, FILL[i]], [.55, .8, z + .2, .35, .4, .2, FILL[i + 3]]])]],
   worktop: [tr("Arbeitsplatte einzeln"), 2.1, 6, "wood", (D) => [[0, 0, 1.75, 2.1, D, .14, "*"]]],
 };
-export const PACK_LONG = ["slrobe", "hgrobe", "oprobe", "cubes4", "cubesd", "tvbench", "wallcab", "wallunit", "chest", "modsofa", "modchaise", "worktop", "downl", "track", "mirlamp"];
+/* Kleines WC und Bad: halbhohe Fliesen, Vorwand mit Ablage, Handwaschbecken, Spiegel. Ihre Hoehe folgt immer genau der
+ * Wand (Liste "high" in raum.js), sonst ragten sie in kleinen Raeumen mit abgesenkten Waenden darueber hinaus. */
+export const PACK_BATH = {
+  tiles: [tr("Fliesen halbhoch"), .12, 4, "stone", (D) => [[0, 0, 0, .1, D, 2.5, "*"], [0, 0, 2.5, .12, D, .05, "+"]]],
+  prewall: [tr("Vorwand mit Ablage"), .7, 3.7, "stone", (D) => [[0, 0, 0, .67, D, 2.5, "*"], [0, 0, 2.5, .7, D, .05, "+"]]],
+  handbasin: [tr("Handwaschbecken"), 1.25, 1.65, "white", [[.35, .75, 1, .14, .14, .45, "grey"], [0, .2, 1.45, 1.05, 1.25, .15, "*"], [0, 0, 1.6, 1.25, 1.65, .2, "*"], [.4, .2, 1.8, .72, 1.1, .02, "glass"], [.1, .7, 1.8, .1, .12, .3, "grey"], [.1, .7, 2.1, .45, .12, .07, "grey"], [.08, 1.3, 1.8, .2, .2, .32, "soft"]]],
+  mirror: [tr("Spiegel"), .1, 2, "grey", (D) => [[0, 0, 2.75, .06, D, 1.7, "*"], [.06, .05, 2.8, .03, D - .1, 1.6, "mirror"]]],
+  handtowel: [tr("Handtuch am Haken"), .2, .6, "navy", [[0, .25, 2, .18, .1, .08, "grey"], [.02, 0, .8, .12, .6, 1.2, "*"]]],
+  brush: [tr("WC-Bürste"), .4, .4, "black", [[0, 0, 0, .36, .36, .42, "*"], [.14, .14, .42, .08, .08, .45, "*"]]],
+};
+export const PACK_LONG = ["tiles", "prewall", "mirror", "slrobe", "hgrobe", "oprobe", "cubes4", "cubesd", "tvbench", "wallcab", "wallunit", "chest", "modsofa", "modchaise", "worktop", "downl", "track", "mirlamp"];
 export const PACK_LAMPS = {
   stick: [tr("Lichtstab stehend"), .8, .8, "dark", [[0, 0, 0, .8, .8, .08, "*"], [.33, .33, .08, .14, .14, 3, "!"]]],
   tstick: [tr("Lichtstab für den Tisch"), .5, .5, "dark", [[0, 0, 0, .5, .5, .07, "*"], [.19, .19, .07, .12, .12, 1.1, "!"]]],
@@ -96,6 +106,7 @@ export const PACK_LAMPS = {
   portable: [tr("Tragbare Tischleuchte"), .6, .6, "white", [[.05, .05, 0, .5, .5, .16, "*"], [.1, .1, .16, .4, .4, .42, "!"], [0, 0, .58, .6, .6, .08, "*"], [.1, .27, .66, .4, .06, .2, "+"]]],
   filament: [tr("Glühlampe am Kabel"), .5, .5, "dark", [[.23, .23, 3.9, .04, .04, 1.3, "dark"], [.16, .16, 3.7, .18, .18, .2, "*"], [.05, .05, 3.28, .4, .4, .42, "!"]]],
   pend3: [tr("Hängeleuchte mit drei Schirmen"), 4.6, .9, "dark", [[0, .35, 5.05, 4.6, .2, .12, "+"], ...[0, 1.85, 3.7].flatMap((x) => [[x + .43, .43, 4, .04, .04, 1.05, "+"], [x, 0, 3.5, .9, .9, .5, "!"]])]],
+  spot1: [tr("Deckenstrahler einflammig"), .5, .5, "white", [[.05, .05, 4.9, .4, .4, .05, "+"], [.2, .2, 4.72, .1, .1, .18, "+"], [.03, .03, 4.25, .44, .44, .47, "!"]]],
   downl: [tr("Einbaustrahler"), .36, 6.6, "white", downlights],
   track: [tr("Schienenstrahler"), .42, 6, "dark", track],
   mirlamp: [tr("Spiegelleuchte"), .26, 2, "grey", mirrorLamp],
@@ -106,6 +117,7 @@ export const PACK_LAMPS = {
 /* Zweite Farbe je Moebel: [Farbe im Bild, die sie ersetzt, Bezeichnung, Vorgabe]. Gilt auch fuer die Moebel aus raum.js */
 const TOP = tr("Arbeitsplatte"), FRONT = tr("Fronten"), PILLOW = tr("Kissen"), FRAME = tr("Gestell"), PLATE = tr("Platte"), LINEN = tr("Bettwäsche");
 export const SECOND = {
+  tiles: ["+", tr("Abschlussleiste"), "grey"], prewall: ["+", PLATE, "soft"], spot1: ["+", FRAME, "white"],
   counter: ["wood", TOP], counter2: ["wood", TOP], island: ["wood", TOP], sinkrow: ["brown", TOP], cookrow: ["brown", TOP],
   slrobe: ["+", FRONT, "white"], hgrobe: ["+", FRONT, "white"], oprobe: ["+", FRONT, "white"], cubes4: ["+", tr("Körbe"), "dark"], cubesd: ["+", FRONT, "white"], tvbench: ["+", FRONT, "white"], wallcab: ["+", FRONT, "white"], wallunit: ["+", FRONT, "white"], chest: ["+", FRONT, "white"], fitted: ["white", FRONT],
   modsofa: ["+", PILLOW, "soft"], modchaise: ["+", PILLOW, "soft"], modcorner: ["+", PILLOW, "soft"], sidetable: ["+", PLATE, "white"], vanity: ["white", PLATE], lowbooks: ["wood", PLATE], glasstable: ["dark", PLATE],

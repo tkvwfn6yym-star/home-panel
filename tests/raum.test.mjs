@@ -83,3 +83,8 @@ test("Stehende Leuchten: eigene Hoehe geht vor, sonst zaehlt das Moebel darunter
   const all = [room(bench, bar), ...[0, .8, 1.5].map((iz) => room(bench, { ...bar, iz }))]; assert.equal(new Set(all).size, 4);      // jede Hoehe ergibt ein anderes Bild
   for (const t of R.LIGHTS) { assert.ok(R.canLift(t) !== R.hangs(t), t); if (R.canLift(t)) assert.notEqual(room({ t, x: 5, y: 5, r: 0 }), room({ t, x: 5, y: 5, r: 0, iz: 1 }), t); }
 });
+test("WC-Moebel bleiben auch bei abgesenkten Waenden unter der Wandkrone", () => {
+  // Kleiner Raum: Waende werden abgesenkt. Oberster Punkt des Bildes darf durch das Moebel nicht hoeher werden
+  const top = (items) => { const s = R.roomPicture("t" + JSON.stringify(items), { ...R.lookOf({ name: "Probe" }, {}), w: 8.6667, d: 3.6667, items, ops: [], rad: 1 }, {}, {}); return Math.min(...[...s.matchAll(/points="([^"]+)"/g)].flatMap((m) => m[1].split(" ").map((p) => Number(p.split(",")[1])))); };
+  const empty = top([]); for (const [t, r] of [["tiles", 0], ["tiles", 1], ["prewall", 0], ["handbasin", 1], ["mirror", 0], ["mirror", 1], ["handtowel", 1]]) assert.ok(top([{ t, x: 0, y: 0, r }]) >= empty - .1, t + r);
+});

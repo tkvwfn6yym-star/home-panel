@@ -33,7 +33,7 @@ def upgrade_solar(config: dict[str, Any]) -> None:
 
 
 def upgrade_smoke(config: dict[str, Any]) -> None:
-    """Neu in 0.62.1: Die Karte "Rauchmelder" ist abwaehlbar. Bisher stand sie immer da, das bleibt so."""
+    """Neu in 0.63.0: Die Karte "Rauchmelder" ist abwaehlbar. Bisher stand sie immer da, das bleibt so."""
     if "cards" in config and "smoke" not in config["cards"]:
         config["cards"] = [*config["cards"], "smoke"]
 

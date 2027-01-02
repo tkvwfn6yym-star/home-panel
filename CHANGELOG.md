@@ -2,6 +2,11 @@
 
 Entries before 0.59.0 are a summary. The complete history is available in German: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 0.63.0 (2027-01-02)
+
+- New: furniture for small toilets and bathrooms: half-height tiles, pre-wall with ledge, hand basin, mirror, towel on a hook and toilet brush. Their height follows the walls, even in small rooms.
+- New: single ceiling spotlight.
+
 ## 0.62.1 (2027-01-02)
 
 - Changed: the repository is now called `easy-home-panel`. Links in the documentation and in Home Assistant point to the new address. No changes to the interface.

@@ -1,5 +1,10 @@
 # Verlaufsprotokoll
 
+## 0.63.0 (02.01.2027)
+
+- Neu: Möbel für kleine WCs und Bäder: Fliesen halbhoch, Vorwand mit Ablage, Handwaschbecken, Spiegel, Handtuch am Haken und WC-Bürste. Ihre Höhe passt sich der Wand an, auch in kleinen Räumen.
+- Neu: Leuchte „Deckenstrahler einflammig“.
+
 ## 0.62.1 (02.01.2027)
 
 - Geändert: Das Repository heißt jetzt `easy-home-panel`. Die Links in Anleitung und Home Assistant zeigen auf die neue Adresse. An der Bedienung ändert sich nichts.

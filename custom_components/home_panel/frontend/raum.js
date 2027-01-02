@@ -6,8 +6,8 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.62.1";
-import { PACK, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.62.1";
+import { tr } from "./texte.js?v=0.63.0";
+import { PACK, PACK_BATH, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.63.0";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
@@ -378,7 +378,7 @@ export const ITEMS = {
   bike: [tr("Fahrrad"), .5, 5.4, "blue", [[0, 0, 0, .5, 1.7, 1.7, "dark"], [0, 3.7, 0, .5, 1.7, 1.7, "dark"], [.1, 1.2, 1, .3, 3, .5, "*"], [.1, 1.8, 1.5, .3, .8, .7, "dark"]]],
   car: [tr("Auto"), 6, 13, "blue", [[0, 0, .3, 6, 13, 1.7, "*"], [.4, 3.6, 2, 5.2, 6, 1.6, "dark"]]],
   tree: [tr("Baum"), 2.6, 2.6, "plant", [[1, 1, 0, .6, .6, 1.8, "wood"], [0, 0, 1.8, 2.6, 2.6, 2.6, "*"]]],
-  ...PACK, ...PACK_LAMPS,             // Moebelpaket und weitere Leuchten, siehe paket.js
+  ...PACK, ...PACK_BATH, ...PACK_LAMPS,             // Moebelpaket und weitere Leuchten, siehe paket.js
 };
 export const LONG = ["part", "half", "books", "fairy", "strip", "stairs", "fitted", "mirrorcase", "media", "curtain", "showcase", "cubes", "cubes2", "cabinbed", "tvpanel", "cordsofa", "bath2", "bath2n", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "bench", "woodsofa", "lowbooks", "glasscase", "guitars", "picture", "orchids", "guestwc", "raisedbed", "slatfence", "zipscreen", "pvrow", ...PACK_LONG];      // Moebel mit einstellbarer Laenge
 /* Fernseher: "%" ist der Bildschirm. it.v = woran man erkennt, dass er laeuft. Mit Ambilight ist die Lampe (it.e)
@@ -394,15 +394,15 @@ const SPK = [[/\b(arc|beam|ray|playbar|playbase)\b|soundbar/, "soundbar"], [/fra
 export const guessSpeaker = (name) => (SPK.find(([re]) => re.test(String(name).toLowerCase())) || [0, "speaker"])[1];
 export const WALLISH = ["part", "half", "pillar"];                    // werden in der Hausansicht niedriger
 export const LIGHTS = ["lamp", "tube", "tlamp", "dlamp", "pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "wlamp", "fairy", "strip", "cube", "candle", "lantern", "xmas", ...Object.keys(PACK_LAMPS)];
-export const CEILING = ["pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "cfan", "filament", "pend3", "downl", "track"];                      // haengen von der Decke
-export const ALOFT = ["ceil", "lpanel", "qpanel", "spot", "spot2", "cfan", "downl", "track"];                                // direkt unter der Decke, im Bild ueber allem
+export const CEILING = ["pend", "pendbar", "ceil", "lpanel", "qpanel", "spot", "spot2", "cfan", "filament", "pend3", "spot1", "downl", "track"];                      // haengen von der Decke
+export const ALOFT = ["ceil", "lpanel", "qpanel", "spot", "spot2", "cfan", "spot1", "downl", "track"];                                // direkt unter der Decke, im Bild ueber allem
 // Feste Lichtfarben; ohne Angabe leuchtet die Leuchte wie die Lampe in Home Assistant
 export const GLOWS = { warm: [tr("Warmweiß"), [255, 180, 90]], neutral: [tr("Neutralweiß"), [255, 226, 180]], kalt: [tr("Kaltweiß"), [205, 226, 255]], rot: [tr("Rot"), [255, 70, 60]], orange: [tr("Orange"), [255, 130, 30]], gruen: [tr("Grün"), [80, 220, 110]], tuerkis: [tr("Türkis"), [60, 215, 215]], blau: [tr("Blau"), [70, 120, 255]], violett: [tr("Violett"), [165, 85, 255]], pink: [tr("Pink"), [255, 90, 180]] };
 /* Zu einer echten Lampe die passende Leuchte vorschlagen, nach Name und Symbol */
 const GUESS = [[/ambi/, "tva"], [/baum|tree/, "xmas"], [/kette|string[ -]light/, "fairy"], [/strip|led|leiste|stripe|fernseh|tv|regal|shelf/, "strip"], [/schreib|desk[ -]lamp/, "dlamp"], [/steh|floor[ -]lamp|standing/, "lamp"], [/strahler|spot/, "spot"], [/h(ä|ae)nge|pendel|pendant|chandelier/, "pend"],
   [/decke|ceiling|haupt/, "ceil"], [/wand|spiegel|wall|vanity/, "wlamp"], [/tisch|nacht|table|bedside|lamps?$/, "tlamp"], [/kerze|candle/, "candle"], [/laterne|lantern/, "lantern"]];
 export const guessLight = (name, icon, model) => guessModel(model) || (GUESS.find(([re]) => re.test(name.toLowerCase())) || GUESS.find(([re]) => re.test(icon || "")) || [0, isFilament(model) ? "filament" : "lamp"])[1];
-export const HUNG = ["wlamp", "fairy", "strip", "curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids", "framespk", "mirlamp", "outwall"];                      // haengen an der Wand
+export const HUNG = ["wlamp", "fairy", "strip", "curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids", "framespk", "mirlamp", "outwall", "mirror", "handbasin", "handtowel"];                      // haengen an der Wand
 export const ONTOP = ["tlamp", "dlamp", "candle", "pend", "pendbar", "soundbar", "speaker", "ballspk", "filament", "pend3", "tstick", "lbar", "lbarh", "globe", "portable"];                     // stehen auf Moebeln oder haengen darueber
 const boxesOf = (t, D = ITEMS[t][2], it) => typeof ITEMS[t][4] === "function" ? ITEMS[t][4](D, it) : ITEMS[t][4];
 export const ITEM_GROUPS = {
@@ -412,7 +412,7 @@ export const ITEM_GROUPS = {
   Schlafen: ["bed", "boxspring", "single", "loft", "cabinbed", "cubesteps", "night", "wardrobe", "fitted", "mirrorcase", "dresser", "toys"],
   Arbeiten: ["desk", "desk2", "lift", "liftj", "ochair", "gamer", "showcase", "server"],
   "Küche und Essen": ["sinkrow", "cookrow", "tallunit", "counter", "counter2", "worktop", "wallcab", "dish", "stove", "fridge", "island", "dtable", "ttable", "chair", "shell", "bench", "stool"],
-  Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "bath2n", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer"],
+  Bad: ["tub", "tubt", "shower", "walkin", "vanity", "bath2", "bath2n", "basin", "toilet", "wallwc", "guestwc", "towel", "tallbath", "washer", ...Object.keys(PACK_BATH)],
   "Flur und Lager": ["coat", "shoes", "wpanel", "mirrorcase", "stickvac", "heavy", "crate", "fuse", "mat", "leaf"],
   Licht: LIGHTS,
   Lautsprecher: SPEAKERS,
@@ -675,17 +675,17 @@ function boards(P, r, low) {
   return fill + `<path d="${seams}" class="plank"/>`;
 }
 /* Moebel aus vielen Teilen brauchen die genaue Reihenfolge beim Zeichnen. Sie zu bestimmen dauert laenger, daher wird sie gemerkt */
-const SOLID = [...SPEAKERS, "cabinbed", "cubesteps", "tvpanel", "cordsofa", "cornershelf", "towerfan", "books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen", ...Object.keys(PACK), ...Object.keys(PACK_LAMPS)], BOXES = new Map();
+const SOLID = [...SPEAKERS, "cabinbed", "cubesteps", "tvpanel", "cordsofa", "cornershelf", "towerfan", "books", "loft", "stairs", "boxspring", "relax", "fitted", "mirrorcase", "media", "fan", "curtain", "lift", "liftj", "gamer", "showcase", "cubes", "cubes2", "stickvac", "tubt", "walkin", "bath2", "bath2n", "towel", "tallbath", "shoes", "wpanel", "sinkrow", "cookrow", "tallunit", "ttable", "shell", "bench", "woodsofa", "lowbooks", "glasscase", "cfan", "guitars", "picture", "bigplant", "orchids", "guestwc", "wallwc", "pendbar", "glasstable", "highchair", "gasgrill", "raisedbed", "battery", "slatfence", "zipscreen", ...Object.keys(PACK), ...Object.keys(PACK_BATH), ...Object.keys(PACK_LAMPS)], BOXES = new Map();
 function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bild, low = Hausansicht
   const key = SOLID.includes(it.t) && JSON.stringify([it, cap, low]); if (key && BOXES.has(key)) return BOXES.get(key);
   const std = ITEMS[it.t][3], [W, D] = dimsOf(it), main = isColor(it.c) ? it.c : std, [from, , own2] = SECOND[it.t] || [], second = isColor(it.c2) ? it.c2 : own2 || from, wall = WALLISH.includes(it.t), rise = cap > 20 ? 1 : cap / WALL, k = scaleOf(it), hung = hangs(it.t), bz = hung ? baseZ(it.t) : 0;
   // Moebel werden mit der Wandhoehe im Bild gestaucht, genau wie die Fenster. Sonst wuerde eine Kuechenzeile das Fenster darueber verdecken.
-  const own = canSize(it.t), high = ["curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids"].includes(it.t), flat = cap <= 20 && high ? Math.min(1, cap / WALL) : cap > 20 || hung || wall || it.t === "stairs" ? 1 : Math.min(1, Math.max(cap / WALL, low ? .62 : .72));
+  const own = canSize(it.t), high = ["curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids", ...Object.keys(PACK_BATH)].includes(it.t), flat = cap <= 20 && high ? Math.min(1, cap / WALL) : cap > 20 || hung || wall || it.t === "stairs" ? 1 : Math.min(1, Math.max(cap / WALL, low ? .62 : .72));
   const base = own && (it.iw || it.id || it.ih || it.iz != null) ? boxesOf(it.t, D, it) : null, z0 = base ? Math.min(...base.map((b) => b[2])) : 0, sx = own && it.iw && it.t !== "pergola" ? W / ITEMS[it.t][1] : 1, sy = own && it.id && !LONG.includes(it.t) && it.t !== "pergola" ? D / ITEMS[it.t][2] : 1;
   const sz = base && it.ih ? it.ih / VUNIT / (Math.max(...base.map((b) => b[2] + b[5])) - z0) : 1, up = base && it.iz != null ? it.iz / VUNIT : z0, lift = canLift(it.t) && it.iz ? it.iz / VUNIT * flat : 0;
   const list = boxesOf(it.t, D, it).map(([x, y, z, w, d, h, c]) => {
     if (base) { x *= sx; w *= sx; y *= sy; d *= sy; z = up + (z - z0) * sz; h *= sz; }
-    if (flat !== 1) { if (!high) z *= flat; h *= flat; }       // high: die Hoehe ueber dem Boden folgt unten mit "rise"
+    if (flat !== 1) { if (!high || !hung) z *= flat; h *= flat; }       // high: die Hoehe ueber dem Boden folgt unten mit "rise"
     if (wall && LONG.includes(it.t)) d = D;
     if (wall) h = Math.min(h, cap);
     if (k !== 1) { x *= k; y *= k; w *= k; d *= k; h *= k; z = hung ? bz + (z - bz) * k : z * k; }
@@ -846,7 +846,7 @@ export function manSpot(l, H = WALL, low = false) {
   if (SPOTS.size > 200) SPOTS.clear(); SPOTS.set(key, best); return best;
 }
 // Radius des Lichtflecks auf dem Boden je Leuchte (Einheiten zu 0,3 m)
-const POOL = { cabinbed: 2.4, tvpanel: 2.8, pergola: 2.6, tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, spot2: 3.2, pendbar: 4, lpanel: 5, qpanel: 3.4, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3, stick: 3.2, tstick: 2.2, lbar: 1.8, lbarh: 1.8, globe: 2.2, portable: 1.9, filament: 2.8, pend3: 4, downl: 2.4, track: 2.6, mirlamp: 2.2, outwall: 2.4, bollard: 2, gspot: 1.8 };
+const POOL = { cabinbed: 2.4, tvpanel: 2.8, pergola: 2.6, tva: 2.4, tvwa: 2.4, lamp: 3.6, tube: 3, tlamp: 2.4, dlamp: 2.2, pend: 3.8, ceil: 4.2, spot: 3.6, spot2: 3.2, pendbar: 4, lpanel: 5, qpanel: 3.4, wlamp: 2.6, fairy: 1.7, strip: 1.9, cube: 3, candle: 1.5, lantern: 2.2, xmas: 3, stick: 3.2, tstick: 2.2, lbar: 1.8, lbarh: 1.8, globe: 2.2, portable: 1.9, filament: 2.8, pend3: 4, spot1: 2.8, downl: 2.4, track: 2.6, mirlamp: 2.2, outwall: 2.4, bollard: 2, gspot: 1.8 };
 const SHADE = "#5a4a2818";
 function roomParts(l, info, o) {
   const P = projector(o.ox, o.oy, o.oz), G = geometry(l), { w, d } = l, out = l.wall === "keine", floor = FLOORS[l.floor] ? l.floor : "holz", pat = FLOORS[floor][1], low = o.low;
