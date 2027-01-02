@@ -77,3 +77,9 @@ test("Zweite Farbe und freie Farben wirken auf das Bild", async () => {
 test("Modell der Leuchte bestimmt ihre Form", () => {
   for (const [n, m, t] of [["Ecke", "Hue play", "lbar"], ["Regal", "Hue lightstrip plus", "strip"], ["Leselampe", "Hue Signe floor", "stick"], ["Stehlampe", "Hue filament bulb", "lamp"], ["Nische", "Hue filament bulb", "filament"], ["Decke", "", "ceil"], ["X", undefined, "lamp"]]) assert.equal(R.guessLight(n, "", m), t, n);
 });
+test("Stehende Leuchten: eigene Hoehe geht vor, sonst zaehlt das Moebel darunter", () => {
+  const bench = { t: "tvbench", x: 0, y: 2, r: 0 }, bar = { t: "lbar", x: .4, y: 3, r: 0 }, room = (...items) => R.roomPicture("h" + JSON.stringify(items), { ...R.lookOf({ name: "Probe" }, {}), w: 20, d: 20, items, ops: [], rad: 1 }, {}, {});
+  assert.equal(R.standHeight(bar, [bench, bar]), .4); assert.equal(R.standHeight({ ...bar, y: 15 }, [bench]), 0); assert.equal(R.standHeight({ ...bar, iz: 1.2 }, [bench]), 1.2);
+  const all = [room(bench, bar), ...[0, .8, 1.5].map((iz) => room(bench, { ...bar, iz }))]; assert.equal(new Set(all).size, 4);      // jede Hoehe ergibt ein anderes Bild
+  for (const t of R.LIGHTS) { assert.ok(R.canLift(t) !== R.hangs(t), t); if (R.canLift(t)) assert.notEqual(room({ t, x: 5, y: 5, r: 0 }), room({ t, x: 5, y: 5, r: 0, iz: 1 }), t); }
+});

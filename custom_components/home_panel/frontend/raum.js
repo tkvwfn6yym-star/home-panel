@@ -6,8 +6,8 @@
  * Koordinaten: x laeuft nach rechts vorn, y nach links vorn, z nach oben.
  * 1 Einheit sind ungefaehr 30 cm, ein Raum hat normal 10 x 10 Einheiten.
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.61.0";
-import { PACK, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.61.0";
+import { tr } from "./texte.js?v=0.62.0";
+import { PACK, PACK_LAMPS, PACK_LONG, SECOND, guessModel, isFilament } from "./paket.js?v=0.62.0";
 export const UNIT = 0.3;             // Meter je Einheit
 export const MIN = 10 / 3, MAX = 200 / 3;   // Raumgroesse in Einheiten: 1 bis 20 m
 // Auf 0,1 m runden (eine Drittel-Einheit)
@@ -519,6 +519,15 @@ export const secondOf = (t) => SECOND[t] && { name: SECOND[t][1], std: SECOND[t]
 export const hangs = (t) => HUNG.includes(t) || CEILING.includes(t);
 const baseZ = (t) => Math.min(...boxesOf(t).map((b) => b[2]));
 export const hangHeight = (i) => i.h ?? Math.round(baseZ(i.t) * ROOM_H / WALL * 10) / 10;
+/* Stehende Leuchten: Ohne Angabe stehen sie auf dem Boden oder auf dem Moebel darunter. it.iz = feste Hoehe der Unterkante in Metern */
+export const canLift = (t) => LIGHTS.includes(t) && !hangs(t);
+export function standHeight(i, items = []) {      // aktuelle Hoehe, auch wenn sie sich von allein ergibt
+  if (i.iz != null) return i.iz; if (!ONTOP.includes(i.t)) return 0;
+  const [w, d] = sizeOf(i), x = i.x + w / 2, y = i.y + d / 2, on = items.filter((q) => { const [a, b] = sizeOf(q); return q !== i && !ONTOP.includes(q.t) && !hangs(q.t) && x > q.x && x < q.x + a && y > q.y && y < q.y + b; }).pop();
+  return on ? Math.round(surface(on, x, y, 99, false) * VUNIT * 10) / 10 : 0;
+}
+// Oberkante eines Moebels an einer Stelle; schmale Teile wie ein Bildschirm zaehlen nicht
+const surface = (q, x, y, cap, low) => Math.max(0, ...itemBoxes(q, cap, low).filter((b) => b.w > .5 && b.d > .5 && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.d).map((b) => b.z + b.h));
 export const sizeOf = (i) => { const [w, d] = dimsOf(i); return i.r % 2 ? [d, w] : [w, d]; };
 
 /* ---------- Raumform --------------------------------------------------------
@@ -673,7 +682,7 @@ function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bil
   // Moebel werden mit der Wandhoehe im Bild gestaucht, genau wie die Fenster. Sonst wuerde eine Kuechenzeile das Fenster darueber verdecken.
   const own = canSize(it.t), high = ["curtain", "towel", "wpanel", "stickvac", "guitars", "picture", "orchids"].includes(it.t), flat = cap <= 20 && high ? Math.min(1, cap / WALL) : cap > 20 || hung || wall || it.t === "stairs" ? 1 : Math.min(1, Math.max(cap / WALL, low ? .62 : .72));
   const base = own && (it.iw || it.id || it.ih || it.iz != null) ? boxesOf(it.t, D, it) : null, z0 = base ? Math.min(...base.map((b) => b[2])) : 0, sx = own && it.iw && it.t !== "pergola" ? W / ITEMS[it.t][1] : 1, sy = own && it.id && !LONG.includes(it.t) && it.t !== "pergola" ? D / ITEMS[it.t][2] : 1;
-  const sz = base && it.ih ? it.ih / VUNIT / (Math.max(...base.map((b) => b[2] + b[5])) - z0) : 1, up = base && it.iz != null ? it.iz / VUNIT : z0;
+  const sz = base && it.ih ? it.ih / VUNIT / (Math.max(...base.map((b) => b[2] + b[5])) - z0) : 1, up = base && it.iz != null ? it.iz / VUNIT : z0, lift = canLift(it.t) && it.iz ? it.iz / VUNIT * flat : 0;
   const list = boxesOf(it.t, D, it).map(([x, y, z, w, d, h, c]) => {
     if (base) { x *= sx; w *= sx; y *= sy; d *= sy; z = up + (z - z0) * sz; h *= sz; }
     if (flat !== 1) { if (!high) z *= flat; h *= flat; }       // high: die Hoehe ueber dem Boden folgt unten mit "rise"
@@ -684,7 +693,7 @@ function itemBoxes(it, cap = 99, low = false) {        // cap = Wandhoehe im Bil
     if (it.t === "stairs") { z *= rise; h *= rise; }          // endet immer an der Oberkante der Wand
     let b = [x, y, w, d], A = W, B = D;
     for (let k = 0; k < it.r % 4; k++) { b = [B - b[1] - b[3], b[0], b[3], b[2]]; [A, B] = [B, A]; }
-    return { x: b[0] + it.x, y: b[1] + it.y, z: z + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" || (c === "%" && it.t.startsWith("tvw")) ? main : c === "%" ? "dark" : c === from ? second : c, glow: c === "!", tv: c === "%" };
+    return { x: b[0] + it.x, y: b[1] + it.y, z: z + lift + (it.z || 0), w: b[2], d: b[3], h, c: c === "*" || c === "!" || (c === "%" && it.t.startsWith("tvw")) ? main : c === "%" ? "dark" : c === from ? second : c, glow: c === "!", tv: c === "%" };
   });
   if (key) { const l = solidOrder(list); if (BOXES.size > 300) BOXES.clear(); BOXES.set(key, l); return l; }
   return list.sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2 + a.z * 1.2) - (b.x + b.w / 2 + b.y + b.d / 2 + b.z * 1.2));
@@ -980,7 +989,7 @@ function roomParts(l, info, o) {
   });
   const draw = (n, c) => {
     if (machine.has(n)) { const m = machine.get(n), [iw, id] = sizeOf(c); badges.push([m.short, P(c.x + iw / 2, c.y + id / 2, 3.4), m.run ? "run" : m.bad ? "bad" : "done"]); }
-    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, SCREENS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
+    const [iw, id] = sizeOf(c), z = c.z || (hangs(c.t) || (canLift(c.t) && c.iz) ? itemBoxes(c, H, low)[0].z : 0), lt = lightOf(c), g = itemSvg(P, c, H, lt, low, SCREENS.includes(c.t) && (c.v ? !!info.tvOn?.(c.v) : !!lt));
     // Im geoeffneten Raum schaltet Antippen die zugeordnete Lampe
     if (o.tap && (LIGHTS.includes(c.t) || LAMPED.includes(c.t)) && c.e && info.canTap?.(c.e)) return `<g class="hr tapl" data-act="toggle" data-e="${c.e.replace(/[^a-z0-9_.]/g, "")}" role="button" tabindex="0" aria-label="${info.canTap(c.e)}">${g}</g>`;
     // Lautsprecher: Notenzeichen, solange dort etwas laeuft
@@ -1015,8 +1024,7 @@ function roomParts(l, info, o) {
     const [iw, id] = sizeOf(c), mx = c.x + iw / 2, my = c.y + id / 2;
     const under = hosts.filter(({ c: q }) => { const [w2, d2] = sizeOf(q); return mx > q.x && mx < q.x + w2 && my > q.y && my < q.y + d2; }).pop();
     if (!under) { part(c.x, c.y, iw, id, draw(n, c)); return; }
-    // Hoehe der Flaeche unter der Mitte; schmale Teile wie ein Bildschirm zaehlen nicht
-    const top = c.t === "pend" ? 0 : Math.max(0, ...itemBoxes(under.c, H, low).filter((b) => b.w > .5 && b.d > .5 && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.d).map((b) => b.z + b.h));
+    const top = c.t === "pend" || (canLift(c.t) && c.iz != null) ? 0 : surface(under.c, mx, my, H, low);      // eigene Hoehe geht vor
     under.p.svg += draw(n, { ...c, z: top });
   });
   /* Lichtschein: nur dort, wo eine Leuchte brennt. Auf dem Boden ein weicher Fleck in ihrer Farbe,

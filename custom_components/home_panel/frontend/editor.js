@@ -4,7 +4,7 @@
  * Loslassen, "Rueckgaengig" in der Kopfzeile nimmt jeden Schritt zurueck.
  * a = Panel, H = Hilfen aus home-panel.js, UI = Bausteine der Einstellungsseite
  * ========================================================================== */
-import { tr, LOC } from "./texte.js?v=0.61.0";
+import { tr, LOC } from "./texte.js?v=0.62.0";
 export function makeEditor(H, UI) {
   const { esc, ico, R } = H, { grp, text, select, pick, swatch, drop } = UI;
   const roomBy = (a, id) => a._m.rooms.find((r) => r.area_id === id);
@@ -94,6 +94,8 @@ export function makeEditor(H, UI) {
           pick(tr("Geländer"), tr("Links und rechts beim Hinaufgehen"), "sp-" + id, [["", tr("Ohne")], ["l", tr("Links")], ["r", tr("Rechts")], ["b", tr("Beide")]], it.p || "", put("p")) +
           measure(e, "b", tr("Breite"), "", toM(it.b || 3), .5, 3, "stairm", "stairs") + (turn ? measure(e, "m", tr("Zweiter Lauf"), tr("Nach der Kehre"), toM(it.m || 5), .3, 6, "stairm", "stairs") : "") + measure(e, "h", tr("Höhe"), tr("2,5 m entspricht der Raumhöhe"), it.h ?? 2.5, .5, 3, "stairm", "stairs"); }
       if (R.MACHINES[it.t]) extra += select(tr("Zeigt den Status von"), tr("Läuft das Gerät, steht die Restzeit im Bild"), "im-" + id, [["", tr("Automatisch")], ["-", tr("Keinem Gerät")], ...a._machines().map((m) => [m.id, m.name])], it.e || "", `data-act="ilight" data-id="${e}"`);
+      if (R.canLift(it.t)) extra += measure(e, "iz", tr("Höhe über dem Boden"), it.iz == null ? tr("Automatisch") : tr("0 = steht auf dem Boden"), R.standHeight(it, l.items), 0, 2.3, "estand", "estandm") +
+        (it.iz == null ? "" : `<button class="sr go2" data-act="estand0" data-id="${e}">${text(tr("Automatische Höhe"), tr("Richtet sich wieder nach dem Möbelstück darunter"))}${ico("mdi:restore")}</button>`);
       if (R.hangs(it.t)) extra += measure(e, "h", tr("Höhe über dem Boden"), tr("Bezogen auf 2,5 m Raumhöhe"), R.hangHeight(it), .3, 2.5, "ehang", "ehangm");
       if (lamp) extra += swatch(tr("Lichtfarbe"), "", "ig-" + id, [["", tr("Wie die Lampe"), "var(--bg2)", "", "mdi:lightbulb-outline"], ...Object.entries(R.GLOWS).map(([k, [n, c]]) => [k, n, `rgb(${c.join(",")})`])], it.g || "", `data-act="eglow" data-id="${e}"`);
       if (lamp) extra += select(tr("Leuchtet mit"), tr("Welche Lampe sie im Bild einschaltet"), "il-" + id, [["", tr("Licht im Raum")], ...a._m.rooms.flatMap((q) => q.of("light").filter((i) => q === r || (q.own.includes(i) && !r.all.includes(i))).map((i) => [i, q === r ? H.label(a._hass, i, q) : `${q.name}: ${H.label(a._hass, i, q)}`]).map((p) => [q !== r, p])).sort((p, q) => p[0] - q[0]).map((p) => p[1])], it.e || "", `data-act="ilight" data-id="${e}"`);
@@ -219,7 +221,7 @@ export function makeEditor(H, UI) {
     const { id, k, v } = d;
     if (act === "names") { a._names = !!v; a._sel = null; a._queue(); return true; }
     if (act === "signauto") { const s = { ...a._cfg.signs }; for (const r of id[0] === "*" ? floorRooms(a, id.slice(1)) : [{ area_id: id }]) delete s[r.area_id]; a._sel = null; a._save({ signs: s }); return true; }
-    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|hmove|hauto|mreset|wallh|ehang|elift|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
+    if (!/^(e(rot|copy|del|col|cat|add|size|long|reset|own|own0)|o(add|del|size|auto|align)|w(set|reset)|shape|sturn|scut|preset|std|stdall|hfloor|hmove|hauto|mreset|wallh|ehang|estand|estand0|elift|stairm|names|signauto|wallall|floorall)$/.test(act)) return false;
     if (act === "ecat") { a._cat = v; a._queue(); return true; }
     if (act === "hfloor") { const x = houseShown(a), n = x.includes(id) ? x.filter((i) => i !== id) : [...x, id]; if (n.length) a._save({ house_order: n }); else a._say(tr("Mindestens eine Etage bleibt sichtbar")); return true; }
     if (act === "hmove") { const x = [...houseShown(a)], i = x.indexOf(id), j = i + Number(v); if (x[j] !== undefined) { [x[i], x[j]] = [x[j], x[i]]; a._save({ house_order: x }); } return true; }
@@ -278,6 +280,8 @@ export function makeEditor(H, UI) {
       case "elong": edit((i) => ({ ...i, l: Math.max(1, Math.min(30, toU(d.set ? Number(v) : toM(i.l || R.ITEMS[i.t][2]) + Number(v)))) })); break;
       case "stairm": edit((i) => { const now = k === "h" ? i.h ?? 2.5 : toM(i[k] || { b: 3, m: 5 }[k]), n = Math.round((d.set ? Number(v) : now + Number(v)) * 10) / 10, [lo, hi] = { h: [.5, 3], b: [.5, 3], m: [.3, 6] }[k], c = Math.max(lo, Math.min(hi, n)); return { ...i, [k]: k === "h" ? c : toU(c) }; }); break;
       case "elift": { const n = Math.round(Math.max(0, Math.min(R.LIFT_MAX, d.set ? Number(v) : (l.lift || 0) + Number(v))) * 10) / 10; a._save(withLook(a, id, { lift: n })); break; }
+      case "estand": edit((i) => ({ ...i, iz: Math.round(Math.max(0, Math.min(2.3, d.set ? Number(v) : R.standHeight(i, l.items) + Number(v))) * 10) / 10 })); break;      // stehende Leuchte anheben
+      case "estand0": edit(({ iz, ...i }) => i); break;
       case "ehang": edit((i) => ({ ...i, h: Math.round(Math.max(.3, Math.min(2.5, d.set ? Number(v) : R.hangHeight(i) + Number(v))) * 10) / 10 })); break;
       case "erot": edit((it) => { const [w, h] = R.sizeOf(it), n = { ...it, r: (it.r + 1) % 4 }; return { ...n, x: Math.round((it.x + (w - h) / 2) * 2) / 2, y: Math.round((it.y + (h - w) / 2) * 2) / 2 }; }); break;   // um die Mitte drehen
       case "ecol": edit((it) => ({ ...it, [k === "c2" ? "c2" : "c"]: v })); break;
@@ -330,7 +334,7 @@ export function makeEditor(H, UI) {
     }
     if (act === "opick") { a._sel = "op" + value; a._queue(); show(a); return true; }
     if (act === "ecol" || act === "wset") return click(a, act, { ...d, v: value });
-    const typed = { eownm: "eown", esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", eliftm: "elift", stairs: "stairm", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
+    const typed = { eownm: "eown", esm: "esize", scm: "scut", elm: "elong", ehangm: "ehang", estandm: "estand", eliftm: "elift", stairs: "stairm", wallm: "wallh" }[act];      // eingetipptes Mass in Metern
     if (typed) { const n = parseFloat(String(value).replace(",", ".")); if (n > 0 || (n === 0 && ["iz", "lift"].includes(d.k))) click(a, typed, { ...d, v: n, set: true }); a._queue(); return true; }
     if (act === "om") { sizeOp(a, d.id, d.k, parseFloat(String(value).replace(",", "."))); return true; }
     if (act === "ilight") {                // welche Lampe die Leuchte im Bild einschaltet

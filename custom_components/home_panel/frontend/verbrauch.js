@@ -6,7 +6,7 @@
  * aeltere Werte in der Statistik nur monatlich vorliegen.
  * a = Panel, H = Hilfen aus home-panel.js und energie.js
  * ========================================================================== */
-import { tr } from "./texte.js?v=0.61.0";
+import { tr } from "./texte.js?v=0.62.0";
 const HOUR = 36e5, MIN5 = 3e5;
 const monthOf = (t) => { const d = new Date(t); return +new Date(d.getFullYear(), d.getMonth(), 1); };
 

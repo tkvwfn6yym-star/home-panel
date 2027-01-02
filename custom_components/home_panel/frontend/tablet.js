@@ -4,7 +4,7 @@
  * Tablet selbst) und die Einstellungen. Den Bildschirm schaltet tablet.py in
  * Home Assistant. Tasten "wp...", gespeichert unter "tablet".
  * ========================================================================== */
-import { tr, LOC, HOUR } from "./texte.js?v=0.61.0";
+import { tr, LOC, HOUR } from "./texte.js?v=0.62.0";
 
 // Liegt die Uhrzeit im Zeitraum? Er darf ueber Mitternacht gehen. Wie in_window in tablet.py
 export function inWindow(now, from, to) {

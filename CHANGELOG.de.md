@@ -1,5 +1,9 @@
 # Verlaufsprotokoll
 
+## 0.62.0 (02.01.2027)
+
+- Neu: Höhe über dem Boden für alle stehenden Leuchten, zum Beispiel Lichtbalken, Lichtstab, Kugel- und Tischleuchten (0 bis 2,3 m). Ohne eigene Angabe stehen sie wie bisher auf dem Boden oder auf dem Möbelstück darunter. Hängende Leuchten und Möbel konnten das schon.
+
 ## 0.61.0 (02.01.2027)
 
 - Neu: Möbelgruppe „Skandinavische Möbel“ mit 16 Stücken, darunter Kleiderschränke mit Schiebe- oder Drehtüren, offener Kleiderschrank, hohe Würfelregale, TV-Bank, Wohnwand, Kommode, Modulsofa mit Recamiere, Eckteil und Hocker. Schränke, Regale und Sofas bekommen beim Verlängern weitere Module.

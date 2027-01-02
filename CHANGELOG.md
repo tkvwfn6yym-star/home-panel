@@ -2,6 +2,10 @@
 
 Entries before 0.59.0 are a summary. The complete history is available in German: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 0.62.0 (2027-01-02)
+
+- New: height above the floor for all standing lamps, such as light bars, light sticks, globe and table lamps (0 to 2.3 m). Without your own value they stand on the floor or on the furniture below, as before.
+
 ## 0.61.0 (2027-01-02)
 
 - New: furniture group "Scandinavian furniture" with 16 pieces, including wardrobes with sliding or hinged doors, open wardrobe, tall cube shelves, TV bench, wall unit, chest of drawers and a modular sofa. Wardrobes, shelves and sofas gain modules when you make them longer.
